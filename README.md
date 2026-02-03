@@ -1,5 +1,5 @@
 <p align="center", width=50%>	
-<img width="1920" height="1536" alt="정의 이미지" src="https://github.com/user-attachments/assets/eceae756-39b7-419c-a111-945a4d69c1e4" />
+<img width="1920" height="1536" alt="정의 이미지" src="./asset/main.png" />
 </p>
 
 > ‘SeatFlow’는 “좌석의 흐름을 끊김 없이 이어가다(Seat + Flow)”라는 의미를 담고 있습니다.
@@ -38,6 +38,8 @@ SeatFlow는 위 문제를 해결하기 위해 “실시간 좌석 반영 → 좌
 ***
 
 ## 주요 기능
+<a href="https://ticket-service-fe.vercel.app/">🔗 [서비스 체험(Interactive Prototype)]</a> - 서비스 배포 시 제거될 예정입니다.<br/>
+<a href="https://www.figma.com/design/zUP4s1rnn62eMA5T0WlaEG/be23-2nd-team5?node-id=0-1&p=f">🔗 [디자인 프로토타입(Figma)]</a>
 
 ### 비인증 사용자(GUEST)
 > 로그인 없이 “둘러보기”만 가능한 사용자
