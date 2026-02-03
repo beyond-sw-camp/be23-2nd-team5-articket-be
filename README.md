@@ -76,19 +76,17 @@ SeatFlow는 위 문제를 해결하기 위해 “실시간 좌석 반영 → 좌
 
 ## 프로젝트 설계
 
-
 ***
 
-
 ## 요구사항 명세서
+<a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=782621183#gid=782621183">🔗 [요구사항 명세서 URL]</a>
 
-<a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=1760002883#gid=1760002883">🔗 [요구사항 명세서 URL]</a>
-
-## Entity Relationship Diagram (ERD)
+## WBS
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=1947580387#gid=1947580387">🔗 [WBS URL]</a>
 
-<p align="center">
-	<img width="2213" height="1067" alt="er diagram" src="https://github.com/user-attachments/assets/1409eb09-8163-4502-a678-7bf5c5fd0fec" />
+## Entity Relationship Diagram (ERD)
+<p align="center"> 
+	<img width="2213" height="1067" alt="er-diagram" src="./asset/erd.png"/>
 </p>
 
 ***
