@@ -1,25 +1,35 @@
 package com.beyond.ticketing.member.controller;
 import com.beyond.ticketing.common.auth.JwtTokenProvider;
 import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
 import com.beyond.ticketing.member.dtos.MemberLoginDto;
 import com.beyond.ticketing.member.dtos.MemberLoginResDto;
 import com.beyond.ticketing.member.dtos.RefreshTokenDto;
+import com.beyond.ticketing.member.dtos.SNSLogin.AccessTokenDto;
+import com.beyond.ticketing.member.dtos.SNSLogin.GoogleProfileDto;
+import com.beyond.ticketing.member.dtos.SNSLogin.RedirectDto;
+import com.beyond.ticketing.member.service.GoogleService;
 import com.beyond.ticketing.member.service.MemberService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Optional;
+
 @RestController
 @RequestMapping("/member")
 public class MemberController {
     private final MemberService memberService;
     private final JwtTokenProvider jwtTokenProvider;
+    private final GoogleService googleService;
     @Autowired
-    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider) {
+    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService) {
         this.memberService = memberService;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.googleService = googleService;
     }
     //nickname, email, password, phonenumber를 json으로 받아와서 멤버생성후 id를 return
     @PostMapping("/create")
@@ -45,5 +55,25 @@ public class MemberController {
         return MemberLoginResDto.builder()
                 .access_token(accessToken)
                 .refresh_token(null).build();
+    }
+
+    //프론트에서 인가코드를 받아 토큰을 돌려준다. (redirect uri포함)
+    @PostMapping("/google/doLogin")
+    public MemberLoginResDto googleLogin(@RequestBody RedirectDto redirectDto){
+//        구글에서 accesstoken 발급 만료시간, 토큰타입 등도 줌
+        AccessTokenDto accessTokenDto = googleService.getAccessToken(redirectDto.getCode());
+//        사용자정보 얻기 sub(id), email값
+        GoogleProfileDto googleProfileDto = googleService.getGoogleProfile(accessTokenDto.getAccess_token());
+        Member member = memberService.getMemberBySocialId(googleProfileDto.getSub());
+//        회원가입이 되어있지 않다면 회원가입
+        if(member==null){
+            member = memberService.createOauth(googleProfileDto.getSub(),googleProfileDto.getEmail(), SocialType.GOOGLE);
+        }
+//        회원가입이 되어있는 회원이라면 토큰발급(우리서버 로그인)
+        String accessToken = jwtTokenProvider.createToken(member);
+        String refreshToken = jwtTokenProvider.createTokenRt(member);
+        return MemberLoginResDto.builder()
+                .access_token(accessToken)
+                .refresh_token(refreshToken).build();
     }
 }

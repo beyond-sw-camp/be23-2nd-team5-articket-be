@@ -51,7 +51,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/member/create",
                                 "/member/doLogin",
-                                "member/refresh-at"
+                                "/member/refresh-at",
+                                "/member/google/doLogin"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
