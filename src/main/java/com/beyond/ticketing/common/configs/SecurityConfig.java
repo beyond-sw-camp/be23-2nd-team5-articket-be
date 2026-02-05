@@ -49,7 +49,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 로그인/회원가입, 문서, 헬스체크 등은 열어두기
                         .requestMatchers(
-                                "/member/create","/member/doLogin"
+                                "/member/create",
+                                "/member/doLogin",
+                                "member/refresh-at"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
