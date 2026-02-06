@@ -38,7 +38,14 @@ public class GoogleService {
         return response.getBody();
     }
     public GoogleProfileDto getGoogleProfile(String accessToken){
-        System.out.println("token : " + accessToken);
-        return null;
+        //        인가코드, clientId, client_secret, redirect_uri, grant_type
+        RestClient restClient = RestClient.create();
+        ResponseEntity<GoogleProfileDto> response = restClient.get()
+                .uri("https://openidconnect.googleapis.com/v1/userinfo")//tokenuri
+                .header("Authorization", "Bearer" + accessToken)
+                .retrieve()
+                .toEntity(GoogleProfileDto.class);
+        System.out.println("profile JSON" + response.getBody());
+        return response.getBody();
     }
 }

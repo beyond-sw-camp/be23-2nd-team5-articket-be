@@ -9,7 +9,8 @@ import lombok.NoArgsConstructor;
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
-public class GoogleProfileDto {
+public class GoogleProfileDto {//없는필드는 자동으로무시
     private String sub;
     private String email;
+    private String picture;
 }

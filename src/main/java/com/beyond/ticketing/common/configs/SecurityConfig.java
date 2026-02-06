@@ -52,7 +52,8 @@ public class SecurityConfig {
                                 "/member/create",
                                 "/member/doLogin",
                                 "/member/refresh-at",
-                                "/member/google/doLogin"
+                                "/member/google/doLogin",
+                                "/member/kakao/doLogin"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
