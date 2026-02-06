@@ -23,7 +23,10 @@ public class Member extends BaseTimeEntity {
     @Builder.Default
     @Enumerated(EnumType.STRING)
     private Role role = Role.USER;
-
+    @Enumerated(EnumType.STRING)
+    private SocialType socialType;
+    private String socialId;
     private String phoneNumber;
     private LocalDateTime ageVerifiedAt;
+
 }

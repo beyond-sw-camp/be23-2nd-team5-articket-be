@@ -1,5 +1,6 @@
 package com.beyond.ticketing.member.service;
 import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
 import com.beyond.ticketing.member.dtos.MemberLoginDto;
 import com.beyond.ticketing.member.repository.MemberRepository;
@@ -41,5 +42,20 @@ public class MemberService {
             throw new IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.");
         }
         return member.get();
+    }
+
+    public Member getMemberBySocialId(String socialId) {
+        Member member = memberRepository.findBySocialId(socialId).orElse(null);
+        return member;
+    }
+
+    public Member createOauth(String socialId, String email, SocialType socialType) {
+        Member member = Member.builder()
+                .email(email)
+                .socialType(socialType)
+                .socialId(socialId)
+                .build();
+        memberRepository.save(member);
+        return member;
     }
 }
