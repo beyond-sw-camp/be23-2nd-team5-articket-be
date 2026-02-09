@@ -2,13 +2,26 @@ package com.beyond.ticketing.member.service;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
+import com.beyond.ticketing.member.dtos.MemberDetailDto;
 import com.beyond.ticketing.member.dtos.MemberLoginDto;
 import com.beyond.ticketing.member.repository.MemberRepository;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -43,7 +56,7 @@ public class MemberService {
         }
         return member.get();
     }
-
+    @Transactional(readOnly=true)
     public Member getMemberBySocialId(String socialId) {
         Member member = memberRepository.findBySocialId(socialId).orElse(null);
         return member;
@@ -57,5 +70,44 @@ public class MemberService {
                 .build();
         memberRepository.save(member);
         return member;
+    }
+    @Transactional(readOnly=true)
+    public Page<MemberDetailDto> findAll(Pageable pageable, MemberDetailDto searchDto) {
+        Specification<Member> specification = new Specification<Member>() {
+            @Override
+            public Predicate toPredicate(Root<Member> root, CriteriaQuery<?> query, CriteriaBuilder criteriaBuilder) {
+                List<Predicate> predicateList = new ArrayList<>();
+                if (searchDto.getRole() != null) {
+                    predicateList.add(criteriaBuilder.equal(root.get("role"), searchDto.getRole()));
+                }
+                if (searchDto.getAgeVerifiedAt() != null) {
+                    predicateList.add(criteriaBuilder.like(root.get("ageVerifiedAt"), "%"+searchDto.getAgeVerifiedAt()+"%"));
+                }
+                if (searchDto.getPhoneNumber() != null) {
+                    predicateList.add(criteriaBuilder.equal(root.get("phoneNumber"),searchDto.getPhoneNumber()));
+                }
+                if (searchDto.getNickName() != null) {
+                    predicateList.add(criteriaBuilder.like(root.get("nickName"), "%" + searchDto.getNickName() + "%"));
+                }
+                if (searchDto.getEmail() != null) {
+                    predicateList.add(criteriaBuilder.like(root.get("email"), "%" + searchDto.getEmail() + "%"));
+                }
+                Predicate[] predicateArr = new Predicate[predicateList.size()];
+                for (int i = 0; i < predicateArr.length; i++) {
+                    predicateArr[i] = predicateList.get(i);
+                }
+//                Predicate에는 검색조건들이 담길 것이고, 이 Predicate list를 한줄의 predicate로 조립.
+                Predicate predicate = criteriaBuilder.and(predicateArr);
+                return predicate;
+            }
+        };
+        Page<Member> memberList = memberRepository.findAll(specification, pageable);
+//        Page객체안에 Entity->Dto로 쉽게 변환할수있는 편의제공
+        return memberList.map(m -> MemberDetailDto.fromEntity(m));
+    }
+    @Transactional(readOnly=true)
+    public MemberDetailDto findByEmail(String email) {
+        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("엔티티가 없습니다."));
+        return MemberDetailDto.fromEntity(member);
     }
 }
