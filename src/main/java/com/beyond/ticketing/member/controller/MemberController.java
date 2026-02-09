@@ -1,21 +1,26 @@
 package com.beyond.ticketing.member.controller;
 import com.beyond.ticketing.common.auth.JwtTokenProvider;
+import com.beyond.ticketing.common.dto.CommonErrorDto;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
-import com.beyond.ticketing.member.dtos.MemberCreateDto;
-import com.beyond.ticketing.member.dtos.MemberLoginDto;
-import com.beyond.ticketing.member.dtos.MemberLoginResDto;
-import com.beyond.ticketing.member.dtos.RefreshTokenDto;
+import com.beyond.ticketing.member.dtos.*;
 import com.beyond.ticketing.member.dtos.SNSLogin.*;
 import com.beyond.ticketing.member.service.GoogleService;
 import com.beyond.ticketing.member.service.KakaoService;
 import com.beyond.ticketing.member.service.MemberService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 @RestController
@@ -90,5 +95,17 @@ public class MemberController {
         String refreshToken = jwtTokenProvider.createTokenRt(member);
         return GoogleResDto.builder()
                 .id(member.getId()).token(accessToken).build();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/{email}")//회원상세조회
+    public MemberDetailDto findByEmail(@PathVariable String email){
+        return memberService.findByEmail(email);
+    }
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/list")//회원목록조회
+    public Page<MemberDetailDto> findAll(@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
+                                         @ModelAttribute MemberDetailDto searchDto){
+        return memberService.findAll(pageable,searchDto);
     }
 }
