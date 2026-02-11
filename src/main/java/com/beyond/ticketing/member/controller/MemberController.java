@@ -65,7 +65,7 @@ public class MemberController {
 
     //프론트에서 인가코드를 받아 토큰을 돌려준다. (redirect uri포함)
     @PostMapping("/google/doLogin")
-    public GoogleResDto googleLogin(@RequestBody RedirectDto redirectDto){
+    public MemberLoginResDto googleLogin(@RequestBody RedirectDto redirectDto){
 //        구글에서 accesstoken 발급 만료시간, 토큰타입 등도 줌
         AccessTokenDto accessTokenDto = googleService.getAccessToken(redirectDto.getCode());
 //        사용자정보 얻기 sub(id), email값
@@ -78,12 +78,13 @@ public class MemberController {
 //        회원가입이 되어있는 회원이라면 토큰발급(우리서버 로그인)
         String accessToken = jwtTokenProvider.createToken(member);
         String refreshToken = jwtTokenProvider.createTokenRt(member);
-        return GoogleResDto.builder()
-                .id(member.getId()).token(accessToken).build();
+        return MemberLoginResDto.builder()
+                .access_token(accessToken)
+                .refresh_token(refreshToken).build();
     }
 
     @PostMapping("/kakao/doLogin")
-    public GoogleResDto kakaoLogin(@RequestBody RedirectDto redirectDto){
+    public MemberLoginResDto kakaoLogin(@RequestBody RedirectDto redirectDto){
         AccessTokenDto accessTokenDto = kakaoService.getAccessToken(redirectDto.getCode());
         KakaoProfileDto kakaoProfileDto = kakaoService.getKakaoProfile(accessTokenDto.getAccess_token());
         Member member = memberService.getMemberBySocialId(kakaoProfileDto.getId());
@@ -93,8 +94,9 @@ public class MemberController {
         }
         String accessToken = jwtTokenProvider.createToken(member);
         String refreshToken = jwtTokenProvider.createTokenRt(member);
-        return GoogleResDto.builder()
-                .id(member.getId()).token(accessToken).build();
+        return MemberLoginResDto.builder()
+                .access_token(accessToken)
+                .refresh_token(refreshToken).build();
     }
 
     @PreAuthorize("hasRole('ADMIN')")
