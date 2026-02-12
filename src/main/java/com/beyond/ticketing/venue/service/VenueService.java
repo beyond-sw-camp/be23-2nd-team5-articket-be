@@ -31,7 +31,7 @@ public class VenueService {
     }
 
     //공연장 등록
-    public VenueCreateResDto createVenue(VenueCreateReqDto reqDto) {
+    public VenueCreateResDto save(VenueCreateReqDto reqDto) {
 
         if (reqDto.getVenueAddressReqDto() == null) {
             throw new IllegalArgumentException("공연장 주소는 필수입니다.");
@@ -76,10 +76,9 @@ public class VenueService {
     }
 
     @Transactional
-    public VenueDetailDto updateVenue(Long venueId, VenueUpdateDto dto) {
+    public void update(Long venueId, VenueUpdateDto dto) {
         Venue venue = venueRepository.findById(venueId).orElseThrow(() -> new IllegalArgumentException("공연장 정보가 존재하지 않습니다."));
         venue.updateVenue(dto);
-        return VenueDetailDto.fromEntity(venue);
     }
 
 }
