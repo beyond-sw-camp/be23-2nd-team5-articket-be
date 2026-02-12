@@ -1,0 +1,27 @@
+package com.beyond.ticketing.concert.domain;
+
+import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.seat.domain.SeatMap;
+import jakarta.persistence.*;
+import lombok.*;
+
+@AllArgsConstructor
+@NoArgsConstructor
+@Getter
+@ToString
+@Builder
+@Entity
+public class Concert {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String title;
+    private String status;
+    @ManyToOne
+    @JoinColumn(name="member_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
+    private Member member;
+    @ManyToOne
+    @JoinColumn(name="seat_map_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
+    private SeatMap seatMap;
+    private int ageLimit;
+}
