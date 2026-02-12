@@ -73,6 +73,6 @@ public class RedisConfig {
 }
 //★로컬에서 실행시 반드시 한번씩 필요
 //Redis 만료 이벤트를 받으려면
-//레디스실행후 파워셀에 명령어 실행 : notify-keyspace-events Ex
+//레디스실행후 파워셀에 명령어 실행 : CONFIG SET notify-keyspace-events Ex
 //이거 한 번은 반드시 필요하다 (Redis TTL 만료를 서버가 감지해서 DB 좌석 상태를 되돌리기 위해 필요)
 

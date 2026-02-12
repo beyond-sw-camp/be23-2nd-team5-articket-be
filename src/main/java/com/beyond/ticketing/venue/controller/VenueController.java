@@ -25,8 +25,8 @@ public class VenueController {
     //관리자 공연장 등록
     @PostMapping("/create")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<VenueCreateResDto> createVenue(@RequestBody @Valid VenueCreateReqDto reqDto){
-        VenueCreateResDto resDto = venueService.createVenue(reqDto);
+    public ResponseEntity<?> create(@RequestBody @Valid VenueCreateReqDto reqDto){
+        VenueCreateResDto resDto = venueService.save(reqDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(resDto);
     }
     // 공연장 검색
@@ -45,7 +45,7 @@ public class VenueController {
     @PutMapping("/update/{venueId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> update(@PathVariable Long venueId, @RequestBody VenueUpdateDto dto){
-        venueService.updateVenue(venueId, dto);
+        venueService.update(venueId, dto);
         return ResponseEntity.status(HttpStatus.OK).body(null);
     }
 
