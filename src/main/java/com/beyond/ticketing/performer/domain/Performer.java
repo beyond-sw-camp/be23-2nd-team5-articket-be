@@ -14,7 +14,6 @@ public class Performer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Column(nullable = false)
-    private String name;
     private String profileImgUrl;
     private LocalDateTime birth;
 }
