@@ -37,7 +37,7 @@ public class MemberController {
         this.googleService = googleService;
         this.kakaoService = kakaoService;
     }
-    //nickname, email, password, phonenumber를 json으로 받아와서 멤버생성후 id를 return
+    //name, email, password, phonenumber를 json으로 받아와서 멤버생성후 id를 return
     @PostMapping("/create")
     public ResponseEntity<?> create(@RequestBody @Valid MemberCreateDto dto){
         Long id = memberService.save(dto);

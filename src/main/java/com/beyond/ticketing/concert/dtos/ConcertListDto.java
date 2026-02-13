@@ -30,7 +30,7 @@ public class ConcertListDto {
                         concert.getMember() == null ? null :
                                 ConcertMemberResDto.builder()
                                         .id(concert.getMember().getId())
-                                        .nickName(concert.getMember().getNickName())
+                                        .name(concert.getMember().getName())
                                         .build()
                 )
                 .concertSeatMapResDto(

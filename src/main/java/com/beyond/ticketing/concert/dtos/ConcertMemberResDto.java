@@ -8,5 +8,5 @@ import lombok.*;
 @Data
 public class ConcertMemberResDto {
     private Long id;
-    private String nickName;
+    private String name;
 }

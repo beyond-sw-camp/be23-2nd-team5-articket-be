@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 @Builder
 public class MemberDetailDto {
     private Long id;
-    private String nickName;
+    private String name;
     private String email;
     private Role role;
     private String phoneNumber;
@@ -27,7 +27,7 @@ public class MemberDetailDto {
 
     public static MemberDetailDto fromEntity(Member member) {
         return MemberDetailDto.builder().id(member.getId())
-                .nickName(member.getNickName())
+                .name(member.getName())
                 .email(member.getEmail())
                 .role(member.getRole())
                 .phoneNumber(member.getPhoneNumber())

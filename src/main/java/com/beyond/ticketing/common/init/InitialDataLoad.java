@@ -25,7 +25,7 @@ public class InitialDataLoad implements CommandLineRunner {
             return;
         }
         memberRepository.save(Member.builder()
-                .nickName("admin").email("admin@naver.com").role(Role.ADMIN).password(passwordEncoder.encode("12341234"))
+                .name("admin").email("admin@naver.com").role(Role.ADMIN).password(passwordEncoder.encode("12341234"))
                 .build());
     }
 }
