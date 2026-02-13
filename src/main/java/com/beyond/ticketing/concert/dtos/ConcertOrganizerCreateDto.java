@@ -1,0 +1,37 @@
+package com.beyond.ticketing.concert.dtos;
+
+import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.seat.domain.SeatMap;
+import jakarta.validation.constraints.*;
+import lombok.*;
+
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+@Data
+public class ConcertOrganizerCreateDto {
+    @NotBlank
+    private String title;
+
+    @NotNull
+    private String status;
+
+    @NotNull
+    @Min(0)
+    private Integer ageLimit;
+
+    @NotNull
+    private Long seatMapId;
+
+    public Concert toEntity(Member member, SeatMap seatMap){
+        return Concert.builder()
+                .title(title)
+                .status(status)
+                .member(member)
+                .seatMap(seatMap)
+                .ageLimit(ageLimit)
+                .build();
+    }
+}
+
