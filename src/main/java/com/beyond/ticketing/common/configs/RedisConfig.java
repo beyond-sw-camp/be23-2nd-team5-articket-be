@@ -15,6 +15,8 @@ import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
+import java.util.Set;
+
 @Configuration
 public class RedisConfig {
     @Value("${spring.redis.host}")
