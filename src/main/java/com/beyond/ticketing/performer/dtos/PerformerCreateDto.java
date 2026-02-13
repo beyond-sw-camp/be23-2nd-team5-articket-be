@@ -8,6 +8,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @AllArgsConstructor
@@ -18,7 +19,7 @@ public class PerformerCreateDto {
     @NotBlank
     private String name;
     private String profileImgUrl;
-    private LocalDateTime birth;
+    private LocalDate birth;
 
     public Performer toEntity() {
         return Performer.builder().name(this.name).profileImgUrl(this.profileImgUrl).birth(this.birth).build();

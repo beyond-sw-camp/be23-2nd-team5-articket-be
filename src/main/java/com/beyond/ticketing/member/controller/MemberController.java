@@ -1,6 +1,5 @@
 package com.beyond.ticketing.member.controller;
 import com.beyond.ticketing.common.auth.JwtTokenProvider;
-import com.beyond.ticketing.common.dto.CommonErrorDto;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.*;
@@ -18,10 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/member")
@@ -83,7 +78,6 @@ public class MemberController {
                 .access_token(accessToken)
                 .refresh_token(refreshToken).build();
     }
-
     @PostMapping("/kakao/doLogin")
     public MemberLoginResDto kakaoLogin(@RequestBody RedirectDto redirectDto){
         AccessTokenDto accessTokenDto = kakaoService.getAccessToken(redirectDto.getCode());
@@ -99,11 +93,10 @@ public class MemberController {
                 .access_token(accessToken)
                 .refresh_token(refreshToken).build();
     }
-
     @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/{email}")//회원상세조회
-    public MemberDetailDto findByEmail(@PathVariable String email){
-        return memberService.findByEmail(email);
+    @GetMapping("/{id}")//회원상세조회
+    public MemberDetailDto findById(@PathVariable Long id){
+        return memberService.findById(id);
     }
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/list")//회원목록조회

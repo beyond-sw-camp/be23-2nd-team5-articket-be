@@ -3,12 +3,11 @@ package com.beyond.ticketing.concert.domain;
 import jakarta.persistence.*;
 import lombok.*;
 
+@Entity
 @AllArgsConstructor
 @NoArgsConstructor
-@Getter
-@ToString
+@Getter @ToString
 @Builder
-@Entity
 public class ConcertPolicy {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

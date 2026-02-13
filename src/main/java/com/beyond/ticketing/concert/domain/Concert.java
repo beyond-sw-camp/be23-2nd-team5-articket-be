@@ -5,12 +5,11 @@ import com.beyond.ticketing.seat.domain.SeatMap;
 import jakarta.persistence.*;
 import lombok.*;
 
+@Entity
 @AllArgsConstructor
 @NoArgsConstructor
-@Getter
-@ToString
+@Getter @ToString
 @Builder
-@Entity
 public class Concert {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
