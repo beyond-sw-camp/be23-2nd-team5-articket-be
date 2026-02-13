@@ -86,8 +86,8 @@ public class MemberService {
                 if (searchDto.getPhoneNumber() != null) {
                     predicateList.add(criteriaBuilder.equal(root.get("phoneNumber"),searchDto.getPhoneNumber()));
                 }
-                if (searchDto.getNickName() != null) {
-                    predicateList.add(criteriaBuilder.like(root.get("nickName"), "%" + searchDto.getNickName() + "%"));
+                if (searchDto.getName() != null) {
+                    predicateList.add(criteriaBuilder.like(root.get("name"), "%" + searchDto.getName() + "%"));
                 }
                 if (searchDto.getEmail() != null) {
                     predicateList.add(criteriaBuilder.like(root.get("email"), "%" + searchDto.getEmail() + "%"));

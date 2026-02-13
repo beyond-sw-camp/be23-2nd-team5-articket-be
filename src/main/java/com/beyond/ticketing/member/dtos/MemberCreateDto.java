@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Builder
 public class MemberCreateDto {
-    private String nickName;
+    private String name;
     @NotBlank
     private String email;
     @NotBlank
@@ -21,7 +21,7 @@ public class MemberCreateDto {
     private String phone_number;
     public Member toEntity(String password) {
         return Member.builder()
-                .nickName(nickName)
+                .name(name)
                 .email(email)
                 .password(password)
                 .phoneNumber(phone_number)

@@ -26,7 +26,7 @@ public class KakaoProfileDto {//없는필드는 자동으로무시
     @AllArgsConstructor
     @NoArgsConstructor
     public static class Profile{
-        private String nickname;
+        private String name;
         private String thumbnail_image_url;
     }
 }
