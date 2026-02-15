@@ -3,8 +3,11 @@ import com.beyond.ticketing.common.auth.JwtTokenProvider;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.*;
+import com.beyond.ticketing.member.dtos.Inicis.InicisResDto;
+import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.SNSLogin.*;
 import com.beyond.ticketing.member.service.GoogleService;
+import com.beyond.ticketing.member.service.InicisService;
 import com.beyond.ticketing.member.service.KakaoService;
 import com.beyond.ticketing.member.service.MemberService;
 import jakarta.validation.Valid;
@@ -25,12 +28,14 @@ public class MemberController {
     private final JwtTokenProvider jwtTokenProvider;
     private final GoogleService googleService;
     private final KakaoService kakaoService;
+    private final InicisService inicisService;
     @Autowired
-    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService, KakaoService kakaoService) {
+    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService, KakaoService kakaoService, InicisService inicisService) {
         this.memberService = memberService;
         this.jwtTokenProvider = jwtTokenProvider;
         this.googleService = googleService;
         this.kakaoService = kakaoService;
+        this.inicisService = inicisService;
     }
     //name, email, password, phonenumber를 json으로 받아와서 멤버생성후 id를 return
     @PostMapping("/create")
@@ -102,5 +107,9 @@ public class MemberController {
     public Page<MemberDetailDto> findAll(@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
                                          @ModelAttribute MemberDetailDto searchDto){
         return memberService.findAll(pageable,searchDto);
+    }
+    @PostMapping("/inicis")//본인인증 인증코드를 프론트에서 받아 정보를 꺼내와 본인인증확인하기
+    public void inicis(@RequestBody InicisResDto inicisResDto){
+        ProfileDto profileDto = inicisService.getProfile(inicisResDto.getIdentityVerificationId());
     }
 }
