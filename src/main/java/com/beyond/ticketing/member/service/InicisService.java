@@ -26,6 +26,7 @@ public class InicisService {
                 .header("Authorization", "PortOne " + portoneApiSecret)
                 .retrieve()
                 .toEntity(ProfileDto.class);
+        System.out.println(response.getBody());
         return response.getBody();
     }
 

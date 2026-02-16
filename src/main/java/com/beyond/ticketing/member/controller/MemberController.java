@@ -111,5 +111,11 @@ public class MemberController {
     @PostMapping("/inicis")//본인인증 인증코드를 프론트에서 받아 정보를 꺼내와 본인인증확인하기
     public void inicis(@RequestBody InicisResDto inicisResDto){
         ProfileDto profileDto = inicisService.getProfile(inicisResDto.getIdentityVerificationId());
+        memberService.updateProfile(profileDto);
+    }
+
+    @GetMapping("/isVerified")
+    public void isVerified(){
+        memberService.isVerified();
     }
 }
