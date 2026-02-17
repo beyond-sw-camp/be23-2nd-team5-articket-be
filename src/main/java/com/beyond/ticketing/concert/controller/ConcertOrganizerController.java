@@ -1,9 +1,6 @@
 package com.beyond.ticketing.concert.controller;
 
-import com.beyond.ticketing.concert.dtos.ConcertOrganizerCreateDto;
-import com.beyond.ticketing.concert.dtos.ConcertOrganizerDetailDto;
-import com.beyond.ticketing.concert.dtos.ConcertOrganizerListDto;
-import com.beyond.ticketing.concert.dtos.ConcertOrganizerUpdateDto;
+import com.beyond.ticketing.concert.dtos.*;
 import com.beyond.ticketing.concert.service.ConcertOrganizerService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,6 +70,16 @@ public class ConcertOrganizerController {
     ) {
         concertOrganizerService.publish(principal, concertId);
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{concertId}/stats")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<ConcertStatsDto> getStats(
+            @AuthenticationPrincipal String principal,
+            @PathVariable Long concertId
+    ) {
+        ConcertStatsDto stats = concertOrganizerService.getStats(principal, concertId);
+        return ResponseEntity.ok(stats);
     }
 
 }

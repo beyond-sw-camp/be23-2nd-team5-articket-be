@@ -1,10 +1,7 @@
 package com.beyond.ticketing.concert.service;
 
 import com.beyond.ticketing.concert.domain.Concert;
-import com.beyond.ticketing.concert.dtos.ConcertOrganizerCreateDto;
-import com.beyond.ticketing.concert.dtos.ConcertOrganizerDetailDto;
-import com.beyond.ticketing.concert.dtos.ConcertOrganizerListDto;
-import com.beyond.ticketing.concert.dtos.ConcertOrganizerUpdateDto;
+import com.beyond.ticketing.concert.dtos.*;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
@@ -19,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -26,14 +24,12 @@ public class ConcertOrganizerService {
     private final ConcertRepository concertRepository;
     private final MemberRepository memberRepository;
     private final SeatMapRepository seatMapRepository;
-    private final SeatRepository seatRepository;
 
     @Autowired
-    public ConcertOrganizerService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository) {
+    public ConcertOrganizerService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository) {
         this.concertRepository = concertRepository;
         this.memberRepository = memberRepository;
         this.seatMapRepository = seatMapRepository;
-        this.seatRepository = seatRepository;
     }
 
     // 공연 등록
@@ -104,5 +100,36 @@ public class ConcertOrganizerService {
         concert.publish();
         concertRepository.save(concert);
     }
+
+    // 공연 판매 요약
+    @Transactional(readOnly = true)
+    public ConcertStatsDto getStats(String principal, Long concertId) {
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new EntityNotFoundException("공연 없음"));
+
+        if (!concert.getMember().getEmail().equals(principal)) {
+            throw new EntityNotFoundException("조회 권한 없음");
+        }
+
+        SeatMap seatMap = concert.getSeatMap();
+        Long totalSeats = (long) seatMap.getRowCount() * seatMap.getColCount();
+
+        // 좌석 미생성 상태 → 모두 AVAILABLE 가정
+        Long availableSeats = totalSeats;
+        Long reservedSeats = 0L;
+        Long soldSeats = 0L;
+        Double occupancyRate = 0.0;
+
+        return ConcertStatsDto.builder()
+                .concertId(concertId)
+                .title(concert.getTitle())
+                .totalSeats(totalSeats)
+                .availableSeats(availableSeats)
+                .reservedSeats(reservedSeats)
+                .soldSeats(soldSeats)
+                .occupancyRate(occupancyRate)
+                .build();
+    }
+
 
 }
