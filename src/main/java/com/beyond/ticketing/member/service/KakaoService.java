@@ -16,7 +16,7 @@ public class KakaoService {
     @Value("${oauth.kakao.redirect-uri}")
     private String kakaoRedirectUri;
     public AccessTokenDto getAccessToken(String code) {
-//        인가코드, clientId, client_secret, redirect_uri, grant_type
+//        인가코드, clientId, redirect_uri, grant_type
         RestClient restClient = RestClient.create();
 //        MultiValueMap을 통해 자동으로 form-data형식으로 body조립가능
         MultiValueMap<String,String> params = new LinkedMultiValueMap<>();

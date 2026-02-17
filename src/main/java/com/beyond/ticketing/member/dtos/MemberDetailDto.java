@@ -11,6 +11,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
@@ -23,7 +24,7 @@ public class MemberDetailDto {
     private String email;
     private Role role;
     private String phoneNumber;
-    private LocalDateTime ageVerifiedAt;
+    private LocalDate ageVerifiedAt;
 
     public static MemberDetailDto fromEntity(Member member) {
         return MemberDetailDto.builder().id(member.getId())
