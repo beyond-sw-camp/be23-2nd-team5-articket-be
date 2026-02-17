@@ -1,6 +1,8 @@
 package com.beyond.ticketing.concert.service;
 
+import com.beyond.ticketing.concert.domain.Concert;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerCreateDto;
+import com.beyond.ticketing.concert.dtos.ConcertOrganizerUpdateDto;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
@@ -8,6 +10,7 @@ import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +37,22 @@ public class ConcertOrganizerService {
                 .orElseThrow(() -> new EntityNotFoundException("좌석맵이 존재하지 않습니다."));
 
         concertRepository.save(dto.toEntity(member, seatMap));
+    }
+
+    // 공연 수정
+    public void update(String principal, Long concertId, ConcertOrganizerUpdateDto dto) {
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다: " + concertId));
+
+        if (!concert.getMember().getEmail().equals(principal)) {
+            throw new EntityNotFoundException("공연 수정 권한이 없습니다.");
+        }
+
+        SeatMap seatMap = seatMapRepository.findById(dto.getSeatMapId())
+                .orElseThrow(() -> new EntityNotFoundException("좌석맵을 찾을 수 없습니다: " + dto.getSeatMapId()));
+
+        Concert updatedConcert = dto.toEntity(concert, seatMap);
+        concertRepository.save(updatedConcert);
     }
 
 }

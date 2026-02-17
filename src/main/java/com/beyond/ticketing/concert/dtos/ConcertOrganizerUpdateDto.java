@@ -1,0 +1,38 @@
+package com.beyond.ticketing.concert.dtos;
+
+import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.seat.domain.SeatMap;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.*;
+
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+@Data
+public class ConcertOrganizerUpdateDto {
+    @NotBlank(message = "공연 제목은 필수입니다.")
+    private String title;
+
+    @NotNull(message = "공연 상태는 필수입니다.")
+    private String status;
+
+    @NotNull(message = "연령 제한은 필수입니다.")
+    @Min(value = 0, message = "연령 제한은 0 이상이어야 합니다.")
+    private Integer ageLimit;
+
+    @NotNull(message = "좌석맵 ID는 필수입니다.")
+    private Long seatMapId;
+
+    public Concert toEntity(Concert existingConcert, SeatMap seatMap) {
+        return Concert.builder()
+                .id(existingConcert.getId())
+                .title(title)
+                .status(status)
+                .member(existingConcert.getMember())
+                .seatMap(seatMap)
+                .ageLimit(ageLimit)
+                .build();
+    }
+}
