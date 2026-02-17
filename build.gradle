@@ -41,8 +41,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
     // JSON 처리를 위한 Jackson 구현체 (런타임 시 필요)
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
-    //웹소켓 의존성
+    // 웹소켓 의존성
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
+    // 파일업로드 의존성
+    implementation 'software.amazon.awssdk:s3:2.29.50'
 }
 
 tasks.named('test') {
