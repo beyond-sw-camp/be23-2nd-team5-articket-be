@@ -3,6 +3,7 @@ package com.beyond.ticketing.concert.service;
 import com.beyond.ticketing.concert.domain.Concert;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerCreateDto;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerDetailDto;
+import com.beyond.ticketing.concert.dtos.ConcertOrganizerListDto;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerUpdateDto;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.member.domain.Member;
@@ -16,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @Transactional
@@ -58,6 +61,19 @@ public class ConcertOrganizerService {
 
         Concert updatedConcert = dto.toEntity(concert, seatMap);
         concertRepository.save(updatedConcert);
+    }
+
+    // 공연 목록조회
+    @Transactional(readOnly = true)
+    public List<ConcertOrganizerListDto> getMyConcerts(String principal) {
+        Member member = memberRepository.findByEmail(principal)
+                .orElseThrow(() -> new EntityNotFoundException("회원 없음"));
+
+        List<Concert> concerts = concertRepository.findByMember(member);
+
+        return concerts.stream()
+                .map(ConcertOrganizerListDto::from)
+                .toList();
     }
 
     // 공연 상세조회

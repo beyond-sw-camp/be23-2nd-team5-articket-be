@@ -2,6 +2,7 @@ package com.beyond.ticketing.concert.controller;
 
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerCreateDto;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerDetailDto;
+import com.beyond.ticketing.concert.dtos.ConcertOrganizerListDto;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerUpdateDto;
 import com.beyond.ticketing.concert.service.ConcertOrganizerService;
 import jakarta.validation.Valid;
@@ -11,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/organizer/concerts")
@@ -32,7 +35,6 @@ public class ConcertOrganizerController {
         return ResponseEntity.status(HttpStatus.CREATED).body(null);
     }
 
-
     @PutMapping("/{concertId}")
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Void> update(
@@ -42,6 +44,15 @@ public class ConcertOrganizerController {
     ) {
         concertOrganizerService.update(principal, concertId, dto);
         return ResponseEntity.status(HttpStatus.OK).body(null);
+    }
+
+    @GetMapping
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<ConcertOrganizerListDto>> getMyConcerts(
+            @AuthenticationPrincipal String principal
+    ) {
+        List<ConcertOrganizerListDto> concerts = concertOrganizerService.getMyConcerts(principal);
+        return ResponseEntity.ok(concerts);
     }
 
     @GetMapping("/{concertId}")
