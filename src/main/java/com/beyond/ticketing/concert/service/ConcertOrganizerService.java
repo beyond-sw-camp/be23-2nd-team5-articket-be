@@ -2,6 +2,7 @@ package com.beyond.ticketing.concert.service;
 
 import com.beyond.ticketing.concert.domain.Concert;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerCreateDto;
+import com.beyond.ticketing.concert.dtos.ConcertOrganizerDetailDto;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerUpdateDto;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.member.domain.Member;
@@ -53,6 +54,21 @@ public class ConcertOrganizerService {
 
         Concert updatedConcert = dto.toEntity(concert, seatMap);
         concertRepository.save(updatedConcert);
+    }
+
+    // 공연 상세조회
+    public ConcertOrganizerDetailDto getDetail(String principal, Long concertId) {
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다: " + concertId));
+
+        if (!concert.getMember().getEmail().equals(principal)) {
+            throw new EntityNotFoundException("공연 조회 권한이 없습니다.");
+        }
+
+        SeatMap seatMap = seatMapRepository.findById(concert.getSeatMap().getId())
+                .orElseThrow(() -> new EntityNotFoundException("좌석맵을 찾을 수 없습니다."));
+
+        return ConcertOrganizerDetailDto.from(concert, seatMap);
     }
 
 }

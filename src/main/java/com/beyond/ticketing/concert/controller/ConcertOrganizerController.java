@@ -1,6 +1,7 @@
 package com.beyond.ticketing.concert.controller;
 
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerCreateDto;
+import com.beyond.ticketing.concert.dtos.ConcertOrganizerDetailDto;
 import com.beyond.ticketing.concert.dtos.ConcertOrganizerUpdateDto;
 import com.beyond.ticketing.concert.service.ConcertOrganizerService;
 import jakarta.validation.Valid;
@@ -41,6 +42,16 @@ public class ConcertOrganizerController {
     ) {
         concertOrganizerService.update(principal, concertId, dto);
         return ResponseEntity.status(HttpStatus.OK).body(null);
+    }
+
+    @GetMapping("/{concertId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<ConcertOrganizerDetailDto> getDetail(
+            @AuthenticationPrincipal String principal,
+            @PathVariable Long concertId
+    ) {
+        ConcertOrganizerDetailDto dto = concertOrganizerService.getDetail(principal, concertId);
+        return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
 }
