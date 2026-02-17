@@ -1,0 +1,31 @@
+package com.beyond.ticketing.concert.dtos;
+
+import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.seat.domain.SeatMap;
+import lombok.*;
+
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+@Data
+public class ConcertOrganizerDetailDto {
+    private Long id;
+    private String title;
+    private String status;
+    private Integer ageLimit;
+    private Long seatMapId;
+    private String seatMapName;
+    private String organizerEmail;
+
+    public static ConcertOrganizerDetailDto from(Concert concert, SeatMap seatMap) {
+        return ConcertOrganizerDetailDto.builder()
+                .id(concert.getId())
+                .title(concert.getTitle())
+                .status(concert.getStatus())
+                .ageLimit(concert.getAgeLimit())
+                .seatMapId(seatMap.getId())
+                .seatMapName(seatMap.getName())
+                .organizerEmail(concert.getMember().getEmail())
+                .build();
+    }
+}

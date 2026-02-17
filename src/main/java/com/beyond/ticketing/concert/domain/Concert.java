@@ -23,4 +23,11 @@ public class Concert {
     @JoinColumn(name="seat_map_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
     private SeatMap seatMap;
     private int ageLimit;
+
+    public void publish() {
+        if ("PUBLISHED".equals(this.status)) {
+            throw new IllegalStateException("이미 게시된 공연입니다.");
+        }
+        this.status = "PUBLISHED";
+    }
 }
