@@ -7,8 +7,10 @@ import com.beyond.ticketing.concert.dtos.ConcertOrganizerUpdateDto;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
+import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
+import com.beyond.ticketing.seat.repository.SeatRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.crossstore.ChangeSetPersister;
@@ -21,12 +23,14 @@ public class ConcertOrganizerService {
     private final ConcertRepository concertRepository;
     private final MemberRepository memberRepository;
     private final SeatMapRepository seatMapRepository;
+    private final SeatRepository seatRepository;
 
     @Autowired
-    public ConcertOrganizerService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository) {
+    public ConcertOrganizerService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository) {
         this.concertRepository = concertRepository;
         this.memberRepository = memberRepository;
         this.seatMapRepository = seatMapRepository;
+        this.seatRepository = seatRepository;
     }
 
     // 공연 등록
@@ -57,6 +61,7 @@ public class ConcertOrganizerService {
     }
 
     // 공연 상세조회
+    @Transactional(readOnly = true)
     public ConcertOrganizerDetailDto getDetail(String principal, Long concertId) {
         Concert concert = concertRepository.findById(concertId)
                 .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다: " + concertId));
@@ -69,6 +74,19 @@ public class ConcertOrganizerService {
                 .orElseThrow(() -> new EntityNotFoundException("좌석맵을 찾을 수 없습니다."));
 
         return ConcertOrganizerDetailDto.from(concert, seatMap);
+    }
+
+    // 공연 게시
+    public void publish(String principal, Long concertId) {
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다: " + concertId));
+
+        if (!concert.getMember().getEmail().equals(principal)) {
+            throw new EntityNotFoundException("공연 게시 권한이 없습니다.");
+        }
+
+        concert.publish();
+        concertRepository.save(concert);
     }
 
 }

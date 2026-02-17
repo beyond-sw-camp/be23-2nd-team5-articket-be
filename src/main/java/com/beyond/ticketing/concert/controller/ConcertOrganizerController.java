@@ -54,4 +54,14 @@ public class ConcertOrganizerController {
         return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
+    @PostMapping("/{concertId}/publish")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Void> publish(
+            @AuthenticationPrincipal String principal,
+            @PathVariable Long concertId
+    ) {
+        concertOrganizerService.publish(principal, concertId);
+        return ResponseEntity.ok().build();
+    }
+
 }
