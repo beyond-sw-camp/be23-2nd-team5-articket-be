@@ -32,7 +32,6 @@ public class KakaoService {
 //                retrieve: 응답 body값만을 추출
                 .retrieve()
                 .toEntity(AccessTokenDto.class);
-        System.out.println("응답 accesstoken JSON" + response.getBody());
         return response.getBody();
     }
     public KakaoProfileDto getKakaoProfile(String accessToken){
@@ -43,7 +42,6 @@ public class KakaoService {
                 .header("Authorization", "Bearer " + accessToken)
                 .retrieve()
                 .toEntity(KakaoProfileDto.class);
-        System.out.println("profile JSON" + response.getBody());
         return response.getBody();
     }
 }

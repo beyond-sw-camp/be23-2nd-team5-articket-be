@@ -114,7 +114,6 @@ public class MemberService {
     public void isVerified() {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
-        System.out.println(member.getAgeVerifiedAt());
         if(member.getAgeVerifiedAt()==null){
             throw new NullPointerException("본인인증되지 않은 사용자입니다.");
         }
@@ -122,9 +121,7 @@ public class MemberService {
 
     public void updateProfile(ProfileDto profileDto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        System.out.println(email);
         Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
-        System.out.println("age"+ profileDto.getVerifiedCustomer().getBirthDate());
         member.updateAgeVerifiedAt(profileDto.getVerifiedCustomer().getBirthDate());
     }
 }

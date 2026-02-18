@@ -34,7 +34,6 @@ public class GoogleService {
 //                retrieve: 응답 body값만을 추출
                 .retrieve()
                 .toEntity(AccessTokenDto.class);
-        System.out.println("응답 accesstoken JSON" + response.getBody());
         return response.getBody();
     }
     public GoogleProfileDto getGoogleProfile(String accessToken){
@@ -45,7 +44,6 @@ public class GoogleService {
                 .header("Authorization", "Bearer" + accessToken)
                 .retrieve()
                 .toEntity(GoogleProfileDto.class);
-        System.out.println("profile JSON" + response.getBody());
         return response.getBody();
     }
 }

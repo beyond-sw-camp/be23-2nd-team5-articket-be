@@ -1,6 +1,5 @@
 package com.beyond.ticketing.member.dtos.Inicis;
 
-import com.beyond.ticketing.member.dtos.SNSLogin.KakaoProfileDto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
