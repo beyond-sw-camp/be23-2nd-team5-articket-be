@@ -64,19 +64,37 @@ public class ConcertSchedule {
         this.concertDetailImgUrls.add(detailUrl);
     }
 
-    // 디테일 이미지 전체 업데이트 (기존 삭제 후 새로 추가)
-    public void updateDetailImageUrls(List<String> detailUrls) {
+    // 회차 기본 정보 수정
+    public void updateSchedule(LocalDateTime playTime, LocalDateTime bookingStart,
+                               LocalDateTime bookingEnd, Status status) {
+        if (playTime != null) this.playTime = playTime;
+        if (bookingStart != null) this.bookingStart = bookingStart;
+        if (bookingEnd != null) this.bookingEnd = bookingEnd;
+        if (status != null) this.status = status;
+    }
+
+    // 이미지 경로에서 파일명 추출
+    public String extractFileNameFromUrl(String imageUrl) {
+        if (imageUrl == null) return null;
+        return imageUrl.substring(imageUrl.lastIndexOf("/") + 1);
+    }
+
+    // 썸네일 URL 변경 (기존 삭제 후 신규 설정)
+    public void changeThumbImageUrl(String newThumbUrl) {
+        // 기존 S3 파일 삭제는 Service에서 처리
+        this.concertThumbImgUrl = newThumbUrl;
+    }
+
+    // 디테일 이미지 전체 교체 (기존 삭제 후 신규 설정)
+    public void replaceDetailImages(List<String> newDetailUrls) {
+        // 기존 S3 파일 삭제는 Service에서 처리
         if (this.concertDetailImgUrls == null) {
             this.concertDetailImgUrls = new ArrayList<>();
         }
         this.concertDetailImgUrls.clear();
-        if (detailUrls != null) {
-            this.concertDetailImgUrls.addAll(detailUrls);
+        if (newDetailUrls != null) {
+            this.concertDetailImgUrls.addAll(newDetailUrls);
         }
     }
 
-    // 디테일 이미지 특정 URL 제거
-    public void removeDetailImageUrl(String detailUrl) {
-        this.concertDetailImgUrls.remove(detailUrl);
-    }
 }

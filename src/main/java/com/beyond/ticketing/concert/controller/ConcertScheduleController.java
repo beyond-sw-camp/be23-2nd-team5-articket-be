@@ -2,9 +2,14 @@ package com.beyond.ticketing.concert.controller;
 
 import com.beyond.ticketing.concert.dtos.ConcertScheduleRequestDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleResponseDto;
+import com.beyond.ticketing.concert.dtos.ConcertScheduleUpdateRequestDto;
 import com.beyond.ticketing.concert.service.ConcertScheduleService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -41,5 +46,28 @@ public class ConcertScheduleController {
         return ResponseEntity.ok(response);
     }
 
+    @PutMapping("/schedules/{scheduleId}")
+    public ResponseEntity<ConcertScheduleResponseDto> updateSchedule(
+            @PathVariable Long scheduleId,
+            @RequestPart("schedule") ConcertScheduleUpdateRequestDto requestDto,
+            @RequestPart(value = "newThumbImg", required = false) MultipartFile newThumbImg,
+            @RequestPart(value = "newDetailImgs[]", required = false) MultipartFile[] newDetailImgsArray) {
+
+        requestDto.setNewThumbImg(newThumbImg);
+        List<MultipartFile> newDetailImgs = newDetailImgsArray != null ?
+                Arrays.asList(newDetailImgsArray) : new ArrayList<>();
+        requestDto.setNewDetailImgs(newDetailImgs);
+
+        return ResponseEntity.ok(scheduleService.updateSchedule(scheduleId, requestDto));
+    }
+
+    @GetMapping("/{concertId}/schedules")
+    public ResponseEntity<Page<ConcertScheduleResponseDto>> getSchedules(
+            @PathVariable Long concertId,
+            @PageableDefault(size = 10, sort = "playTime", direction = Sort.Direction.ASC) Pageable pageable) {
+
+        Page<ConcertScheduleResponseDto> schedules = scheduleService.getSchedulesByConcertId(concertId, pageable);
+        return ResponseEntity.ok(schedules);
+    }
 
 }
