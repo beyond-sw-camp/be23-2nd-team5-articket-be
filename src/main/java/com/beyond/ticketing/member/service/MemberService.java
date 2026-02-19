@@ -124,4 +124,8 @@ public class MemberService {
         Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
         member.updateAgeVerifiedAt(profileDto.getVerifiedCustomer().getBirthDate());
     }
+
+    public MemberDetailDto findByEmail(String email) {
+        return MemberDetailDto.fromEntity(memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다.")));
+    }
 }
