@@ -2,7 +2,31 @@ package com.beyond.ticketing.seat.repository;
 
 import com.beyond.ticketing.seat.domain.Seat;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
 
 public interface SeatRepository extends JpaRepository<Seat, Long> {
 
+    /**
+     * 특정 좌석 정의가 실제 판매 좌석에서 사용되는지 확인
+     */
+    boolean existsBySeatDefinitionId(Long seatDefinitionId);
+
+    /**
+     * 판매된 좌석이 하나라도 있는지 여부
+     */
+    @Query("SELECT COUNT(s) > 0 FROM Seat s WHERE s.seatDefinition.id IN :definitionIds")
+    boolean existsByDefinitionIds(@Param("definitionIds") List<Long> definitionIds);
+
+    /**
+     * 섹션에 속한 좌석 정의들 중 하나라도 사용 중인지 확인
+     */
+    @Query("SELECT CASE WHEN COUNT(s) > 0 THEN true ELSE false END " +
+            "FROM Seat s " +
+            "WHERE s.seatDefinition.seatSection.id = :sectionId")
+    boolean existsBySeatSectionId(@Param("sectionId") Long sectionId);
+
 }
+
