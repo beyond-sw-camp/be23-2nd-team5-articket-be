@@ -1,7 +1,7 @@
 package com.beyond.ticketing.member.service;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
-import com.beyond.ticketing.member.dtos.LikePerformerDto;
+import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
 import com.beyond.ticketing.member.dtos.MemberDetailDto;
 import com.beyond.ticketing.member.dtos.MemberLoginDto;
@@ -12,20 +12,15 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -115,5 +110,21 @@ public class MemberService {
         Member member = memberRepository.findById(id).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
         return MemberDetailDto.fromEntity(member);
     }
+    @Transactional(readOnly=true)
+    public void isVerified() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
+        System.out.println(member.getAgeVerifiedAt());
+        if(member.getAgeVerifiedAt()==null){
+            throw new NullPointerException("본인인증되지 않은 사용자입니다.");
+        }
+    }
 
+    public void updateProfile(ProfileDto profileDto) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        System.out.println(email);
+        Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
+        System.out.println("age"+ profileDto.getVerifiedCustomer().getBirthDate());
+        member.updateAgeVerifiedAt(profileDto.getVerifiedCustomer().getBirthDate());
+    }
 }
