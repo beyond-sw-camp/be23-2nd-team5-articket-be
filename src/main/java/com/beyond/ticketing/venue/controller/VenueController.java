@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 
 @RestController
-@RequestMapping("/venue")
+@RequestMapping("/admin/venues")
 public class VenueController {
     private final VenueService venueService;
 
