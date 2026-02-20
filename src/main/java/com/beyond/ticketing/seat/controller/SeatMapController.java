@@ -19,7 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/admin/seat-maps")
+@RequestMapping("/seat-maps")
 public class SeatMapController {
 
     private final SeatMapService seatMapService;
@@ -35,7 +35,7 @@ public class SeatMapController {
      * 배치도만 생성 (섹션 없이)
      * 나중에 섹션을 추가할 때 사용
      */
-    @PostMapping("/create")
+    @PostMapping("/admin/create")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> create(@RequestBody @Valid SeatMapCreateReqDto reqDto) {
         SeatMapCreateResDto resDto = seatMapService.save(reqDto);
@@ -70,7 +70,7 @@ public class SeatMapController {
      * sections 배열에 1개만 들어오면 1개만 생성,
      * 여러 개 들어오면 여러 개 생성됨
      */
-    @PostMapping("/createWithSections")
+    @PostMapping("/admin/createWithSections")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> createWithSections(@RequestBody @Valid SeatMapWithSectionsCreateDto dto) {
         SeatMapCreateResDto resDto = seatMapService.saveWithSections(dto);
@@ -82,7 +82,7 @@ public class SeatMapController {
      * 프론트에서 섹션 정보를 받아서 추가
      * 섹션 1개씩 추가하는 방식 (여러 개 추가하려면 여러 번 호출)
      */
-    @PostMapping("/{seatMapId}/create")
+    @PostMapping("/admin/{seatMapId}/create")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> addSection(@PathVariable Long seatMapId, @RequestBody @Valid SeatSectionCreateDto sectionDto) {
         SeatSection section = seatSectionService.createSection(seatMapId, sectionDto);
@@ -92,7 +92,7 @@ public class SeatMapController {
     /**
      * 배치도 상세 조회 (섹션 정보 포함)
      */
-    @GetMapping("/{seatMapId}")
+    @GetMapping("/admin/{seatMapId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> findById(@PathVariable Long seatMapId) {
         SeatMap seatMap = seatMapService.findById(seatMapId);
@@ -106,7 +106,7 @@ public class SeatMapController {
      * 배치도 이름 수정
      * 좌석 행,열을 수정하려면 새 버전 배치도 작성 (기존에 생성된 좌석 개수와 안 맞게 됨)
      */
-    @PatchMapping("/updateName/{seatMapId}")
+    @PatchMapping("/admin/updateName/{seatMapId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateName(@PathVariable Long seatMapId, @RequestBody @Valid SeatMapUpdateDto dto) {
         seatMapService.updateName(seatMapId, dto);
@@ -116,7 +116,7 @@ public class SeatMapController {
     /**
      * 배치도 상태 변경(DRAFT, PUBLISHED, ARCHIVED)
      */
-    @PatchMapping("/updateStatus/{seatMapId}")
+    @PatchMapping("/admin/updateStatus/{seatMapId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateStatus(@PathVariable Long seatMapId, @RequestParam SeatMapStatus status) {
         seatMapService.updateStatus(seatMapId, status);

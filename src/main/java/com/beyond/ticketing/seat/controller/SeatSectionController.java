@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/admin/seat-sections/")
+@RequestMapping("/seat-sections/")
 public class SeatSectionController {
 
     private final SeatSectionService seatSectionService;
@@ -32,7 +32,7 @@ public class SeatSectionController {
     /**
      * 특정 배치도의 모든 섹션 조회
      */
-    @GetMapping("/{seatMapId}")
+    @GetMapping("/admin/{seatMapId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> findSections(@PathVariable Long seatMapId) {
         List<SeatSection> sections = seatSectionService.findSectionsBySeatMapId(seatMapId);
@@ -46,7 +46,7 @@ public class SeatSectionController {
      * 섹션 수정
      * 섹션 정보 수정 시 기존 좌석 정의는 삭제되고 새로 생성됨
      */
-    @PutMapping("/update/{sectionId}")
+    @PutMapping("/admin/update/{sectionId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateSection(
             @PathVariable Long sectionId,
@@ -59,7 +59,7 @@ public class SeatSectionController {
      * 섹션 삭제
      * 연관된 좌석 정의도 함께 삭제됨
      */
-    @DeleteMapping("/{sectionId}")
+    @DeleteMapping("/admin/{sectionId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteSection(@PathVariable Long sectionId) {
         seatSectionService.deleteSection(sectionId);

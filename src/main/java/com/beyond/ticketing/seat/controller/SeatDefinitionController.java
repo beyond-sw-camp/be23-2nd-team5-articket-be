@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/admin/seat-definitions")
+@RequestMapping("/seat-definitions")
 public class SeatDefinitionController {
 
     private final SeatDefinitionService seatDefinitionService;
@@ -29,7 +29,7 @@ public class SeatDefinitionController {
      * 특정 구역(섹션)의 모든 좌석 정의 조회
      * 관리자 좌석 그리드·등급 수정 화면에서 사용 (각 좌석의 rowNo, seatNo, gradeDefault 확인)
      */
-    @GetMapping("/sections/{sectionId}/definitions")
+    @GetMapping("/admin/sections/{sectionId}/definitions")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> findSeatDefinitionsBySection(@PathVariable Long sectionId) {
         List<SeatDefinitionResDto> list = seatDefinitionService.findBySectionId(sectionId);
@@ -40,7 +40,7 @@ public class SeatDefinitionController {
      * 좌석 하나의 등급 수정
      * 같은 구역 안에서 좌석별로 VIP / R / S 등 다르게 설정할 때 사용
      */
-    @PatchMapping("/definitions/{definitionId}/grade")
+    @PatchMapping("/admin/definitions/{definitionId}/grade")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateSeatDefinitionGrade(
             @PathVariable Long definitionId,
@@ -53,7 +53,7 @@ public class SeatDefinitionController {
      * 여러 좌석의 등급을 한 번에 수정 (일괄 변경)
      * Request Body: { "definitionIds": [1, 2, 3, ...], "grade": "VIP" }
      */
-    @PatchMapping("/sections/{sectionId}/definitions/grade")
+    @PatchMapping("/admin/sections/{sectionId}/definitions/grade")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateSeatDefinitionsGradeBulk(
             @PathVariable Long sectionId,
