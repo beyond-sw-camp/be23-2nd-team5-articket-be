@@ -39,14 +39,16 @@ public class ConcertScheduleService {
     private final S3Client s3Client;
 
     @Autowired
-    public ConcertScheduleService(ConcertScheduleRepository scheduleRepository,
-                                  ConcertRepository concertRepository,
-                                  S3Client s3Client) {
+    public ConcertScheduleService(
+            ConcertScheduleRepository scheduleRepository,
+            ConcertRepository concertRepository,
+            S3Client s3Client) {
         this.scheduleRepository = scheduleRepository;
         this.concertRepository = concertRepository;
         this.s3Client = s3Client;
     }
-
+    
+    // 스케줄 생성
     public ConcertScheduleResponseDto createSchedule(Long concertId, ConcertScheduleRequestDto requestDto) {
         // 1. 콘서트 존재 확인
         Concert concert = concertRepository.findById(concertId)
@@ -124,6 +126,7 @@ public class ConcertScheduleService {
                 .build();
     }
 
+    // 스케줄 수정
     public ConcertScheduleResponseDto updateSchedule(Long scheduleId, ConcertScheduleUpdateRequestDto requestDto) {
         // 1. 스케줄 존재 확인
         ConcertSchedule schedule = scheduleRepository.findById(scheduleId)
