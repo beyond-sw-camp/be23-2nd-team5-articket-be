@@ -1,8 +1,10 @@
 package com.beyond.ticketing.venue.service;
 
 import com.beyond.ticketing.venue.domain.Venue;
+import com.beyond.ticketing.venue.domain.VenueAddress;
 import com.beyond.ticketing.venue.domain.VenueStatus;
 import com.beyond.ticketing.venue.dto.*;
+import com.beyond.ticketing.venue.repository.VenueAddressRepositoy;
 import com.beyond.ticketing.venue.repository.VenueRepository;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -24,26 +26,44 @@ import java.util.List;
 public class VenueService {
 
     private final VenueRepository venueRepository;
+    private final VenueAddressRepositoy venueAddressRepositoy;
 
     @Autowired
-    public VenueService(VenueRepository venueRepository) {
+    public VenueService(VenueRepository venueRepository, VenueAddressRepositoy venueAddressRepositoy) {
         this.venueRepository = venueRepository;
+        this.venueAddressRepositoy = venueAddressRepositoy;
     }
 
-    //공연장 등록
+    /**
+     * 공연장 등록
+     * 동일 주소 확인후 동일하면 기존 주소 사용, 없으면 insert
+     */
     public VenueCreateResDto save(VenueCreateReqDto reqDto) {
 
         if (reqDto.getVenueAddressReqDto() == null) {
             throw new IllegalArgumentException("공연장 주소는 필수입니다.");
         }
 
-        // Venue & VenueAddress 데이터 생성
-        Venue venue = reqDto.toEntity(VenueStatus.ACTIVE);
+        // 동일 공연장 중복 체크 (이름 + 상세주소 + 공통주소)
+        boolean isExistVenue = venueRepository.existsByNameAndAddressDetailAndVenueAddress_FormattedAddress
+                (reqDto.getName(), reqDto.getAddressDetail(), reqDto.getVenueAddressReqDto().getFormattedAddress());
+        if (isExistVenue) {
+            throw new IllegalArgumentException("이미 등록된 공연장입니다.");
+        }
 
-        // Venue & VenueAddress 저장 (cascade) 후 Dto로 리턴
+        /**
+         * 동일 주소 있으면 → 기존 VenueAddress 반환
+         * 없으면 → INSERT 후 반환
+          */
+        VenueAddress venueAddress = findAddressOrCreateAddress(reqDto.getVenueAddressReqDto());
+        // Venue 데이터 생성
+        Venue venue = reqDto.toEntity(VenueStatus.ACTIVE, venueAddress);  // 주입
+
+        // Venue 저장후 Dto로 리턴
         return VenueCreateResDto.fromEntity(venueRepository.save(venue));
     }
-    //공연장 전체 검색(이름, 주소)
+
+    // 공연장 전체 검색(이름, 주소)
     @Transactional(readOnly = true)
     public Page<VenueListDto> findAll(Pageable pageable, VenueSearchDto searchDto){
         Specification<Venue> specification = new Specification<Venue>() {
@@ -68,17 +88,43 @@ public class VenueService {
         return venueList.map(v-> VenueListDto.fromEntity(v));
     }
 
-    //공연장 상세 검색
+    // 공연장 상세 검색
     @Transactional(readOnly = true)
     public VenueDetailDto findById(Long venueId){
         Venue venue = venueRepository.findById(venueId).orElseThrow(()->new EntityNotFoundException("공연장 정보가 존재하지 않습니다."));
         return VenueDetailDto.fromEntity(venue);
     }
 
+    // 공연장 수정 (주소 포함)
     @Transactional
     public void update(Long venueId, VenueUpdateDto dto) {
         Venue venue = venueRepository.findById(venueId).orElseThrow(() -> new IllegalArgumentException("공연장 정보가 존재하지 않습니다."));
-        venue.updateVenue(dto);
+
+        /**
+         * 주소 변경 한다면 동일 주소 존재 여부 확인
+         * 주소 변경 안한다면 주소는 그대로 (공연장 이름,상태면 변경)
+          */
+        VenueAddress venueAddress;
+        if(dto.getVenueAddressReqDto() != null){
+            venueAddress = findAddressOrCreateAddress(dto.getVenueAddressReqDto());
+        }else{
+            venueAddress = venue.getVenueAddress();
+        }
+        venue.updateVenue(dto, venueAddress);
     }
 
+    /**
+     * 공연장 주소 존재 여부 확인 메서드(동일 주소 존재 여부 확인)
+     * ※ 주의점 : 테스트시 VenueAddress의 formattedAddress이 변경되어야 주소 수정되면서 주소 데이터 생성(DB에)
+     *  (주소 API에서 오는 고유 식별값 == formattedAddress이므로)
+     * orElseGet()으로 주소 존재여부 확인
+     * 주소가 존재하면 → 그 주소 반환
+     * 주소가 없으면 → 새로 저장하고 그걸 반환
+     * 외부에서 호출 불가 private
+     */
+    private VenueAddress findAddressOrCreateAddress(VenueAddressReqDto dto) {
+        VenueAddress venueAddress = venueAddressRepositoy.findByFormattedAddress(dto.getFormattedAddress())
+                .orElseGet(()-> venueAddressRepositoy.save(dto.toEntity()));
+        return venueAddress;
+    }
 }

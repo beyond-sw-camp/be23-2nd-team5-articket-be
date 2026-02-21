@@ -17,6 +17,7 @@ public class VenueCreateResDto {
     private String name;
     private VenueStatus venueStatus;
     private String formattedAddress;
+    private String addressDetail;
 
     public static VenueCreateResDto fromEntity(Venue venue) {
         return VenueCreateResDto.builder()
@@ -24,6 +25,7 @@ public class VenueCreateResDto {
                 .name(venue.getName())
                 .venueStatus(venue.getVenueStatus())
                 .formattedAddress(venue.getVenueAddress().getFormattedAddress())
+                .addressDetail(venue.getAddressDetail())
                 .build();
     }
 }

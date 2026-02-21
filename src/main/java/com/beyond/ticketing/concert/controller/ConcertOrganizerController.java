@@ -22,6 +22,7 @@ public class ConcertOrganizerController {
         this.concertOrganizerService = concertOrganizerService;
     }
 
+    // 공연 등록
     @PostMapping("/create")
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Void> create(
@@ -32,6 +33,7 @@ public class ConcertOrganizerController {
         return ResponseEntity.status(HttpStatus.CREATED).body(null);
     }
 
+    // 공연 수정
     @PutMapping("/{concertId}")
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Void> update(
@@ -43,6 +45,7 @@ public class ConcertOrganizerController {
         return ResponseEntity.status(HttpStatus.OK).body(null);
     }
 
+    // 공연 목록조회
     @GetMapping
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<List<ConcertOrganizerListDto>> getMyConcerts(
@@ -52,6 +55,7 @@ public class ConcertOrganizerController {
         return ResponseEntity.ok(concerts);
     }
 
+    // 공연 상세조회
     @GetMapping("/{concertId}")
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<ConcertOrganizerDetailDto> getDetail(
@@ -62,6 +66,7 @@ public class ConcertOrganizerController {
         return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
+    // 공연 게시
     @PostMapping("/{concertId}/publish")
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Void> publish(
@@ -72,6 +77,7 @@ public class ConcertOrganizerController {
         return ResponseEntity.ok().build();
     }
 
+    // 공연 판매 요약
     @GetMapping("/{concertId}/stats")
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<ConcertStatsDto> getStats(

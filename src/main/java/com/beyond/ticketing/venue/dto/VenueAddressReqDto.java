@@ -19,14 +19,12 @@ public class VenueAddressReqDto {
     private String sigungu;
     private String eupmyeondong;
     private String postCode;
-    private String addressDetail;
     private Double latitude;
     private Double longitude;
 
     public VenueAddress toEntity() {
         return VenueAddress.builder()
                 .formattedAddress(this.formattedAddress)
-                .addressDetail(this.addressDetail)
                 .sido(this.sido)
                 .sigungu(this.sigungu)
                 .eupmyeondong(this.eupmyeondong)
