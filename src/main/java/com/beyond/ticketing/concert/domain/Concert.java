@@ -15,7 +15,9 @@ public class Concert {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String title;
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ConcertStatus status;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name="member_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
     private Member member;
@@ -25,9 +27,9 @@ public class Concert {
     private int ageLimit;
 
     public void publish() {
-        if ("PUBLISHED".equals(this.status)) {
+        if (this.status == ConcertStatus.PUBLISHED) {
             throw new IllegalStateException("이미 게시된 공연입니다.");
         }
-        this.status = "PUBLISHED";
+        this.status = ConcertStatus.PUBLISHED;
     }
 }

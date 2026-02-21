@@ -1,6 +1,7 @@
 package com.beyond.ticketing.concert.dtos;
 
 import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -16,7 +17,7 @@ public class ConcertOrganizerUpdateDto {
     private String title;
 
     @NotNull(message = "공연 상태는 필수입니다.")
-    private String status;
+    private ConcertStatus status;
 
     @NotNull(message = "연령 제한은 필수입니다.")
     @Min(value = 0, message = "연령 제한은 0 이상이어야 합니다.")

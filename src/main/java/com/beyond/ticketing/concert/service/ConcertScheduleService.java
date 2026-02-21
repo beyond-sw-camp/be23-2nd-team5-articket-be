@@ -2,7 +2,7 @@ package com.beyond.ticketing.concert.service;
 
 import com.beyond.ticketing.concert.domain.Concert;
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
-import com.beyond.ticketing.concert.domain.Status;
+import com.beyond.ticketing.concert.domain.ConcertScheduleStatus;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleRequestDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleResponseDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleUpdateRequestDto;
@@ -24,7 +24,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -60,7 +59,7 @@ public class ConcertScheduleService {
                 .playTime(requestDto.getPlayTime())
                 .bookingStart(requestDto.getBookingStart())
                 .bookingEnd(requestDto.getBookingEnd())
-                .status(requestDto.getStatus() != null ? requestDto.getStatus() : Status.DRAFT)
+                .status(requestDto.getStatus() != null ? requestDto.getStatus() : ConcertScheduleStatus.DRAFT)
                 .build();
 
         ConcertSchedule savedSchedule = scheduleRepository.save(schedule);

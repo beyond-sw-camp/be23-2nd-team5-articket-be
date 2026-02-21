@@ -1,6 +1,7 @@
 package com.beyond.ticketing.concert.dtos;
 
 import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import jakarta.validation.constraints.*;
@@ -15,7 +16,7 @@ public class ConcertOrganizerCreateDto {
     private String title;
 
     @NotNull
-    private String status;
+    private ConcertStatus status;
 
     @NotNull
     @Min(0)
