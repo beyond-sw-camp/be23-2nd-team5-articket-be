@@ -81,7 +81,7 @@ public class VenueController {
 
     /* ******************* ORGANIZER ******************* */
     // Organizer가 쓸 수 있는 venue 목록 (공개 venue만)
-    @GetMapping(params = "for-concert=true")
+    @GetMapping(value = "/organizer", params = "for-concert=true")
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Page<OrganizerVenueListDto>> getVenuesForConcert(
             Pageable pageable, OrganizerVenueListDto dto) {
