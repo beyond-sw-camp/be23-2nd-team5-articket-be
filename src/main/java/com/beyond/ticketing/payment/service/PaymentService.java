@@ -2,6 +2,7 @@ package com.beyond.ticketing.payment.service;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.payment.domain.OrderDetail;
+import com.beyond.ticketing.payment.domain.OrderStatus;
 import com.beyond.ticketing.payment.domain.Ordering;
 import com.beyond.ticketing.payment.dtos.OrderCreateDto;
 import com.beyond.ticketing.payment.dtos.OrderDto;
@@ -10,6 +11,7 @@ import com.beyond.ticketing.payment.dtos.OrderSeatDetailDto;
 import com.beyond.ticketing.payment.repository.OrderRepository;
 import com.beyond.ticketing.payment.repository.PaymentRepository;
 import com.beyond.ticketing.seat.domain.Seat;
+import com.beyond.ticketing.seat.domain.SeatStatus;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,21 +47,24 @@ public class PaymentService {
     public Long create(OrderCreateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
-        Ordering ordering = orderRepository
-                .save(Ordering.builder()
-                        .concertName(dto.getConcertName())
-                        .scheduleDate(dto.getScheduleDate())
-                        .member(member)
-                        .build());
+        Ordering ordering =Ordering.builder()
+                .concertName(dto.getConcertName())
+                .scheduleDate(dto.getScheduleDate())
+                .member(member)
+                .build();
         List<OrderDetail> orderList = ordering.getOrderList();
+        Long amount = 0L;
         for(Long seatId : dto.getSeats()){
             Seat seat = seatRepository.findById(seatId).orElseThrow(()->new EntityNotFoundException("좌석이 없습니다"));
+            amount += seat.getPrice();
             OrderDetail od = OrderDetail.builder()
                     .seat(seat)
                     .order(ordering)
                     .build();
             orderList.add(od);
         }
+        ordering.updateAmount(amount);
+        orderRepository.save(ordering);
         return ordering.getId();
     }
 
@@ -102,13 +107,19 @@ public class PaymentService {
         return response.getBody();
     }
 
-    public void verificateAndUpdate(PaymentDetailDto paymentDetailDto, String paymentId) {
-
-//        if(paymentDetailDto.getStatus().equals("PAID")&&paymentDetailDto.getAmount().getTotal().equals()){
-//
-//        }
-//        else {
-//
-//        }
+    public void verificateAndUpdate(PaymentDetailDto dto, String paymentId) {
+        if(!"PAID".equals(dto.getStatus())){
+            throw new RuntimeException("결제가 완료되지 않은 상태입니다.");
+        }
+        Ordering order = orderRepository.findByUuid(paymentId).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
+        if(Long.parseLong(dto.getAmount().getTotal()) != order.getAmount()){
+            throw new RuntimeException("금액 변조가능성이 있습니다.");
+        }
+        //결제완료 업데이트
+        order.updateStatus(OrderStatus.PAID);
+        List<OrderDetail> list = order.getOrderList();
+        for(OrderDetail od : list){
+            od.getSeat().updateStatus(SeatStatus.SOLD);
+        }
     }
 }

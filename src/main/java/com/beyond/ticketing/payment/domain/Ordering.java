@@ -28,12 +28,22 @@ public class Ordering extends BaseTimeEntity {
 
     @Enumerated(EnumType.STRING)
     @Builder.Default
-    private OrderStatus status = OrderStatus.ORDERED;
+    private OrderStatus status = OrderStatus.PENDING;
 
     @OneToMany(mappedBy = "order", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
     @Builder.Default
     List<OrderDetail> orderList = new ArrayList<>();
 
+    private long amount;
+
     private String scheduleDate;
     private String concertName;
+
+    public void updateAmount(Long amount) {
+        this.amount = amount;
+    }
+
+    public void updateStatus(OrderStatus orderStatus) {
+        this.status = orderStatus;
+    }
 }

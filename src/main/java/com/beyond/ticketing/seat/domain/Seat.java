@@ -29,4 +29,7 @@ public class Seat {
     @JoinColumn(name = "schedule_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
     private ConcertSchedule schedule;
 
+    public void updateStatus(SeatStatus seatStatus) {
+        this.seatStatus = seatStatus;
+    }
 }
