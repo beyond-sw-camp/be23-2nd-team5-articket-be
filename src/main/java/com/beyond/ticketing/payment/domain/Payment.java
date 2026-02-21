@@ -17,7 +17,7 @@ public class Payment extends BaseTimeEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private String transactionId;
+    private String paymentId;
     private Long amount;
     @Builder.Default
     private PaymentStatus status = PaymentStatus.READY;

@@ -1,10 +1,12 @@
 package com.beyond.ticketing.payment.service;
 import com.beyond.ticketing.member.domain.Member;
-import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.repository.MemberRepository;
-import com.beyond.ticketing.payment.domain.Payment;
-import com.beyond.ticketing.payment.dtos.PaymentCreateDto;
+import com.beyond.ticketing.payment.domain.OrderDetail;
+import com.beyond.ticketing.payment.domain.Ordering;
+import com.beyond.ticketing.payment.dtos.OrderCreateDto;
+import com.beyond.ticketing.payment.dtos.OrderDto;
 import com.beyond.ticketing.payment.dtos.PaymentDetailDto;
+import com.beyond.ticketing.payment.repository.OrderRepository;
 import com.beyond.ticketing.payment.repository.PaymentRepository;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.repository.SeatRepository;
@@ -19,6 +21,9 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Service
 @Transactional
 public class PaymentService {
@@ -26,27 +31,47 @@ public class PaymentService {
     String portoneApiSecret;
     private final PaymentRepository paymentRepository;
     private final MemberRepository memberRepository;
+    private final OrderRepository orderRepository;
     private final SeatRepository seatRepository;
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, SeatRepository seatRepository) {
+    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
+        this.orderRepository = orderRepository;
         this.seatRepository = seatRepository;
     }
-    public Long create(PaymentCreateDto dto) {
+
+    public Long create(OrderCreateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
-        Seat seat = seatRepository.findById(dto.getSeatId()).orElseThrow(()->new EntityNotFoundException("좌석이 없습니다."));
-        Payment payment = paymentRepository.save(dto.toEntity(seat, member));
-        return payment.getId();
+        Ordering ordering = orderRepository
+                .save(Ordering.builder()
+                        .member(member)
+                        .build());
+        List<OrderDetail> orderList = ordering.getOrderList();
+        for(Long seatId : dto.getSeats()){
+            Seat seat = seatRepository.findById(seatId).orElseThrow(()->new EntityNotFoundException("좌석이 없습니다"));
+            OrderDetail od = OrderDetail.builder()
+                    .seat(seat)
+                    .order(ordering)
+                    .build();
+            orderList.add(od);
+        }
+        return ordering.getId();
     }
 
-    public PaymentCreateDto findById(Long id) {
-        Payment payment = paymentRepository.findById(id).orElseThrow(()->new EntityNotFoundException("엔티티가 없습니다."));
-        return PaymentCreateDto.builder()
-                .amount(payment.getAmount())
-                .seatId(payment.getSeat().getId())
-                .build();
+    public OrderDto findById(Long id) {
+        Ordering order = orderRepository.findById(id).orElseThrow(()->new EntityNotFoundException("엔티티가 없습니다."));
+        Long amount = 0L;
+        List<Long> dtoList = new ArrayList<>();
+        for(OrderDetail orderDetail : order.getOrderList()){
+            amount += orderDetail.getSeat().getPrice();
+            dtoList.add(orderDetail.getSeat().getId());
+        }
+        return OrderDto.builder()
+                .amount(amount)
+                .orderDetailIds(dtoList)
+                .uuid(order.getUuid()).build();
     }
 
     public PaymentDetailDto getDetails(String paymentId) {
@@ -63,8 +88,12 @@ public class PaymentService {
     }
 
     public void verificateAndUpdate(PaymentDetailDto paymentDetailDto, String paymentId) {
-        if(paymentDetailDto.getStatus().equals("PAID")){
 
-        }
+//        if(paymentDetailDto.getStatus().equals("PAID")&&paymentDetailDto.getAmount().getTotal().equals()){
+//
+//        }
+//        else {
+//
+//        }
     }
 }
