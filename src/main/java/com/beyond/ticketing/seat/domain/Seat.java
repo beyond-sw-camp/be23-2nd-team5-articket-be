@@ -1,5 +1,6 @@
 package com.beyond.ticketing.seat.domain;
 
+import com.beyond.ticketing.concert.domain.ConcertSchedule;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -12,18 +13,20 @@ public class Seat {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private String status;
+    @Column(nullable = false)
     private Long price;
     private Long version;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private SeatStatus seatStatus;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "seat_definition_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
     private SeatDefinition seatDefinition;
 
-//    @ManyToOne(fetch = FetchType.LAZY)
-//    @JoinColumn(name = "schedule_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
-//    private ConsertSchedule
-
-
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "schedule_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
+    private ConcertSchedule schedule;
 
 }
