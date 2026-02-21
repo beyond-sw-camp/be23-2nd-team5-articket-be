@@ -1,10 +1,12 @@
 package com.beyond.ticketing.concert.repository;
 
 import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.member.domain.Member;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -16,4 +18,11 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
 
     // 내 공연 목록
     List<Concert> findByMember(Member member);
+
+    @EntityGraph(attributePaths = {"seatMap", "seatMap.venue"})
+    Page<Concert> findBySeatMapVenueIdAndStatus(Long venueId, ConcertStatus status, Pageable pageable);
+    // venue의 공개 공연 (PUBLISHED만)
+    default Page<Concert> findPublishedByVenueId(Long venueId, Pageable pageable) {
+        return findBySeatMapVenueIdAndStatus(venueId, ConcertStatus.PUBLISHED, pageable);
+    }
 }
