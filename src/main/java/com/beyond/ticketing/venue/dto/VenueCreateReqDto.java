@@ -2,6 +2,7 @@ package com.beyond.ticketing.venue.dto;
 
 
 import com.beyond.ticketing.venue.domain.Venue;
+import com.beyond.ticketing.venue.domain.VenueAddress;
 import com.beyond.ticketing.venue.domain.VenueStatus;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
@@ -19,12 +20,15 @@ public class VenueCreateReqDto {
     private String name;
     //주소 API 결과를 그대로 담아서 전달
     private VenueAddressReqDto venueAddressReqDto;
+    private String addressDetail;
 
-    public Venue toEntity(VenueStatus status) {
+    public Venue toEntity(VenueStatus status, VenueAddress venueAddress) {
         return Venue.builder()
                 .name(this.name)
                 .venueStatus(status)
-                .venueAddress(this.venueAddressReqDto.toEntity())
+                // Service에서 findAddressOrCreateAddress()로 확인한 주소 주입
+                .venueAddress(venueAddress)
+                .addressDetail(this.addressDetail)
                 .build();
     }
 }

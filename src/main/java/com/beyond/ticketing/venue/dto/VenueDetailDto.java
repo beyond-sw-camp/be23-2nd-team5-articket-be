@@ -15,6 +15,7 @@ public class VenueDetailDto {
     private Long id;
     private String name;
     private VenueStatus venueStatus;
+    private String addressDetail;
 
     // 주소 전체
     private String formattedAddress;
@@ -24,7 +25,6 @@ public class VenueDetailDto {
     private String sigungu;
     private String eupmyeondong;
     private String postCode;
-    private String addressDetail;
     private Double latitude;
     private Double longitude;
 
@@ -50,7 +50,7 @@ public class VenueDetailDto {
                 .sigungu(addr.getSigungu())
                 .eupmyeondong(addr.getEupmyeondong())
                 .postCode(addr.getPostCode())
-                .addressDetail(addr.getAddressDetail())
+                .addressDetail(venue.getAddressDetail())
                 .latitude(addr.getLatitude())
                 .longitude(addr.getLongitude())
                 .build();

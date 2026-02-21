@@ -14,4 +14,5 @@ public class VenueUpdateDto {
     private String name;
     private VenueStatus venueStatus;
     private VenueAddressReqDto venueAddressReqDto;
+    private String addressDetail;
 }
