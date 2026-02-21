@@ -1,8 +1,8 @@
 package com.beyond.ticketing.concert.domain;
 
 public enum Status {
-    DRAFT, // 초안
-    PUBLISHED, // 게시됨 (좌석 미생성)
-    READY, // 좌석 생성 완료 (판매 가능)
-    CLOSED // 종료
+    DRAFT,   // 스케줄 등록 상태
+    READY,   // 예매오픈 30일 전 (공연 정보 공개)
+    OPEN,    // 예매 가능
+    CLOSED   // 예매 마감
 }
