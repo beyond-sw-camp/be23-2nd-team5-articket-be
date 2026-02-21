@@ -1,6 +1,8 @@
 package com.beyond.ticketing.venue.repository;
 
 import com.beyond.ticketing.venue.domain.Venue;
+import com.beyond.ticketing.venue.domain.VenueStatus;
+import com.beyond.ticketing.venue.dto.OrganizerVenueListDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -18,4 +20,7 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
     );
     
     Page<Venue> findAll(Specification<Venue> specification, Pageable pageable);
+
+    @Query("SELECT v FROM Venue v WHERE (:status IS NULL OR v.venueStatus = :status)")
+    Page<Venue> findAllForVenues(@Param("status") VenueStatus status, Pageable pageable);
 }

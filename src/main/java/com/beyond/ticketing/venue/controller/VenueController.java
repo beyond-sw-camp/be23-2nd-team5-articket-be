@@ -25,28 +25,28 @@ public class VenueController {
     /* ******************* 공용·관리자 공통 ******************* */
     // 공연장 목록(검색,필터)
     @GetMapping("")
-    public ResponseEntity<?> findAll(Pageable pageable, VenueSearchDto searchDto){
+    public ResponseEntity<?> findAll(Pageable pageable, VenueSearchDto searchDto) {
         Page<VenueListDto> venueResDtosList = venueService.findAll(pageable, searchDto);
         return ResponseEntity.status(HttpStatus.OK).body(venueResDtosList);
     }
 
     // 공연장 상세검색 (검색한 공연장 이미지 클릭하여 상세 정보 조회)
     @GetMapping("/{venueId}")
-    public ResponseEntity<?> findById(@PathVariable Long venueId){
+    public ResponseEntity<?> findById(@PathVariable Long venueId) {
         VenueDetailDto dto = venueService.findById(venueId);
         return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
     // 좌석맵 목록
     @GetMapping("/{venueId}/seat-maps")
-    public ResponseEntity<?> getVenueSeatMaps(@PathVariable Long venueId, Pageable pageable){
+    public ResponseEntity<?> getVenueSeatMaps(@PathVariable Long venueId, Pageable pageable) {
         Page<VenueSeatMapDto> seatMapListDtosList = venueService.getSeatMapsByVenue(venueId, pageable);
         return ResponseEntity.status(HttpStatus.OK).body(seatMapListDtosList);
     }
 
     // 공연 목록
     @GetMapping("/{venueId}/concerts")
-    public ResponseEntity<?> findByIdWithConcert(@PathVariable Long venueId, Pageable pageable){
+    public ResponseEntity<?> findByIdWithConcert(@PathVariable Long venueId, Pageable pageable) {
         Page<VenueConcertListDto> venueConcertListDtosList = venueService.getConcertsByVenue(venueId, pageable);
         return ResponseEntity.status(HttpStatus.OK).body(venueConcertListDtosList);
     }
@@ -66,7 +66,7 @@ public class VenueController {
     // 공연장 등록
     @PostMapping("/admin/create")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> create(@RequestBody @Valid VenueCreateReqDto reqDto){
+    public ResponseEntity<?> create(@RequestBody @Valid VenueCreateReqDto reqDto) {
         VenueCreateResDto resDto = venueService.save(reqDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(resDto);
     }
@@ -74,14 +74,23 @@ public class VenueController {
     // 공연장 수정 (soft delete 포함 -> VenueStatus : INACTIVE)
     @PutMapping("/admin/update/{venueId}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> update(@PathVariable Long venueId, @RequestBody VenueUpdateDto dto){
+    public ResponseEntity<?> update(@PathVariable Long venueId, @RequestBody VenueUpdateDto dto) {
         venueService.update(venueId, dto);
         return ResponseEntity.status(HttpStatus.OK).body(null);
     }
 
     /* ******************* ORGANIZER ******************* */
-    // TODO 내가 관리하는 공연장 목록 : GET /venues?mine=true
-    // TODO 내가 쓰는 좌석맵 목록 : GET /seat-maps?venueId={id}&mine=true
+    // Organizer가 쓸 수 있는 venue 목록 (공개 venue만)
+    @GetMapping(params = "for-concert=true")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Page<OrganizerVenueListDto>> getVenuesForConcert(
+            Pageable pageable, OrganizerVenueListDto dto) {
+
+        Page<OrganizerVenueListDto> organizerVenueListDtosList = venueService.getVenuesForConcert(pageable, dto);
+        return ResponseEntity.status(HttpStatus.OK).body(organizerVenueListDtosList);
+    }
+
+    // TODO Organizer가 선택한 venue의 seatMap (공개) : GET /venues/{venueId}/seat-maps?for-concert=true
 
     /* ******************* USER (인증 사용자) ******************* */
     // TODO 추천 공연장 : GET /users/me/venues/recommended

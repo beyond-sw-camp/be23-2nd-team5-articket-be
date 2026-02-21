@@ -1,6 +1,7 @@
 package com.beyond.ticketing.seat.repository;
 
 import com.beyond.ticketing.seat.domain.SeatMap;
+import com.beyond.ticketing.seat.domain.SeatMapStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -32,4 +33,7 @@ public interface SeatMapRepository extends JpaRepository<SeatMap,Long> {
     @Query("SELECT s FROM SeatMap s WHERE s.venue.id = :venueId " +
             "AND s.seatMapStatus = 'PUBLISHED'")
     Page<SeatMap> findActiveByVenueId(@Param("venueId") Long venueId, Pageable pageable);
+
+    @Query("SELECT COUNT(s) FROM SeatMap s WHERE s.venue.id = :venueId AND s.seatMapStatus = :status")
+    long countByVenueIdAndStatus(@Param("venueId") Long venueId, @Param("status") SeatMapStatus status);
 }

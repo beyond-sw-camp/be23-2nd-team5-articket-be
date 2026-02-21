@@ -2,6 +2,7 @@ package com.beyond.ticketing.venue.service;
 
 import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
+import com.beyond.ticketing.seat.domain.SeatMapStatus;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.venue.domain.Venue;
 import com.beyond.ticketing.venue.domain.VenueAddress;
@@ -141,9 +142,29 @@ public class VenueService {
                 .map(VenueSeatMapDto::fromEntity);
     }
 
+    // 공연 목록 (PUBLISHED만)
     public Page<VenueConcertListDto> getConcertsByVenue(Long venueId, Pageable pageable) {
         return concertRepository.findBySeatMapVenueIdAndStatus(venueId, ConcertStatus.valueOf("PUBLISHED"), pageable)
                 .map(VenueConcertListDto::fromEntity);
     }
+
+    // 공연 등록용 venue 목록 (ACTIVE + PUBLISHED concert 가능한 venue)
+    public Page<OrganizerVenueListDto> getVenuesForConcert(Pageable pageable, OrganizerVenueListDto dto) {
+        // dto에서 status만 추출 (null이면 ACTIVE로 기본값)
+        VenueStatus status = dto.getStatus();
+        if (status == null) {
+            status = VenueStatus.ACTIVE;
+        }
+
+        Page<Venue> venues = venueRepository.findAllForVenues(status, pageable);
+
+        return venues.map(venue -> OrganizerVenueListDto.fromEntity(venue, this));
+    }
+
+    public long getAvailableSeatMapCount(Long venueId) {
+        return seatMapRepository.countByVenueIdAndStatus(venueId, SeatMapStatus.PUBLISHED);
+    }
+
+
 
 }
