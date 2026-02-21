@@ -33,17 +33,20 @@ public class Ordering extends BaseTimeEntity {
     @OneToMany(mappedBy = "order", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
     @Builder.Default
     List<OrderDetail> orderList = new ArrayList<>();
-
     private long amount;
-
-    private String scheduleDate;
-    private String concertName;
-
     public void updateAmount(Long amount) {
         this.amount = amount;
     }
 
     public void updateStatus(OrderStatus orderStatus) {
         this.status = orderStatus;
+    }
+
+    public String getScheduleDate() {
+        return orderList.get(0).getSeat().getSchedule().getPlayTime().toString();
+    }
+
+    public String getConcertName() {
+        return orderList.get(0).getSeat().getSchedule().getConcert().getTitle();
     }
 }

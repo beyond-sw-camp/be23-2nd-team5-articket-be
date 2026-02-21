@@ -48,8 +48,6 @@ public class PaymentService {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
         Ordering ordering =Ordering.builder()
-                .concertName(dto.getConcertName())
-                .scheduleDate(dto.getScheduleDate())
                 .member(member)
                 .build();
         List<OrderDetail> orderList = ordering.getOrderList();
