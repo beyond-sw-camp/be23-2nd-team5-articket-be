@@ -33,4 +33,7 @@ public class Ordering extends BaseTimeEntity {
     @OneToMany(mappedBy = "order", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
     @Builder.Default
     List<OrderDetail> orderList = new ArrayList<>();
+
+    private String scheduleDate;
+    private String concertName;
 }

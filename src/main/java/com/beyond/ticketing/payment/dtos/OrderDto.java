@@ -1,6 +1,4 @@
 package com.beyond.ticketing.payment.dtos;
-import com.beyond.ticketing.payment.domain.OrderDetail;
-import jakarta.persistence.OneToMany;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,6 +10,8 @@ import java.util.List;
 @Builder
 public class OrderDto {
     private Long amount;
-    private List<Long> orderDetailIds;
+    private List<OrderSeatDetailDto> seatDetails;
     private String uuid;
+    private String scheduleDate;
+    private String concertName;
 }

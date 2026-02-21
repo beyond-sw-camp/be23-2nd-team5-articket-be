@@ -23,12 +23,11 @@ public class PaymentController {
         Long id = paymentService.create(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(id);
     }
-    @GetMapping("/order/{id}")//오더 조회
+    @GetMapping("/order/{id}")//주문 조회
     public OrderDto findById(@PathVariable Long id){
         return paymentService.findById(id);
     }
-
-    @PostMapping("/payment")//결제정보를 받아와 정보확인(검증), 멱등성키 주입 후 결제승인 처리하기
+    @PostMapping("/payment")//결제정보를 받아와 정보확인(검증), 결제승인 처리하기
     public void payment(@RequestBody PaymentResDto paymentResDto){
         PaymentDetailDto paymentDetailDto = paymentService.getDetails(paymentResDto.getPaymentId());
         paymentService.verificateAndUpdate(paymentDetailDto, paymentResDto.getPaymentId());

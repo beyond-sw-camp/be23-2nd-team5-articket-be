@@ -6,6 +6,7 @@ import com.beyond.ticketing.payment.domain.Ordering;
 import com.beyond.ticketing.payment.dtos.OrderCreateDto;
 import com.beyond.ticketing.payment.dtos.OrderDto;
 import com.beyond.ticketing.payment.dtos.PaymentDetailDto;
+import com.beyond.ticketing.payment.dtos.OrderSeatDetailDto;
 import com.beyond.ticketing.payment.repository.OrderRepository;
 import com.beyond.ticketing.payment.repository.PaymentRepository;
 import com.beyond.ticketing.seat.domain.Seat;
@@ -46,6 +47,8 @@ public class PaymentService {
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
         Ordering ordering = orderRepository
                 .save(Ordering.builder()
+                        .concertName(dto.getConcertName())
+                        .scheduleDate(dto.getScheduleDate())
                         .member(member)
                         .build());
         List<OrderDetail> orderList = ordering.getOrderList();
@@ -63,14 +66,26 @@ public class PaymentService {
     public OrderDto findById(Long id) {
         Ordering order = orderRepository.findById(id).orElseThrow(()->new EntityNotFoundException("엔티티가 없습니다."));
         Long amount = 0L;
-        List<Long> dtoList = new ArrayList<>();
+        List<OrderSeatDetailDto> dtoList = new ArrayList<>();
         for(OrderDetail orderDetail : order.getOrderList()){
             amount += orderDetail.getSeat().getPrice();
-            dtoList.add(orderDetail.getSeat().getId());
+            Seat seat = orderDetail.getSeat();
+            String seatDefName = "" + seat.getSeatDefinition().getSeatSection().getName()
+                    +seat.getSeatDefinition().getRowNo()
+                    +seat.getSeatDefinition().getSeatNo();
+            OrderSeatDetailDto dto = OrderSeatDetailDto.builder()
+                    .id(seat.getId())
+                    .price(seat.getPrice())
+                    .seatDefName(seatDefName)
+                    .version(seat.getVersion())
+                    .build();
+            dtoList.add(dto);
         }
         return OrderDto.builder()
+                .scheduleDate(order.getScheduleDate())
+                .concertName(order.getConcertName())
                 .amount(amount)
-                .orderDetailIds(dtoList)
+                .seatDetails(dtoList)
                 .uuid(order.getUuid()).build();
     }
 

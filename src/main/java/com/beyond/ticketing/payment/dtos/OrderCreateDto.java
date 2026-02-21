@@ -12,5 +12,7 @@ import java.util.List;
 @NoArgsConstructor
 @Builder
 public class OrderCreateDto {
+    private String scheduleDate;
+    private String concertName;
     private List<Long> seats;
 }
