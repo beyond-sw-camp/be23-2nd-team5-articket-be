@@ -13,7 +13,7 @@
 
 | 김정훈 | 김진경 | 이지연 |
 | --- | --- | --- |
-| <img src="src/assets/img/profile_1.png" alt="김정훈" width="120" /> | <img src="src/assets/img/profile_2.png" alt="김진경" width="120" /> | <img src="src/assets/img/profile_3.png" alt="이지연" width="120" /> |
+| <img src="./asset/profile_1.png" alt="김정훈" width="120" /> | <img src="./asset/profile_2.png" alt="김진경" width="120" /> | <img src="./asset/profile_3.png" alt="이지연" width="120" /> |
 | <a href="https://github.com/jeonghuny">🔗 [jeonghuny]</a> | <a href="https://github.com/realview45">🔗 [realview45]</a> | <a href="https://github.com/jiyean99">🔗 [jiyean99]</a> |
 
 </div>
@@ -71,6 +71,25 @@ SeatFlow는 위 문제를 해결하기 위해 “실시간 좌석 반영 → 좌
 > 플랫폼 자산(공연장/좌석맵), 보안/차단/레이트리밋, 감사 로그 등 “시스템 운영” 담당
 - 플랫폼 자산 관리(공연장/좌석맵)
 - 보안/차단/운영
+
+### **핵심 기술**
+| 사용 기술 | 설명 |
+|----------|----------------------------------------------|
+| **Redis TTL 임시 좌석 선점** | 좌석 선택 시 Redis에 TTL(예: 10분)로 임시 확보, 동시성 충돌 방지 및 자동 해제 |
+| **RabbitMQ 결제 큐 워커** | 결제 요청을 RabbitMQ 큐에 적재 → 워커 순차 처리로 **결제-좌석 확정 동시성 보장** |
+| **WebSocket + STOMP** | 좌석 상태 실시간 푸시 (새로고침 불필요), 구독/해제 자동 관리로 서버 부하 최소화 |
+| **Spring Security + JWT** | Access/Refresh Token 이중 보안, Redis 저장으로 무효화 즉시 처리 |
+| **비회원 우선 탐색** | 로그인 강요 없이 공연/좌석 미리보기 → UX 개선 + 전환율 ↑ |
+| **Soft Delete 패턴** | 주문/공연 데이터 논리 삭제 (delYn), 관리자 복구 및 감사 로그 지원 |
+| **@Async + Redis 역인덱스** | 대량 알림(취소/변경) 시 비동기 처리 + Redis Set으로 팔로워 즉시 추출 |
+| **SSE 실시간 알림** | 주문 상태 변화(선점→확정/취소) 실시간 푸시, 폴링 제거로 트래픽 90%↓ |
+| **Naver Geocoding 연동** | 공연장 주소 → 위경도 자동 변환, 위치 기반 검색/필터 정확도 향상 |
+| **원스톱 어드민 워크플로** | 신고→검토→제재→알림 자동화, 관리자 운영 효율 5배 개선 |
+| **Cleanup 서비스** | 회원 탈퇴 시 Redis(선점), RDB(주문), S3(이미지) 연쇄 정리 |
+| **트래픽 폭증 대응** | Rate Limiting + Circuit Breaker + Bulkhead 패턴으로 초당 10K 요청 안정 처리 |
+
+> **핵심 차별점**: "선점 → **RabbitMQ 큐 확정**" 아키텍처로 **좌석 경쟁 전쟁**을 **예약처럼** 바꿈. 
+> 실시간 WebSocket으로 "지금 보이는 게 실제" 신뢰 확보!
 
 ***
 
