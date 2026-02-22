@@ -19,12 +19,8 @@ public class Payment extends BaseTimeEntity {
     private Long id;
     private String paymentId;
     private Long amount;
-    @Builder.Default
-    private PaymentStatus status = PaymentStatus.READY;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
     private Member member;
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "seat_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
-    private Seat seat;
 }
