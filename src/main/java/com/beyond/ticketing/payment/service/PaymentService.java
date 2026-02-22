@@ -4,6 +4,7 @@ import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.payment.domain.OrderDetail;
 import com.beyond.ticketing.payment.domain.OrderStatus;
 import com.beyond.ticketing.payment.domain.Ordering;
+import com.beyond.ticketing.payment.domain.Payment;
 import com.beyond.ticketing.payment.dtos.OrderCreateDto;
 import com.beyond.ticketing.payment.dtos.OrderDto;
 import com.beyond.ticketing.payment.dtos.PaymentDetailDto;
@@ -120,5 +121,10 @@ public class PaymentService {
         for(OrderDetail od : list){
             od.getSeat().updateStatus(SeatStatus.SOLD);
         }
+        //결제정보 저장
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("회원이 없습니다"));
+        paymentRepository.save(Payment.builder()
+                .paymentId(paymentId).member(member).amount(order.getAmount()).build());
     }
 }
