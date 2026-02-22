@@ -89,6 +89,7 @@ public class PaymentService {
                 .concertName(order.getConcertName())
                 .amount(amount)
                 .seatDetails(dtoList)
+                .status(order.getStatus())
                 .uuid(order.getUuid()).build();
     }
 

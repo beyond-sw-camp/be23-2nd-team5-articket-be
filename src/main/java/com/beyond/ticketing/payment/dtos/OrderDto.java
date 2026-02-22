@@ -1,4 +1,5 @@
 package com.beyond.ticketing.payment.dtos;
+import com.beyond.ticketing.payment.domain.OrderStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,4 +15,5 @@ public class OrderDto {
     private String uuid;
     private String scheduleDate;
     private String concertName;
+    private OrderStatus status;
 }
