@@ -1,14 +1,9 @@
 package com.beyond.ticketing.payment.service;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
-import com.beyond.ticketing.payment.domain.OrderDetail;
-import com.beyond.ticketing.payment.domain.OrderStatus;
-import com.beyond.ticketing.payment.domain.Ordering;
-import com.beyond.ticketing.payment.domain.Payment;
-import com.beyond.ticketing.payment.dtos.OrderCreateDto;
-import com.beyond.ticketing.payment.dtos.OrderDto;
-import com.beyond.ticketing.payment.dtos.PaymentDetailDto;
-import com.beyond.ticketing.payment.dtos.OrderSeatDetailDto;
+import com.beyond.ticketing.payment.domain.*;
+import com.beyond.ticketing.payment.dtos.*;
+import com.beyond.ticketing.payment.repository.CancellationRepository;
 import com.beyond.ticketing.payment.repository.OrderRepository;
 import com.beyond.ticketing.payment.repository.PaymentRepository;
 import com.beyond.ticketing.seat.domain.Seat;
@@ -24,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -37,14 +31,17 @@ public class PaymentService {
     private final MemberRepository memberRepository;
     private final OrderRepository orderRepository;
     private final SeatRepository seatRepository;
+    private final RestClient restClient;
+    private final CancellationRepository cancellationRepository;
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository) {
+    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
         this.orderRepository = orderRepository;
         this.seatRepository = seatRepository;
+        this.restClient = restClient;
+        this.cancellationRepository = cancellationRepository;
     }
-
     public Long create(OrderCreateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
@@ -95,7 +92,6 @@ public class PaymentService {
     }
 
     public PaymentDetailDto getDetails(String paymentId) {
-        RestClient restClient = RestClient.create();
         MultiValueMap<String,String> params = new LinkedMultiValueMap<>();
         //서버 투 서버 get요청 보내기
         String url = "https://api.portone.io/payments/" + paymentId;
@@ -116,15 +112,104 @@ public class PaymentService {
             throw new RuntimeException("금액 변조가능성이 있습니다.");
         }
         //결제완료 업데이트
-        order.updateStatus(OrderStatus.PAID);
+        order.updateStatus(OrderStatus.PAID);//ordering상태 PAID로 변경
         List<OrderDetail> list = order.getOrderList();
         for(OrderDetail od : list){
-            od.getSeat().updateStatus(SeatStatus.SOLD);
+            od.getSeat().updateStatus(SeatStatus.SOLD);//seat상태 SOLD로 변경
         }
         //결제정보 저장
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("회원이 없습니다"));
         paymentRepository.save(Payment.builder()
                 .paymentId(paymentId).member(member).amount(order.getAmount()).build());
+    }
+    public CancelResDto cancel(CancelDto dto) {
+        //취소 가능한 상태라면
+        if(isPosssible(dto)) {
+            //주문 취소
+            ResponseEntity<CancelResDto> response = restClient.post()
+                    .uri("https://api.portone.io/payments/{paymentId}/cancel", dto.getPaymentId())
+                    .header("Authorization", "PortOne " + portoneApiSecret)
+                    .header("Content-Type", "application/json")
+                    .body(dto)
+                    .retrieve()
+                    .toEntity(CancelResDto.class);
+            return response.getBody();
+        }
+        else{
+            throw new IllegalArgumentException("취소 불가능합니다");
+        }
+    }
+    public void verificateCancellationAndUpdate(CancelResDto resDto, CancelDto dto) {
+        //취소에 대한 검증 후 db에 저장
+        if(!"SUCCEEDED".equals(resDto.getCancellation().getStatus())){
+            throw new RuntimeException("취소가 완료되지 않은 상태입니다.");
+        }
+        Ordering order = orderRepository.findByUuid(dto.getPaymentId()).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
+        //취소완료 업데이트
+        for(Long seatId: dto.getSeatList()){
+            Seat seat = seatRepository.findById(seatId).orElseThrow(()->new EntityNotFoundException("좌석이 존재하지 않습니다."));
+            seat.updateStatus(SeatStatus.AVAILABLE);
+        }
+        List<OrderDetail> orderList = order.getOrderList();
+        boolean isRefunded = false;
+        for(OrderDetail od : orderList){
+            if(!od.getSeat().getSeatStatus().equals(SeatStatus.AVAILABLE)){
+                isRefunded =true;
+                break;
+            }
+        }
+        if(isRefunded){//부분환불이라면
+            order.updateStatus(OrderStatus.REFUNDED);//ordering상태 REFUNDED로 변경
+        }
+        else{//전체환불이라면
+            order.updateStatus(OrderStatus.CANCELED);//ordering상태 CANCELED로 변경
+        }
+        //취소정보 저장
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("회원이 없습니다"));
+        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId()).orElseThrow(()->new EntityNotFoundException("결제내역이 없습니다"));
+        cancellationRepository.save(Cancellation.builder()
+                .payment(payment).amount(dto.getAmount()).pgCancellationId(resDto.getCancellation().getPgCancellationId()).build());
+    }
+    //취소가능한 상태인지여부확인
+    public boolean isPosssible(CancelDto dto) {
+        boolean isPossible = true;
+        //주문취소 가능날짜인지 확인
+
+        //해당 주문의 좌석인지 확인
+        Long amount = 0L;
+        Ordering order = orderRepository.findByUuid(dto.getPaymentId()).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
+        if(!order.getStatus().equals(OrderStatus.CANCELED)) {
+            List<OrderDetail> orderList = order.getOrderList();
+            List<Long> cancelSeatList = dto.getSeatList();
+            for (Long seatId : cancelSeatList) {
+                boolean isIn = false;
+                for (OrderDetail od : orderList) {
+                    //취소하려는 좌석 주문의 좌석인지 확인
+                    Seat seat = od.getSeat();
+                    if (seatId.equals(seat.getId())&& seat.getSeatStatus().equals(SeatStatus.SOLD) ) {
+                        amount += seat.getPrice();
+                        isIn = true;
+                        break;
+                    }
+                }
+                if (isIn == false) {
+//                    isPossible= false;
+//                    break;
+                    throw new RuntimeException("주문의 좌석이 아닙니다.");
+                }
+            }
+        }
+        else{
+            throw new RuntimeException("이미 취소된 주문입니다.");
+//            isPossible = false;
+        }
+        //취소금액과 일치하는지 확인
+        if(!amount.equals(dto.getAmount())){
+            throw new RuntimeException("금액변조 가능성이 있습니다.");
+//            isPossible = false;
+        }
+        return isPossible;
     }
 }

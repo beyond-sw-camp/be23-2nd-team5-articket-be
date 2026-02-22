@@ -1,9 +1,7 @@
 package com.beyond.ticketing.payment.controller;
 
 import com.beyond.ticketing.member.dtos.Payment.PaymentResDto;
-import com.beyond.ticketing.payment.dtos.OrderCreateDto;
-import com.beyond.ticketing.payment.dtos.OrderDto;
-import com.beyond.ticketing.payment.dtos.PaymentDetailDto;
+import com.beyond.ticketing.payment.dtos.*;
 import com.beyond.ticketing.payment.service.PaymentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -14,22 +12,32 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("")
 public class PaymentController {
     private final PaymentService paymentService;
+
     @Autowired
     public PaymentController(PaymentService paymentService) {
         this.paymentService = paymentService;
     }
+
     @PostMapping("/order/create")//결제하기 버튼으로 오더생성
-    public ResponseEntity<?> create(@RequestBody OrderCreateDto dto){
+    public ResponseEntity<?> create(@RequestBody OrderCreateDto dto) {
         Long id = paymentService.create(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(id);
     }
+
     @GetMapping("/order/{id}")//주문 조회
-    public OrderDto findById(@PathVariable Long id){
+    public OrderDto findById(@PathVariable Long id) {
         return paymentService.findById(id);
     }
+
     @PostMapping("/payment")//결제정보를 받아와 정보확인(검증), 결제승인 처리하기, 티켓발행
-    public void payment(@RequestBody PaymentResDto paymentResDto){
+    public void payment(@RequestBody PaymentResDto paymentResDto) {
         PaymentDetailDto paymentDetailDto = paymentService.getDetails(paymentResDto.getPaymentId());
         paymentService.verificateAndUpdate(paymentDetailDto, paymentResDto.getPaymentId());
+    }
+
+    @PostMapping("/payment/cancel")
+    public void cancel(@RequestBody CancelDto dto) {
+        CancelResDto cancelResDto = paymentService.cancel(dto);
+        paymentService.verificateCancellationAndUpdate(cancelResDto, dto);
     }
 }

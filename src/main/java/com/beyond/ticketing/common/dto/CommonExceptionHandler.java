@@ -7,6 +7,7 @@ import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.util.List;
 
@@ -84,6 +85,19 @@ public class CommonExceptionHandler {
                 .build();
 
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponseDto.fail(dto));
+    }
+
+    @ExceptionHandler(HttpClientErrorException.class)
+    public ResponseEntity<ApiResponseDto<Void>> HttpClientErrorException(HttpClientErrorException e) {
+        e.printStackTrace();
+
+        CommonErrorDto dto = CommonErrorDto.builder()
+                .status_code(409)
+                .code("CONFLICT")
+                .error_message(e.getMessage())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponseDto.fail(dto));
     }
 
     @ExceptionHandler(Exception.class)
