@@ -1,6 +1,7 @@
 package com.beyond.ticketing.concert.dtos;
 
 import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import lombok.*;
 
@@ -11,7 +12,7 @@ import lombok.*;
 public class ConcertOrganizerDetailDto {
     private Long id;
     private String title;
-    private String status;
+    private ConcertStatus status;
     private Integer ageLimit;
     private Long seatMapId;
     private String seatMapName;

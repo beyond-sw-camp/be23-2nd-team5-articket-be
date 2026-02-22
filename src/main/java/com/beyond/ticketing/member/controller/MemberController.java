@@ -3,10 +3,14 @@ import com.beyond.ticketing.common.auth.JwtTokenProvider;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.*;
+import com.beyond.ticketing.member.dtos.Inicis.InicisResDto;
+import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.SNSLogin.*;
 import com.beyond.ticketing.member.service.GoogleService;
+import com.beyond.ticketing.member.service.InicisService;
 import com.beyond.ticketing.member.service.KakaoService;
 import com.beyond.ticketing.member.service.MemberService;
+import com.beyond.ticketing.payment.dtos.OrderDto;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -16,30 +20,35 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
-@RequestMapping("/member")
+@RequestMapping("")
 public class MemberController {
     private final MemberService memberService;
     private final JwtTokenProvider jwtTokenProvider;
     private final GoogleService googleService;
     private final KakaoService kakaoService;
+    private final InicisService inicisService;
     @Autowired
-    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService, KakaoService kakaoService) {
+    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService, KakaoService kakaoService, InicisService inicisService) {
         this.memberService = memberService;
         this.jwtTokenProvider = jwtTokenProvider;
         this.googleService = googleService;
         this.kakaoService = kakaoService;
+        this.inicisService = inicisService;
     }
     //name, email, password, phonenumber를 json으로 받아와서 멤버생성후 id를 return
-    @PostMapping("/create")
+    @PostMapping("/member/create")
     public ResponseEntity<?> create(@RequestBody @Valid MemberCreateDto dto){
         Long id = memberService.save(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(id);
     }
     //email, password를 json으로 받아와서 로그인
-    @PostMapping("/doLogin")
+    @PostMapping("/member/doLogin")
     public MemberLoginResDto login(@RequestBody MemberLoginDto dto){
         Member member = memberService.login(dto);
         String accessToken = jwtTokenProvider.createToken(member);
@@ -49,7 +58,7 @@ public class MemberController {
                 .refresh_token(refreshToken).build();
     }
     //refreshToken을 json으로 받아와서 accessToken생성
-    @PostMapping("/refresh-at")
+    @PostMapping("/member/refresh-at")
     public MemberLoginResDto refreshAt(@RequestBody RefreshTokenDto dto){
         Member member = jwtTokenProvider.validateRt(dto.getRefreshToken());
         String accessToken = jwtTokenProvider.createToken(member);
@@ -59,7 +68,7 @@ public class MemberController {
     }
 
     //프론트에서 인가코드를 받아 토큰을 돌려준다. (redirect uri포함)
-    @PostMapping("/google/doLogin")
+    @PostMapping("/member/google/doLogin")
     public MemberLoginResDto googleLogin(@RequestBody RedirectDto redirectDto){
 //        구글에서 accesstoken 발급 만료시간, 토큰타입 등도 줌
         AccessTokenDto accessTokenDto = googleService.getAccessToken(redirectDto.getCode());
@@ -77,7 +86,7 @@ public class MemberController {
                 .access_token(accessToken)
                 .refresh_token(refreshToken).build();
     }
-    @PostMapping("/kakao/doLogin")
+    @PostMapping("/member/kakao/doLogin")
     public MemberLoginResDto kakaoLogin(@RequestBody RedirectDto redirectDto){
         AccessTokenDto accessTokenDto = kakaoService.getAccessToken(redirectDto.getCode());
         KakaoProfileDto kakaoProfileDto = kakaoService.getKakaoProfile(accessTokenDto.getAccess_token());
@@ -93,14 +102,37 @@ public class MemberController {
                 .refresh_token(refreshToken).build();
     }
     @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/{id}")//회원상세조회
+    @GetMapping("/member/{id}")//회원상세조회
     public MemberDetailDto findById(@PathVariable Long id){
         return memberService.findById(id);
     }
+
     @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/list")//회원목록조회
+    @GetMapping("/admin/users")//회원목록조회
     public Page<MemberDetailDto> findAll(@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
                                          @ModelAttribute MemberDetailDto searchDto){
         return memberService.findAll(pageable,searchDto);
+    }
+    @PostMapping("/member/inicis")//본인인증 인증코드를 프론트에서 받아 정보를 꺼내와 본인인증확인하기
+    public void inicis(@RequestBody InicisResDto inicisResDto){
+        ProfileDto profileDto = inicisService.getProfile(inicisResDto.getIdentityVerificationId());
+        memberService.updateProfile(profileDto);
+    }
+
+    @GetMapping("/member/isVerified")
+    public void isVerified(){
+        memberService.isVerified();
+    }
+
+    //내정보조회
+    @GetMapping("/users/me")
+    public MemberDetailDto myInfo(@AuthenticationPrincipal String email){
+        return memberService.findByEmail(email);
+    }
+
+    //내주문목록조회
+    @GetMapping("/users/me/orders")
+    public List<OrderDto> myOrders(@AuthenticationPrincipal String email){
+        return memberService.findOrderByEmail(email);
     }
 }

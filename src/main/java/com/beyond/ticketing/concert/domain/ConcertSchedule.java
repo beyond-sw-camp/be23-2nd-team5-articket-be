@@ -31,7 +31,7 @@ public class ConcertSchedule {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private Status status;
+    private ConcertScheduleStatus status;
 
     private String concertThumbImgUrl;
 
@@ -66,7 +66,7 @@ public class ConcertSchedule {
 
     // 회차 기본 정보 수정
     public void updateSchedule(LocalDateTime playTime, LocalDateTime bookingStart,
-                               LocalDateTime bookingEnd, Status status) {
+                               LocalDateTime bookingEnd, ConcertScheduleStatus status) {
         if (playTime != null) this.playTime = playTime;
         if (bookingStart != null) this.bookingStart = bookingStart;
         if (bookingEnd != null) this.bookingEnd = bookingEnd;

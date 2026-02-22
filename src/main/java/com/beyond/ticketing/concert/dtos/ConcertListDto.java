@@ -37,7 +37,7 @@ public class ConcertListDto {
                         concert.getSeatMap() == null ? null :
                                 ConcertSeatMapResDto.builder()
                                         .id(concert.getSeatMap().getId())
-                                        .version(Long.valueOf(concert.getSeatMap().getVersion()))
+                                        .version(concert.getSeatMap().getVersion())
                                         .build()
                 )
                 .build();

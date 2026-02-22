@@ -7,6 +7,7 @@ import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatMap;
+import com.beyond.ticketing.seat.domain.SeatSection;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -112,7 +113,9 @@ public class ConcertOrganizerService {
         }
 
         SeatMap seatMap = concert.getSeatMap();
-        Long totalSeats = (long) seatMap.getRowCount() * seatMap.getColCount();
+        Long totalSeats = seatMap.getSectionList().stream()
+                .mapToLong(SeatSection::getTotalSeats)
+                .sum();
 
         // 좌석 미생성 상태 → 모두 AVAILABLE 가정
         Long availableSeats = totalSeats;

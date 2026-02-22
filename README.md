@@ -105,6 +105,9 @@ SeatFlow는 위 문제를 해결하기 위해 “실시간 좌석 반영 → 좌
 
 ## Entity Relationship Diagram (ERD)
 <p align="center"> 
+
+<img width="1433" height="723" alt="erd이상" src="https://github.com/user-attachments/assets/b659ffd5-f247-405d-9ddc-05e3689933cf" />
+
 	<img width="2213" height="1067" alt="er-diagram" src="./asset/erd.png"/>
 </p>
 

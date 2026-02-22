@@ -1,4 +1,4 @@
-package com.beyond.ticketing.seat.dto;
+package com.beyond.ticketing.seat.dto.seatMapDto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

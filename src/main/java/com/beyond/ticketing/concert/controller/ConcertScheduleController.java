@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 @RestController
-@RequestMapping("/organizer/concerts")
+@RequestMapping("/concerts")
 public class ConcertScheduleController {
 
     private final ConcertScheduleService scheduleService;
@@ -29,7 +29,8 @@ public class ConcertScheduleController {
         this.scheduleService = scheduleService;
     }
 
-    @PostMapping("/{concertId}/schedules")
+    // 스케줄 생성
+    @PostMapping("/organizer/{concertId}/schedules")
     public ResponseEntity<ConcertScheduleResponseDto> createSchedule(
             @PathVariable Long concertId,
             @RequestPart("schedule") ConcertScheduleRequestDto requestDto,
@@ -45,8 +46,9 @@ public class ConcertScheduleController {
         ConcertScheduleResponseDto response = scheduleService.createSchedule(concertId, requestDto);
         return ResponseEntity.ok(response);
     }
-
-    @PutMapping("/schedules/{scheduleId}")
+    
+    // 스케줄 수정
+    @PutMapping("/organizer/schedules/{scheduleId}")
     public ResponseEntity<ConcertScheduleResponseDto> updateSchedule(
             @PathVariable Long scheduleId,
             @RequestPart("schedule") ConcertScheduleUpdateRequestDto requestDto,
@@ -60,8 +62,8 @@ public class ConcertScheduleController {
 
         return ResponseEntity.ok(scheduleService.updateSchedule(scheduleId, requestDto));
     }
-
-    @GetMapping("/{concertId}/schedules")
+    // 스케줄 조회
+    @GetMapping("/organizer/{concertId}/schedules")
     public ResponseEntity<Page<ConcertScheduleResponseDto>> getSchedules(
             @PathVariable Long concertId,
             @PageableDefault(size = 10, sort = "playTime", direction = Sort.Direction.ASC) Pageable pageable) {

@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
@@ -16,10 +17,15 @@ import org.springframework.stereotype.Component;
 public class SeatHoldExpireListener implements MessageListener {
 
     private final SimpMessagingTemplate simpMessagingTemplate;
+    private final StringRedisTemplate stringRedisTemplate;
 
     @Override
     public void onMessage(Message message, byte[] pattern) {
+        /**
+         Redis가 전달한 만료된 key 이름을 문자열로 꺼냄
+         */
         String expiredKey = message.toString();
+
         // 예: SET seat:hold:1 test EX 5
         log.info("좌석 선점 만료: " + expiredKey);
 
@@ -27,12 +33,17 @@ public class SeatHoldExpireListener implements MessageListener {
             return;
         }
 
-        Long seatId = Long.parseLong(
-                expiredKey.replace("seat:hold:", "")
-        );
+        // key를 : 기준으로 분리
+        String[] parts = expiredKey.split(":");
 
-        //
-        log.info("웹소켓 알림 → /topic/seat seatId={} status=RELEASE", seatId);
+        Long seatId = Long.parseLong(parts[2]);
+        String memberId = parts[3];
+
+        // 회원이 선점한 좌석들을 담은 Set Key 생성
+        String memberSetKey = "member:" + memberId + ":holds";
+
+        // Set 안의 값 하나 제거 (message로 전달된 key값의 seatId(좌석) 하나 제거)
+        stringRedisTemplate.opsForSet().remove(memberSetKey, seatId.toString());
 
         // 선점상태 → 좌석 열림 알리기
         simpMessagingTemplate.convertAndSend(

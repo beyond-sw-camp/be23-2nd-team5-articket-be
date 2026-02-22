@@ -1,4 +1,4 @@
-package com.beyond.ticketing.seat.dto;
+package com.beyond.ticketing.seat.dto.seatMapDto;
 
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
@@ -15,9 +15,7 @@ import lombok.NoArgsConstructor;
 public class SeatMapCreateResDto {
     private Long id;
     private String name;
-    private int rowCount;
-    private int colCount;
-    private int version;
+    private Long version;
     private SeatMapStatus seatMapStatus;
     private Long venueId;
 
@@ -25,8 +23,6 @@ public class SeatMapCreateResDto {
         return SeatMapCreateResDto.builder()
                 .id(seatMap.getId())
                 .name(seatMap.getName())
-                .rowCount(seatMap.getRowCount())
-                .colCount(seatMap.getColCount())
                 .version(seatMap.getVersion())
                 .seatMapStatus(seatMap.getSeatMapStatus())
                 .venueId(seatMap.getVenue().getId())

@@ -2,7 +2,7 @@ package com.beyond.ticketing.concert.service;
 
 import com.beyond.ticketing.concert.domain.Concert;
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
-import com.beyond.ticketing.concert.domain.Status;
+import com.beyond.ticketing.concert.domain.ConcertScheduleStatus;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleRequestDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleResponseDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleUpdateRequestDto;
@@ -24,7 +24,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -39,14 +38,16 @@ public class ConcertScheduleService {
     private final S3Client s3Client;
 
     @Autowired
-    public ConcertScheduleService(ConcertScheduleRepository scheduleRepository,
-                                  ConcertRepository concertRepository,
-                                  S3Client s3Client) {
+    public ConcertScheduleService(
+            ConcertScheduleRepository scheduleRepository,
+            ConcertRepository concertRepository,
+            S3Client s3Client) {
         this.scheduleRepository = scheduleRepository;
         this.concertRepository = concertRepository;
         this.s3Client = s3Client;
     }
-
+    
+    // 스케줄 생성
     public ConcertScheduleResponseDto createSchedule(Long concertId, ConcertScheduleRequestDto requestDto) {
         // 1. 콘서트 존재 확인
         Concert concert = concertRepository.findById(concertId)
@@ -58,7 +59,7 @@ public class ConcertScheduleService {
                 .playTime(requestDto.getPlayTime())
                 .bookingStart(requestDto.getBookingStart())
                 .bookingEnd(requestDto.getBookingEnd())
-                .status(requestDto.getStatus() != null ? requestDto.getStatus() : Status.DRAFT)
+                .status(requestDto.getStatus() != null ? requestDto.getStatus() : ConcertScheduleStatus.DRAFT)
                 .build();
 
         ConcertSchedule savedSchedule = scheduleRepository.save(schedule);
@@ -124,6 +125,7 @@ public class ConcertScheduleService {
                 .build();
     }
 
+    // 스케줄 수정
     public ConcertScheduleResponseDto updateSchedule(Long scheduleId, ConcertScheduleUpdateRequestDto requestDto) {
         // 1. 스케줄 존재 확인
         ConcertSchedule schedule = scheduleRepository.findById(scheduleId)

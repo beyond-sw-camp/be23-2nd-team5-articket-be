@@ -1,24 +1,24 @@
 package com.beyond.ticketing.member.service;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
-import com.beyond.ticketing.member.dtos.LikePerformerDto;
+import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
 import com.beyond.ticketing.member.dtos.MemberDetailDto;
 import com.beyond.ticketing.member.dtos.MemberLoginDto;
 import com.beyond.ticketing.member.repository.MemberRepository;
+import com.beyond.ticketing.payment.domain.Ordering;
+import com.beyond.ticketing.payment.dtos.OrderDto;
+import com.beyond.ticketing.payment.repository.OrderRepository;
+import com.beyond.ticketing.payment.service.PaymentService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -32,10 +32,14 @@ import java.util.stream.Collectors;
 public class MemberService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
+    private final OrderRepository orderRepository;
+    private final PaymentService paymentService;
 
-    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder) {
+    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService) {
         this.memberRepository = memberRepository;
         this.passwordEncoder = passwordEncoder;
+        this.orderRepository = orderRepository;
+        this.paymentService = paymentService;
     }
     public Long save(@Valid MemberCreateDto dto) {
         Optional<Member> optMember = memberRepository.findByEmail(dto.getEmail());
@@ -115,5 +119,28 @@ public class MemberService {
         Member member = memberRepository.findById(id).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
         return MemberDetailDto.fromEntity(member);
     }
+    @Transactional(readOnly=true)
+    public void isVerified() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
+        if(member.getAgeVerifiedAt()==null){
+            throw new NullPointerException("본인인증되지 않은 사용자입니다.");
+        }
+    }
 
+    public void updateProfile(ProfileDto profileDto) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
+        member.updateAgeVerifiedAt(profileDto.getVerifiedCustomer().getBirthDate());
+    }
+
+    public MemberDetailDto findByEmail(String email) {
+        return MemberDetailDto.fromEntity(memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다.")));
+    }
+
+    public List<OrderDto> findOrderByEmail(String email) {
+        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
+        List<Ordering> orderList = orderRepository.findByMember(member);
+        return orderList.stream().map(o->paymentService.findById(o.getId())).collect(Collectors.toList());
+    }
 }

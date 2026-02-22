@@ -16,7 +16,7 @@ public class KakaoService {
     @Value("${oauth.kakao.redirect-uri}")
     private String kakaoRedirectUri;
     public AccessTokenDto getAccessToken(String code) {
-//        인가코드, clientId, client_secret, redirect_uri, grant_type
+//        인가코드, clientId, redirect_uri, grant_type
         RestClient restClient = RestClient.create();
 //        MultiValueMap을 통해 자동으로 form-data형식으로 body조립가능
         MultiValueMap<String,String> params = new LinkedMultiValueMap<>();
@@ -32,7 +32,6 @@ public class KakaoService {
 //                retrieve: 응답 body값만을 추출
                 .retrieve()
                 .toEntity(AccessTokenDto.class);
-        System.out.println("응답 accesstoken JSON" + response.getBody());
         return response.getBody();
     }
     public KakaoProfileDto getKakaoProfile(String accessToken){
@@ -43,7 +42,6 @@ public class KakaoService {
                 .header("Authorization", "Bearer " + accessToken)
                 .retrieve()
                 .toEntity(KakaoProfileDto.class);
-        System.out.println("profile JSON" + response.getBody());
         return response.getBody();
     }
 }

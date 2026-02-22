@@ -2,9 +2,9 @@ package com.beyond.ticketing.member.domain;
 
 import com.beyond.ticketing.common.domain.BaseTimeEntity;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Size;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -27,6 +27,9 @@ public class Member extends BaseTimeEntity {
     private SocialType socialType;
     private String socialId;
     private String phoneNumber;
-    private LocalDateTime ageVerifiedAt;
+    private LocalDate ageVerifiedAt;
 
+    public void updateAgeVerifiedAt(String birthDate) {
+        ageVerifiedAt = LocalDate.parse(birthDate);
+    }
 }

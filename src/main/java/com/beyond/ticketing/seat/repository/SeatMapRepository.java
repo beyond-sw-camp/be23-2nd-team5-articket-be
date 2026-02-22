@@ -1,16 +1,39 @@
 package com.beyond.ticketing.seat.repository;
 
 import com.beyond.ticketing.seat.domain.SeatMap;
+import com.beyond.ticketing.seat.domain.SeatMapStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
+
 public interface SeatMapRepository extends JpaRepository<SeatMap,Long> {
 
-    // 공연장을 선택후 배치도 생성시, 배치도의 이름별 버전증가 위한 쿼리
-    // ex) 1번 공연장 - VIP확장형 ver1 , VIP확장형 ver2, 콘서트형 ver1, 콘서트형 ver2 등 생성 가능
-    // MAX()는 결과가 없으면 null을 반환 -> 따라서 Integer
+    /** 공연장을 선택후 배치도 생성시, 배치도의 이름별 버전증가 위한 쿼리
+    * ex) 1번 공연장 - VIP확장형 ver1 , VIP확장형 ver2, 콘서트형 ver1, 콘서트형 ver2 등 생성 가능
+    * MAX()는 결과가 없으면 null을 반환 -> 따라서 Long
+     */
     @Query("SELECT MAX(s.version) FROM SeatMap s WHERE s.venue.id = :venueId AND s.name = :name")
-    Integer findMaxVersionByVenueIdAndName(@Param("venueId") Long venueId,
+    Long findMaxVersionByVenueIdAndName(@Param("venueId") Long venueId,
                                            @Param("name") String name);
+
+    /**
+     *     SeatMap은 무조건 조회
+     *     section이 있으면 같이 가져옴
+     *     없으면 sectionList는 빈 컬렉션 (left join)
+     */
+    @Query("select sm from SeatMap sm left join fetch sm.sectionList where sm.id = :id")
+    Optional<SeatMap> findByIdWithSections(Long id);
+
+    @EntityGraph(attributePaths = {"venue", "sectionList"}) // N+1 방지
+    @Query("SELECT s FROM SeatMap s WHERE s.venue.id = :venueId " +
+            "AND s.seatMapStatus = 'PUBLISHED'")
+    Page<SeatMap> findActiveByVenueId(@Param("venueId") Long venueId, Pageable pageable);
+
+    @Query("SELECT COUNT(s) FROM SeatMap s WHERE s.venue.id = :venueId AND s.seatMapStatus = :status")
+    long countByVenueIdAndStatus(@Param("venueId") Long venueId, @Param("status") SeatMapStatus status);
 }
