@@ -10,6 +10,7 @@ import com.beyond.ticketing.member.service.GoogleService;
 import com.beyond.ticketing.member.service.InicisService;
 import com.beyond.ticketing.member.service.KakaoService;
 import com.beyond.ticketing.member.service.MemberService;
+import com.beyond.ticketing.payment.dtos.OrderDto;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -123,9 +124,15 @@ public class MemberController {
         memberService.isVerified();
     }
 
+    //내정보조회
     @GetMapping("/users/me")
-    public MemberDetailDto myinfo(@AuthenticationPrincipal String email){
-
+    public MemberDetailDto myInfo(@AuthenticationPrincipal String email){
         return memberService.findByEmail(email);
+    }
+
+    //내주문목록조회
+    @GetMapping("/users/me/orders")
+    public List<OrderDto> myOrders(@AuthenticationPrincipal String email){
+        return memberService.findOrderByEmail(email);
     }
 }

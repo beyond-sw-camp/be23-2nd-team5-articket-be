@@ -6,6 +6,10 @@ import com.beyond.ticketing.member.dtos.MemberCreateDto;
 import com.beyond.ticketing.member.dtos.MemberDetailDto;
 import com.beyond.ticketing.member.dtos.MemberLoginDto;
 import com.beyond.ticketing.member.repository.MemberRepository;
+import com.beyond.ticketing.payment.domain.Ordering;
+import com.beyond.ticketing.payment.dtos.OrderDto;
+import com.beyond.ticketing.payment.repository.OrderRepository;
+import com.beyond.ticketing.payment.service.PaymentService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -21,16 +25,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
 public class MemberService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
+    private final OrderRepository orderRepository;
+    private final PaymentService paymentService;
 
-    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder) {
+    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService) {
         this.memberRepository = memberRepository;
         this.passwordEncoder = passwordEncoder;
+        this.orderRepository = orderRepository;
+        this.paymentService = paymentService;
     }
     public Long save(@Valid MemberCreateDto dto) {
         Optional<Member> optMember = memberRepository.findByEmail(dto.getEmail());
@@ -127,5 +136,11 @@ public class MemberService {
 
     public MemberDetailDto findByEmail(String email) {
         return MemberDetailDto.fromEntity(memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다.")));
+    }
+
+    public List<OrderDto> findOrderByEmail(String email) {
+        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
+        List<Ordering> orderList = orderRepository.findByMember(member);
+        return orderList.stream().map(o->paymentService.findById(o.getId())).collect(Collectors.toList());
     }
 }
