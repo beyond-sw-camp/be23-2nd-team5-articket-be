@@ -1,8 +1,6 @@
 package com.beyond.ticketing.member.service;
 
-import com.beyond.ticketing.member.dtos.Inicis.InicisResDto;
 import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
-import com.beyond.ticketing.member.dtos.SNSLogin.AccessTokenDto;
 import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.http.ResponseEntity;
@@ -17,7 +15,6 @@ public class InicisService {
     String portoneApiSecret;
     public ProfileDto getProfile(String identityVerificationId){
         RestClient restClient = RestClient.create();
-        System.out.println(identityVerificationId);
         MultiValueMap<String,String> params = new LinkedMultiValueMap<>();
         //서버 투 서버 get요청 보내기
         String url = "https://api.portone.io/identity-verifications/" + identityVerificationId;
@@ -26,7 +23,6 @@ public class InicisService {
                 .header("Authorization", "PortOne " + portoneApiSecret)
                 .retrieve()
                 .toEntity(ProfileDto.class);
-        System.out.println(response.getBody());
         return response.getBody();
     }
 
