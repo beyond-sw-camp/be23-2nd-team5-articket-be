@@ -2,7 +2,7 @@ package com.beyond.ticketing.common.configs;
 
 import com.beyond.ticketing.common.security.RestAuthenticationEntryPoint;
 import com.beyond.ticketing.common.auth.JwtTokenFilter;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -21,11 +21,16 @@ import java.util.Arrays;
 
 @Configuration
 @EnableMethodSecurity
-@RequiredArgsConstructor
 public class SecurityConfig {
 
     private final JwtTokenFilter jwtTokenFilter;
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+
+    @Autowired
+    public SecurityConfig(JwtTokenFilter jwtTokenFilter, RestAuthenticationEntryPoint restAuthenticationEntryPoint) {
+        this.jwtTokenFilter = jwtTokenFilter;
+        this.restAuthenticationEntryPoint = restAuthenticationEntryPoint;
+    }
     // 403도 JSON으로 통일하려면 RestAccessDeniedHandler도 만들어서 주입받아 추가하면 됨.
 
     @Bean

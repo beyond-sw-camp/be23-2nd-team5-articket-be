@@ -11,7 +11,7 @@ import com.beyond.ticketing.seat.domain.*;
 import com.beyond.ticketing.seat.dto.seatDto.SeatResDto;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import com.beyond.ticketing.venue.domain.Venue;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,13 +19,19 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class ConcertScheduleService {
     private final ConcertScheduleRepository concertScheduleRepository;
     private final SeatRepository seatRepository;
 
+    @Autowired
+    public ConcertScheduleService(ConcertScheduleRepository concertScheduleRepository, SeatRepository seatRepository) {
+        this.concertScheduleRepository = concertScheduleRepository;
+        this.seatRepository = seatRepository;
+    }
 
+    /* ******************* COMMON ******************* */
+    // 회차 상세 조회
     @Transactional(readOnly = true)
     public ConcertScheduleDetailDto getScheduleDetail(Long scheduleId) {
         ConcertSchedule schedule = concertScheduleRepository.findDetailById(scheduleId)
@@ -72,12 +78,7 @@ public class ConcertScheduleService {
                 .build();
     }
 
-    private double calculateBookingRate(List<Seat> seats) {
-        if (seats.isEmpty()) return 0.0;
-        long reservedCount = seats.stream().filter(Seat::isReserved).count();
-        return Math.round((reservedCount * 100.0 / seats.size()) * 10) / 10.0;
-    }
-
+    // 회차 좌석맵 조회(배치도+섹션)
     @Transactional(readOnly = true)
     public ConcertScheduleSeatMapDetailDto getSeatMap(Long scheduleId) {
         ConcertSchedule schedule = concertScheduleRepository.findDetailById(scheduleId).orElseThrow();
@@ -96,6 +97,40 @@ public class ConcertScheduleService {
                 .build();
     }
 
+    // 좌석 상태 조회
+    @Transactional(readOnly = true)
+    public List<SeatResDto> findSeatsBySchedule(Long scheduleId) {
+
+        // 1. 스케줄 존재 여부 확인
+        concertScheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 공연 날짜입니다 "));
+
+        // 2. 해당 스케줄의 모든 좌석을 N+1 없이 한 번에 조회
+        List<Seat> seats = seatRepository.findByScheduleIdWithDetails(scheduleId);
+
+        // 3. DTO로 변환하여 반환
+        return seats.stream()
+                .map(SeatResDto::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    /* ******************* PRIVATE UTILS ******************* */
+    /**
+     * 좌석 예약률 계산 (소수점 1자리로 반올림)
+     * @param seats 좌석 리스트
+     * @return 예약률 (%)
+     */
+    private double calculateBookingRate(List<Seat> seats) {
+        if (seats.isEmpty()) return 0.0;
+        long reservedCount = seats.stream().filter(Seat::isReserved).count();
+        return Math.round((reservedCount * 100.0 / seats.size()) * 10) / 10.0;
+    }
+
+    /**
+     * SeatSection을 DTO로 변환 (최소/최고가 포함)
+     * @param section 좌석 섹션
+     * @return 섹션 DTO
+     */
     private SeatSectionDto convertToSectionDto(SeatSection section) {
         List<Seat> sectionSeats = seatRepository.findBySeatSectionId(section.getId());
 
@@ -120,6 +155,11 @@ public class ConcertScheduleService {
                 .build();
     }
 
+    /**
+     * 특정 회차의 전체 좌석 상태 조회
+     * @param scheduleId 회차 ID
+     * @return 좌석 상태 리스트
+     */
     public List<ConcertScheduleSeatStatusResponseDto> getSeatStatus(Long scheduleId) {
         List<Seat> seats = seatRepository.findByScheduleId(scheduleId);
 
@@ -128,6 +168,11 @@ public class ConcertScheduleService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 개별 좌석을 상태 DTO로 변환
+     * @param seat 좌석 엔티티
+     * @return 좌석 상태 DTO
+     */
     private ConcertScheduleSeatStatusResponseDto convertToSeatStatusDto(Seat seat) {
         SeatDefinition definition = seat.getSeatDefinition();
         SeatSection section = definition.getSeatSection();
@@ -143,26 +188,14 @@ public class ConcertScheduleService {
                 .build();
     }
 
+    /**
+     * 행 번호를 문자로 변환 (현재 숫자 그대로 반환)
+     * @param rowNo 행 번호
+     * @return 행 문자 (A,B,C 등)
+     */
     private String getRowLetter(Integer rowNo) {
         // 1→A, 2→B, 26→Z, 27→AA 등
         return String.valueOf(rowNo); // 숫자 그대로 사용
     }
 
-
-    // 좌석 조회
-    @Transactional(readOnly = true)
-    public List<SeatResDto> findSeatsBySchedule(Long scheduleId) {
-
-        // 1. 스케줄 존재 여부 확인
-        concertScheduleRepository.findById(scheduleId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 공연 날짜입니다 "));
-
-        // 2. 해당 스케줄의 모든 좌석을 N+1 없이 한 번에 조회
-        List<Seat> seats = seatRepository.findByScheduleIdWithDetails(scheduleId);
-
-        // 3. DTO로 변환하여 반환
-        return seats.stream()
-                .map(SeatResDto::fromEntity)
-                .collect(Collectors.toList());
-    }
 }

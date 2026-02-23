@@ -70,6 +70,7 @@ public class ConcertService {
         this.objectMapper = objectMapper;
     }
 
+    /* ******************* COMMON ******************* */
     // 공연목록
     @Transactional(readOnly = true)
     public Page<ConcertListDto> findAll(Pageable pageable, ConcertListDto dto) {
@@ -97,6 +98,33 @@ public class ConcertService {
         return concertPage.map(ConcertListDto::fromEntity);
     }
 
+    // 공연 상세조회
+    @Transactional(readOnly = true)
+    public ConcertOrganizerDetailDto getDetail(String principal, Long concertId) {
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다: " + concertId));
+
+        if (!concert.getMember().getEmail().equals(principal)) {
+            throw new EntityNotFoundException("공연 조회 권한이 없습니다.");
+        }
+
+        SeatMap seatMap = seatMapRepository.findById(concert.getSeatMap().getId())
+                .orElseThrow(() -> new EntityNotFoundException("좌석맵을 찾을 수 없습니다."));
+
+        return ConcertOrganizerDetailDto.from(concert, seatMap);
+    }
+
+    // concertId에 따른 회차 조회
+    @Transactional(readOnly = true)
+    public Page<ConcertScheduleResponseDto> getSchedulesByConcertId(Long concertId, Pageable pageable) {
+        concertRepository.findById(concertId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 콘서트입니다: " + concertId));
+
+        return scheduleRepository.findByConcertIdWithFetch(concertId, pageable)
+                .map(this::toResponseDto);
+    }
+
+    /* ******************* ORGANIZER ******************* */
     // 공연 등록
     public void save(String email, ConcertOrganizerCreateDto dto) {
         Member member = memberRepository.findByEmail(email)
@@ -128,7 +156,7 @@ public class ConcertService {
         concertRepository.save(updatedConcert);
     }
 
-    // 공연 목록조회
+    // 내 공연 목록 조회
     @Transactional(readOnly = true)
     public List<ConcertOrganizerListDto> getMyConcerts(String principal) {
         Member member = memberRepository.findByEmail(principal)
@@ -139,22 +167,6 @@ public class ConcertService {
         return concerts.stream()
                 .map(ConcertOrganizerListDto::from)
                 .toList();
-    }
-
-    // 공연 상세조회
-    @Transactional(readOnly = true)
-    public ConcertOrganizerDetailDto getDetail(String principal, Long concertId) {
-        Concert concert = concertRepository.findById(concertId)
-                .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다: " + concertId));
-
-        if (!concert.getMember().getEmail().equals(principal)) {
-            throw new EntityNotFoundException("공연 조회 권한이 없습니다.");
-        }
-
-        SeatMap seatMap = seatMapRepository.findById(concert.getSeatMap().getId())
-                .orElseThrow(() -> new EntityNotFoundException("좌석맵을 찾을 수 없습니다."));
-
-        return ConcertOrganizerDetailDto.from(concert, seatMap);
     }
 
     // 공연 게시
@@ -202,7 +214,7 @@ public class ConcertService {
                 .build();
     }
 
-    // 스케줄 생성
+    // concertId에 따른 회차 생성
     public ConcertScheduleResponseDto createSchedule(Long concertId, ConcertScheduleRequestDto requestDto) {
         // 1. 콘서트 존재 확인
         Concert concert = concertRepository.findById(concertId)
@@ -271,7 +283,7 @@ public class ConcertService {
         return toResponseDto(savedSchedule);
     }
 
-    // 스케줄 수정 - 중복 검증 추가 및 완성
+    // 회차 수정 - 중복 검증 추가 및 완성
     public ConcertScheduleResponseDto updateSchedule(Long scheduleId, ConcertScheduleUpdateRequestDto requestDto) {
         // 1. 스케줄 존재 확인
         ConcertSchedule schedule = scheduleRepository.findById(scheduleId)
@@ -343,15 +355,36 @@ public class ConcertService {
         return toResponseDto(updatedSchedule);
     }
 
-    @Transactional(readOnly = true)
-    public Page<ConcertScheduleResponseDto> getSchedulesByConcertId(Long concertId, Pageable pageable) {
-        concertRepository.findById(concertId)
+    // concertId에 따른 정책 추가
+    public ConcertPolicyResDto createPolicy(Long concertId, ConcertPolicyCreateDto dto) {
+        // 1. 콘서트 존재 확인
+        Concert concert = concertRepository.findById(concertId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 콘서트입니다: " + concertId));
 
-        return scheduleRepository.findByConcertIdWithFetch(concertId, pageable)
-                .map(this::toResponseDto);
+        // 2. 중복 정책 방지 (같은 type 이미 있으면 에러)
+        if (concertPolicyRepository.existsByConcertIdAndType(concertId, dto.getType())) {
+            throw new IllegalArgumentException("이미 동일한 타입의 정책이 등록되어 있습니다: " + dto.getType());
+        }
+
+        // 3. ConcertPolicy 엔티티 생성
+        ConcertPolicy policy = ConcertPolicy.builder()
+                .type(dto.getType())
+                .config(dto.getConfig())
+                .concert(concert)
+                .build();
+
+        policy = concertPolicyRepository.save(policy);
+
+        // 4. DTO 변환
+        return ConcertPolicyResDto.builder()
+                .id(policy.getId())
+                .type(policy.getType())
+                .config(policy.getConfig())
+                .concertId(concertId)
+                .build();
     }
 
+    /* ******************* PRIVATE UTILS ******************* */
     // S3 이미지 업로드 메서드들
     private String uploadS3Image(Long scheduleId, MultipartFile image, String imageType) {
         String fileName = String.format("concert-schedule-%d-%s-%s-%s",
@@ -375,6 +408,7 @@ public class ConcertService {
                 .toExternalForm();
     }
 
+    // S3 커스텀 파일명 이미지 업로드
     private String uploadS3ImageWithCustomName(Long scheduleId, MultipartFile image, String customFileName) {
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(bucket)
@@ -394,6 +428,7 @@ public class ConcertService {
                 .toExternalForm();
     }
 
+    // 스케줄 응답 DTO 변환
     private ConcertScheduleResponseDto toResponseDto(ConcertSchedule schedule) {
         return ConcertScheduleResponseDto.builder()
                 .id(schedule.getId())
@@ -433,35 +468,6 @@ public class ConcertService {
         seatRepository.saveAll(seats);
 
         log.info("Seat 생성 완료");
-    }
-
-    // concertId에 따른 정책 추가
-    public ConcertPolicyResDto createPolicy(Long concertId, ConcertPolicyCreateDto dto) {
-        // 1. 콘서트 존재 확인
-        Concert concert = concertRepository.findById(concertId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 콘서트입니다: " + concertId));
-
-        // 2. 중복 정책 방지 (같은 type 이미 있으면 에러)
-        if (concertPolicyRepository.existsByConcertIdAndType(concertId, dto.getType())) {
-            throw new IllegalArgumentException("이미 동일한 타입의 정책이 등록되어 있습니다: " + dto.getType());
-        }
-
-        // 3. ConcertPolicy 엔티티 생성
-        ConcertPolicy policy = ConcertPolicy.builder()
-                .type(dto.getType())
-                .config(dto.getConfig())
-                .concert(concert)
-                .build();
-
-        policy = concertPolicyRepository.save(policy);
-
-        // 4. DTO 변환
-        return ConcertPolicyResDto.builder()
-                .id(policy.getId())
-                .type(policy.getType())
-                .config(policy.getConfig())
-                .concertId(concertId)
-                .build();
     }
 
     // 스케줄 중복 확인 메서드
