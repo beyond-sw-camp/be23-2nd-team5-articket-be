@@ -2,6 +2,7 @@ package com.beyond.ticketing.concert.controller;
 
 import com.beyond.ticketing.concert.dtos.ConcertScheduleDetailDto;
 import com.beyond.ticketing.concert.service.ConcertScheduleService;
+import com.beyond.ticketing.seat.dto.seatDto.SeatResDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -67,6 +68,15 @@ public class ConcertScheduleController {
     public ResponseEntity<?> getSummary(){
         String dto = null;
         return ResponseEntity.status(HttpStatus.OK).body(dto);
+    }
+
+    // 좌석 조회
+    @GetMapping("/schedules/{scheduleId}/seats")
+    public ResponseEntity<List<SeatResDto>> getSeatsForBooking(@PathVariable Long scheduleId) {
+
+        List<SeatResDto> seats = scheduleService.findSeatsBySchedule(scheduleId);
+
+        return ResponseEntity.ok(seats);
     }
 
 }

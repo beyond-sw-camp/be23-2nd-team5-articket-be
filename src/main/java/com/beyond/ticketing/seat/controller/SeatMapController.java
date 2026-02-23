@@ -9,6 +9,7 @@ import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapUpdateDto;
 import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapWithSectionsCreateDto;
 import com.beyond.ticketing.seat.dto.seatSectionDto.SeatSectionCreateDto;
 import com.beyond.ticketing.seat.dto.seatSectionDto.SeatSectionResDto;
+import com.beyond.ticketing.seat.service.SeatDefinitionService;
 import com.beyond.ticketing.seat.service.SeatMapService;
 import com.beyond.ticketing.seat.service.SeatSectionService;
 import jakarta.validation.Valid;
@@ -18,17 +19,21 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/seat-maps")
 public class SeatMapController {
 
     private final SeatMapService seatMapService;
     private final SeatSectionService seatSectionService;
+    private final SeatDefinitionService seatDefinitionService;
 
     @Autowired
-    public SeatMapController(SeatMapService seatMapService, SeatSectionService seatSectionService) {
+    public SeatMapController(SeatMapService seatMapService, SeatSectionService seatSectionService, SeatDefinitionService seatDefinitionService) {
         this.seatMapService = seatMapService;
         this.seatSectionService = seatSectionService;
+        this.seatDefinitionService = seatDefinitionService;
     }
 
     /**
@@ -123,4 +128,14 @@ public class SeatMapController {
         return ResponseEntity.status(HttpStatus.OK).body(null);
     }
 
+    /**
+     * 주최자용
+     * 좌석 등급 목록 조회 API (화면 렌더링용)
+     */
+    @GetMapping("/{seatMapId}/grades")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<String>> findGrades(@PathVariable Long seatMapId) {
+        List<String> gradeList = seatDefinitionService.findDistinctGrades(seatMapId);
+        return ResponseEntity.ok(gradeList);
+    }
 }

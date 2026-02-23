@@ -26,7 +26,7 @@ public class ConcertSchedule {
 
     @Column(nullable = false)
     private LocalDateTime bookingStart;
-
+    @Column(nullable = false)
     private LocalDateTime bookingEnd;
 
     @Enumerated(EnumType.STRING)

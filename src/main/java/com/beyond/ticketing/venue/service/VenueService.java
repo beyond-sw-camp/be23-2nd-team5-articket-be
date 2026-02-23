@@ -61,7 +61,7 @@ public class VenueService {
 
         /**
          * 동일 주소 있으면 → 기존 VenueAddress 반환
-         * 없으면 → INSERT 후 반환
+         * 없으면 → 새로 INSERT 후 반환
           */
         VenueAddress venueAddress = findAddressOrCreateAddress(reqDto.getVenueAddressReqDto());
         // Venue 데이터 생성

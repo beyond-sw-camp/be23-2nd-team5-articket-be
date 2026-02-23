@@ -1,6 +1,5 @@
 package com.beyond.ticketing.seat.dto.seatDefinitionDto;
 
-import com.beyond.ticketing.seat.domain.Grade;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,5 +15,5 @@ import lombok.NoArgsConstructor;
  */
 public class SeatDefinitionGradeUpdateDto {
     @NotNull(message = "등급은 필수입니다")
-    private Grade grade;
+    private String grade;
 }

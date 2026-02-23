@@ -1,6 +1,5 @@
 package com.beyond.ticketing.seat.service;
 
-import com.beyond.ticketing.seat.domain.Grade;
 import com.beyond.ticketing.seat.domain.SeatDefinition;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
@@ -44,7 +43,7 @@ public class SeatDefinitionService {
     /**
      * 좌석 하나의 등급 수정
      */
-    public SeatDefinitionResDto updateGrade(Long definitionId, Grade grade) {
+    public SeatDefinitionResDto updateGrade(Long definitionId, String grade) {
         SeatDefinition seatDefinition = seatDefinitionRepository.findById(definitionId)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 좌석 정의입니다."));
 
@@ -66,7 +65,7 @@ public class SeatDefinitionService {
     /**
      * 여러 좌석의 등급을 한 번에 수정
      */
-    public int updateGradesBulk(List<Long> definitionIds, Grade grade) {
+    public int updateGradesBulk(List<Long> definitionIds, String grade) {
 
         // 1. 요청 ID 목록이 비어있으면 아무것도 안 하고 0 반환
         if (definitionIds == null || definitionIds.isEmpty()) {
@@ -119,5 +118,15 @@ public class SeatDefinitionService {
         if (seatMap.getSeatMapStatus() != SeatMapStatus.DRAFT) {
             throw new IllegalStateException("현재 상태에서는 좌석을 수정할 수 없습니다. DRAFT 상태만 수정 가능합니다.");
         }
+    }
+
+    /**
+     * 주최자용
+     * 좌석 등급 목록 조회 API (화면 렌더링용)
+      */
+    @Transactional(readOnly = true)
+    public List<String> findDistinctGrades(Long seatMapId) {
+        List<String> gradeList = seatDefinitionRepository.findDistinctGradesBySeatMapId(seatMapId);
+        return gradeList;
     }
 }
