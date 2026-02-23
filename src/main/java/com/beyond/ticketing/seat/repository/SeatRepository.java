@@ -28,5 +28,14 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
             "WHERE s.seatDefinition.seatSection.id = :sectionId")
     boolean existsBySeatSectionId(@Param("sectionId") Long sectionId);
 
+    /**
+     * N+1 문제 방지: Seat을 조회할 때 연관된 SeatDefinition과 SeatSection을 한 번의 쿼리로 다 가져오기
+     */
+    @Query("SELECT s FROM Seat s " +
+            "JOIN FETCH s.seatDefinition sd " +
+            "JOIN FETCH sd.seatSection " +
+            "WHERE s.schedule.id = :scheduleId")
+    List<Seat> findByScheduleIdWithDetails(@Param("scheduleId") Long scheduleId);
+    
 }
 
