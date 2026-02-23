@@ -101,7 +101,7 @@ public class ConcertScheduleService {
         try {
             priceMap = objectMapper.readValue(pricePolicy.getConfig(), new TypeReference<Map<String, Long>>() {});
         } catch (Exception e) {
-            throw new RuntimeException("가격 정책 데이터(JSON)를 파싱하는 중 오류가 발생했습니다.", e);
+            throw new IllegalArgumentException("가격 정책에 문자가 섞여 있거나 형식이 맞지 않습니다. 가격은 숫자만 입력해야 합니다.");
         }
 
         // 배치도의 모든 좌석 틀(SeatDefinition) 불러오기
