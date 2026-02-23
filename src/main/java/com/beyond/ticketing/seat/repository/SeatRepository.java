@@ -33,5 +33,9 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
             "WHERE s.seatDefinition.seatSection.id = :sectionId")
     boolean existsBySeatSectionId(@Param("sectionId") Long sectionId);
 
+
+    @Query("SELECT s FROM Seat s WHERE s.seatDefinition.seatSection.id = :seatSectionId")
+    List<Seat> findBySeatSectionId(@Param("seatSectionId") Long seatSectionId);
+
 }
 

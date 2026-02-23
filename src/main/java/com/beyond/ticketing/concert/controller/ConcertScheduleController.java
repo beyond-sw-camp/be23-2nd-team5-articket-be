@@ -30,9 +30,8 @@ public class ConcertScheduleController {
 
     // 회차 좌석맵 조회(배치도+섹션)
     @GetMapping("/{scheduleId}/seat-map")
-    public ResponseEntity<?> getSeatMap(){
-        String dto = null;
-        return ResponseEntity.status(HttpStatus.OK).body(dto);
+    public ResponseEntity<?> getSeatMap(@PathVariable Long scheduleId){
+        return ResponseEntity.status(HttpStatus.OK).body(concertScheduleService.getSeatMap(scheduleId));
     }
 
     // 좌석 상태 조회(전체/구역/등급)

@@ -3,10 +3,13 @@ package com.beyond.ticketing.concert.service;
 import com.beyond.ticketing.concert.domain.Concert;
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleDetailDto;
+import com.beyond.ticketing.concert.dtos.ConcertScheduleSeatMapDetailDto;
+import com.beyond.ticketing.concert.dtos.SeatSectionDto;
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatSection;
+import com.beyond.ticketing.seat.domain.SeatStatus;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import com.beyond.ticketing.venue.domain.Venue;
 import lombok.RequiredArgsConstructor;
@@ -14,14 +17,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional
 public class ConcertScheduleService {
     private final ConcertScheduleRepository concertScheduleRepository;
     private final SeatRepository seatRepository;
 
+
+    @Transactional(readOnly = true)
     public ConcertScheduleDetailDto getScheduleDetail(Long scheduleId) {
         ConcertSchedule schedule = concertScheduleRepository.findDetailById(scheduleId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회차입니다."));
@@ -72,4 +78,47 @@ public class ConcertScheduleService {
         long reservedCount = seats.stream().filter(Seat::isReserved).count();
         return Math.round((reservedCount * 100.0 / seats.size()) * 10) / 10.0;
     }
+
+    @Transactional(readOnly = true)
+    public ConcertScheduleSeatMapDetailDto getSeatMap(Long scheduleId) {
+        ConcertSchedule schedule = concertScheduleRepository.findDetailById(scheduleId).orElseThrow();
+        SeatMap seatMap = schedule.getConcert().getSeatMap();
+
+        List<SeatSectionDto> sections = seatMap.getSectionList().stream()
+                .map(this::convertToSectionDto)
+                .collect(Collectors.toList());
+
+        return ConcertScheduleSeatMapDetailDto.builder()
+                .seatMapId(seatMap.getId())
+                .seatMapName(seatMap.getName())
+                .venueName(seatMap.getVenue().getName())
+                .sections(sections)
+                .totalSeats(sections.stream().mapToInt(SeatSectionDto::getTotalSeats).sum())
+                .build();
+    }
+
+    private SeatSectionDto convertToSectionDto(SeatSection section) {
+        List<Seat> sectionSeats = seatRepository.findBySeatSectionId(section.getId());
+
+        return SeatSectionDto.builder()
+                .sectionId(section.getId())
+                .sectionName(section.getName())
+                .displayColor(section.getDisplayColor())
+                .totalSeats(section.getTotalSeats())
+                .rowCount(section.getTotalRow())
+                .seatsPerRow(section.getSeatsPerRow())
+                // 섹션 내 최소/최고가
+                .minPrice(sectionSeats.stream()
+                        .filter(s -> s.getSeatStatus() == SeatStatus.AVAILABLE)
+                        .mapToLong(Seat::getPrice)
+                        .min()
+                        .orElse(0L))
+                .maxPrice(sectionSeats.stream()
+                        .filter(s -> s.getSeatStatus() == SeatStatus.AVAILABLE)
+                        .mapToLong(Seat::getPrice)
+                        .max()
+                        .orElse(0L))
+                .build();
+    }
+
 }
