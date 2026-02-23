@@ -157,7 +157,8 @@ public class ConcertController {
     }
 
     // concertId에 따른 공연 정책 생성
-    @PostMapping("/{concertId}/policies")
+    @PostMapping("/organizer/{concertId}/policies")
+    @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<ConcertPolicyResDto> createPolicy(
             @PathVariable Long concertId,
             @Valid @RequestBody ConcertPolicyCreateDto dto) {
