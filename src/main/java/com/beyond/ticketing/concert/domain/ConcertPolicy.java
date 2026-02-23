@@ -12,8 +12,12 @@ public class ConcertPolicy {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private String type;
-    private String config;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private PolicyType type; // String에서 Enum으로 변경
+
+    @Column(columnDefinition = "TEXT", nullable = false)
+    private String config;   // JSON 데이터 저장을 위해 TEXT로 변경
     @ManyToOne
     @JoinColumn(name="concert_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
     private Concert concert;
