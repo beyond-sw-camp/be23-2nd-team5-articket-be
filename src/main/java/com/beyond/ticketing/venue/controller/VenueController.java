@@ -22,7 +22,7 @@ public class VenueController {
         this.venueService = venueService;
     }
 
-    /* ******************* 공용·관리자 공통 ******************* */
+    /* ******************* COMMON ******************* */
     // 공연장 목록(검색,필터)
     @GetMapping("")
     public ResponseEntity<?> findAll(Pageable pageable, VenueSearchDto searchDto) {
