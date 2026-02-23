@@ -3,12 +3,13 @@ package com.beyond.ticketing.seat.repository;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import org.springframework.data.domain.Pageable;
+import java.util.List;
 import java.util.Optional;
 
 public interface SeatMapRepository extends JpaRepository<SeatMap,Long> {
@@ -28,6 +29,9 @@ public interface SeatMapRepository extends JpaRepository<SeatMap,Long> {
      */
     @Query("select sm from SeatMap sm left join fetch sm.sectionList where sm.id = :id")
     Optional<SeatMap> findByIdWithSections(Long id);
+
+    // 상태값으로 배치도 목록 조회 (추후 활용, 미사용중)
+    List<SeatMap> findBySeatMapStatus(SeatMapStatus status);
 
     @EntityGraph(attributePaths = {"venue", "sectionList"}) // N+1 방지
     @Query("SELECT s FROM SeatMap s WHERE s.venue.id = :venueId " +
