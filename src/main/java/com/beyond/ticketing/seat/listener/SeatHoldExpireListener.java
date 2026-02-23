@@ -1,7 +1,6 @@
 package com.beyond.ticketing.seat.listener;
 
 import com.beyond.ticketing.seat.dto.SeatStatusMessageDto;
-import lombok.RequiredArgsConstructor;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
@@ -12,12 +11,16 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 //Redis 키 만료 → 좌석 자동 해제 → WebSocket으로 알림
 public class SeatHoldExpireListener implements MessageListener {
 
     private final SimpMessagingTemplate simpMessagingTemplate;
     private final StringRedisTemplate stringRedisTemplate;
+
+    public SeatHoldExpireListener(SimpMessagingTemplate simpMessagingTemplate, StringRedisTemplate stringRedisTemplate) {
+        this.simpMessagingTemplate = simpMessagingTemplate;
+        this.stringRedisTemplate = stringRedisTemplate;
+    }
 
     @Override
     public void onMessage(Message message, byte[] pattern) {
