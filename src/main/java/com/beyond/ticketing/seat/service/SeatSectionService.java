@@ -51,7 +51,7 @@ public class SeatSectionService {
     }
 
     /**
-     * 섹션 생성 및 해당 섹션의 모든 좌석 정의(SEAT_DEFINITION) 자동 생성
+     * 섹션 생성 및 해당 섹션의 모든 좌석 정의(SEAT_DEFINITION) 자동 생성 + (initialGrade 있음)
      */
     public SeatSection createSectionWithSeatDefinitions(SeatMap seatMap, SeatSectionCreateDto sectionDto) {
         // 1. 섹션 생성
@@ -72,7 +72,7 @@ public class SeatSectionService {
     }
 
     /**
-     * 섹션 수정 (기존 좌석 정의 hard delete 후 재생성)
+     * 섹션 수정 (기존 좌석 정의 hard delete 후 재생성) + (initialGrade 있음)
      * 실제 판매 좌석 사용 여부 확인
      */
     public SeatSection updateSection(Long sectionId, SeatSectionCreateDto sectionDto) {

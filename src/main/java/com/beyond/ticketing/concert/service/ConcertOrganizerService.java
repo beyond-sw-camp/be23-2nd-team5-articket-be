@@ -7,6 +7,7 @@ import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatMap;
+import com.beyond.ticketing.seat.domain.SeatMapStatus;
 import com.beyond.ticketing.seat.domain.SeatSection;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.seat.repository.SeatRepository;
@@ -36,11 +37,15 @@ public class ConcertOrganizerService {
     // 공연 등록
     public void save(String email, ConcertOrganizerCreateDto dto) {
         Member member = memberRepository.findByEmail(email)
-                .orElseThrow(() -> new EntityNotFoundException("가입된 회원이 아닙니다."));
+                .orElseThrow(() -> new EntityNotFoundException("회원이 아닙니다. 공연 주최자 회원으로 로그인 해주세요."));
 
         SeatMap seatMap = seatMapRepository.findById(dto.getSeatMapId())
-                .orElseThrow(() -> new EntityNotFoundException("좌석맵이 존재하지 않습니다."));
+                .orElseThrow(() -> new EntityNotFoundException("좌석 배치도가 존재하지 않습니다."));
 
+        // 배치도 상태 검증 (PUBLISHED된 배치도만 선택 가능)
+        if (seatMap.getSeatMapStatus() != SeatMapStatus.PUBLISHED) {
+            throw new IllegalStateException("선택하신 좌석 배치도로 공연 개최가 불가합니다.");
+        }
         concertRepository.save(dto.toEntity(member, seatMap));
     }
 
@@ -54,7 +59,7 @@ public class ConcertOrganizerService {
         }
 
         SeatMap seatMap = seatMapRepository.findById(dto.getSeatMapId())
-                .orElseThrow(() -> new EntityNotFoundException("좌석맵을 찾을 수 없습니다: " + dto.getSeatMapId()));
+                .orElseThrow(() -> new EntityNotFoundException("좌석 배치도를 찾을 수 없습니다: " + dto.getSeatMapId()));
 
         Concert updatedConcert = dto.toEntity(concert, seatMap);
         concertRepository.save(updatedConcert);

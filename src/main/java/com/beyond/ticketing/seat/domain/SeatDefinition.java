@@ -21,9 +21,8 @@ public class SeatDefinition {
     @Column(nullable = false)
     private Integer seatNo;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "grade_default")
-    private Grade gradeDefault;
+    @Column(nullable = false)
+    private String gradeDefault;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "seat_section_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
@@ -32,7 +31,7 @@ public class SeatDefinition {
     /**
      * 좌석 등급 업데이트
      */
-    public void updateGrade(Grade grade) {
+    public void updateGrade(String grade) {
         this.gradeDefault = grade;
     }
 

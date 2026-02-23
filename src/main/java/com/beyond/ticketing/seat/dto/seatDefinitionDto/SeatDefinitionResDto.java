@@ -1,6 +1,5 @@
 package com.beyond.ticketing.seat.dto.seatDefinitionDto;
 
-import com.beyond.ticketing.seat.domain.Grade;
 import com.beyond.ticketing.seat.domain.SeatDefinition;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,7 +19,7 @@ public class SeatDefinitionResDto {
     private Long seatSectionId;
     private Integer rowNo;
     private Integer seatNo;
-    private Grade gradeDefault;
+    private String gradeDefault;
 
     public static SeatDefinitionResDto fromEntity(SeatDefinition def) {
         return SeatDefinitionResDto.builder()

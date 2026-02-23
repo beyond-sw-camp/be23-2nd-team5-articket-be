@@ -1,6 +1,5 @@
 package com.beyond.ticketing.seat.dto.seatSectionDto;
 
-import com.beyond.ticketing.seat.domain.Grade;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatSection;
 import jakarta.validation.constraints.Min;
@@ -39,8 +38,8 @@ public class SeatSectionCreateDto {
      * 구역(섹션) 엔티티에는 저장하지 않고, SeatDefinition 생성 시에만 사용.
      * 생성 후 관리자가 좌석별로 등급을 다르게 수정 가능 (같은 구역 안에 VIP, R, S 혼재)
      */
-    @NotNull(message = "좌석 초기 등급은 필수입니다")
-    private Grade initialGrade;
+    @NotBlank(message = "좌석 초기 등급은 필수입니다")
+    private String initialGrade;
 
     public SeatSection toEntity(SeatMap seatMap) {
         return SeatSection.builder()

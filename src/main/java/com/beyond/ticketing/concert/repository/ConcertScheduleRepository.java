@@ -1,12 +1,14 @@
 package com.beyond.ticketing.concert.repository;
 
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
-import io.lettuce.core.dynamic.annotation.Param;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 
@@ -16,4 +18,37 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
             "WHERE c.id = :concertId " +
             "ORDER BY cs.playTime")
     Page<ConcertSchedule> findByConcertIdWithFetch(@Param("concertId") Long concertId, Pageable pageable);
+
+    /**
+     * 특정 배치도(공연장)에 해당 '날짜(Day)'에 이미 잡힌 스케줄이 있는지 확인
+     */
+    @Query("SELECT COUNT(cs) > 0 FROM ConcertSchedule cs " +
+            "WHERE cs.concert.seatMap.id = :seatMapId " +
+            "AND cs.playTime BETWEEN :startOfDay AND :endOfDay " +
+            "AND (:excludeScheduleId IS NULL OR cs.id != :excludeScheduleId)") // ★ 핵심: 자기 자신 제외!
+    boolean existsSchedules(
+            @Param("seatMapId") Long seatMapId,
+            @Param("startOfDay") LocalDateTime startOfDay,
+            @Param("endOfDay") LocalDateTime endOfDay,
+            @Param("excludeScheduleId") Long excludeScheduleId
+    );
+
+    // 1. [DRAFT -> READY] : 예매 시작 30일 전이 되면 READY로 변경
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE ConcertSchedule cs SET cs.status = 'READY' " +
+            "WHERE cs.status = 'DRAFT' AND cs.bookingStart <= :readyTargetTime")
+    int updateStatusToReady(@Param("readyTargetTime") LocalDateTime readyTargetTime);
+
+    // 2. [READY -> OPEN] : 현재 시간이 예매 시작 시간(bookingStart)을 지나면 OPEN으로 변경
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE ConcertSchedule cs SET cs.status = 'OPEN' " +
+            "WHERE cs.status = 'READY' AND cs.bookingStart <= :now")
+    int updateStatusToOpen(@Param("now") LocalDateTime now);
+
+    // 3. [OPEN -> CLOSED] : 현재 시간이 예매 종료 시간(bookingEnd)을 지나면 CLOSED로 변경
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE ConcertSchedule cs SET cs.status = 'CLOSED' " +
+            "WHERE cs.status = 'OPEN' AND cs.bookingEnd <= :now")
+    int updateStatusToClosed(@Param("now") LocalDateTime now);
+
 }

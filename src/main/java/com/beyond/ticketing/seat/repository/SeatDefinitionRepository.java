@@ -12,6 +12,7 @@ public interface SeatDefinitionRepository extends JpaRepository<SeatDefinition, 
 
     List<SeatDefinition> findBySeatSectionId(Long sectionId);
 
+    // 구역의 총 좌석 수 (추후 활용)
     long countBySeatSectionId(Long sectionId);
 
     /**
@@ -25,4 +26,16 @@ public interface SeatDefinitionRepository extends JpaRepository<SeatDefinition, 
     @Query("DELETE FROM SeatDefinition sd WHERE sd.seatSection.id = :sectionId")
     void deleteBySeatSectionId(@Param("sectionId") Long sectionId);
 
+    // 배치도(SeatMap)에 속한 모든 좌석 정의(SeatDefinition) 가져오기
+    @Query("SELECT sd FROM SeatDefinition sd WHERE sd.seatSection.seatMap.id = :seatMapId")
+    List<SeatDefinition> findBySeatMapId(@Param("seatMapId") Long seatMapId);
+
+    /**
+     * 프론트엔드가 화면을 그리기 위해 등급 목록을 조회하는 API
+     * 등급 목록 조회 API (화면 렌더링용)
+     * 주최자용
+     * 주최자가 공연, 공연 스케줄 등록후
+     */
+    @Query("SELECT DISTINCT sd.gradeDefault FROM SeatDefinition sd WHERE sd.seatSection.seatMap.id = :seatMapId")
+    List<String> findDistinctGradesBySeatMapId(@Param("seatMapId") Long seatMapId);
 }
