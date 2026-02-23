@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -29,8 +30,10 @@ public class ConcertScheduleController {
         this.scheduleService = scheduleService;
     }
 
-    // 스케줄 생성
+    /* ******************* ORGANIZER ******************* */
+    // 회차 생성
     @PostMapping("/organizer/{concertId}/schedules")
+    @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<ConcertScheduleResponseDto> createSchedule(
             @PathVariable Long concertId,
             @RequestPart("schedule") ConcertScheduleRequestDto requestDto,
@@ -47,8 +50,9 @@ public class ConcertScheduleController {
         return ResponseEntity.ok(response);
     }
     
-    // 스케줄 수정
+    // 회차 수정
     @PutMapping("/organizer/schedules/{scheduleId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<ConcertScheduleResponseDto> updateSchedule(
             @PathVariable Long scheduleId,
             @RequestPart("schedule") ConcertScheduleUpdateRequestDto requestDto,
@@ -62,8 +66,10 @@ public class ConcertScheduleController {
 
         return ResponseEntity.ok(scheduleService.updateSchedule(scheduleId, requestDto));
     }
-    // 스케줄 조회
+
+    // 회차 조회
     @GetMapping("/organizer/{concertId}/schedules")
+    @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Page<ConcertScheduleResponseDto>> getSchedules(
             @PathVariable Long concertId,
             @PageableDefault(size = 10, sort = "playTime", direction = Sort.Direction.ASC) Pageable pageable) {
@@ -71,5 +77,4 @@ public class ConcertScheduleController {
         Page<ConcertScheduleResponseDto> schedules = scheduleService.getSchedulesByConcertId(concertId, pageable);
         return ResponseEntity.ok(schedules);
     }
-
 }
