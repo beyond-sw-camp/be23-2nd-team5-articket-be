@@ -1,6 +1,5 @@
 package com.beyond.ticketing.seat.factory;
 
-import com.beyond.ticketing.seat.domain.Grade;
 import com.beyond.ticketing.seat.domain.SeatDefinition;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatSection;
@@ -23,7 +22,7 @@ public class SeatDefinitionFactory {
     /**
      * 섹션 정보를 기반으로 좌석 정의 리스트를 생성
      */
-    public List<SeatDefinition> createSeatDefinitions(SeatSection section, int totalRows, int seatsPerRow, Grade initialGrade) {
+    public List<SeatDefinition> createSeatDefinitions(SeatSection section, int totalRows, int seatsPerRow, String initialGrade) {
 
         List<SeatDefinition> seatDefinitions = new ArrayList<>();
 
@@ -39,7 +38,7 @@ public class SeatDefinitionFactory {
     /**
      * 단일 좌석 정의 생성
      */
-    private SeatDefinition createSingleSeatDefinition(SeatSection section, int rowNo, int seatNo, Grade grade) {
+    private SeatDefinition createSingleSeatDefinition(SeatSection section, int rowNo, int seatNo, String grade) {
 
         return SeatDefinition.builder()
                 .rowNo(rowNo)
@@ -52,7 +51,7 @@ public class SeatDefinitionFactory {
     /**
      * 특정 열 범위의 좌석만 생성 (부분 생성용)
      */
-    public List<SeatDefinition> createSeatDefinitionsForRowRange(SeatSection section, int startRow, int endRow, int seatsPerRow, Grade initialGrade) {
+    public List<SeatDefinition> createSeatDefinitionsForRowRange(SeatSection section, int startRow, int endRow, int seatsPerRow, String initialGrade) {
 
         List<SeatDefinition> seatDefinitions = new ArrayList<>();
 
