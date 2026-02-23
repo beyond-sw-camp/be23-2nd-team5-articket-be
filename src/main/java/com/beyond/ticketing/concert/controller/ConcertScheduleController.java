@@ -1,85 +1,77 @@
 package com.beyond.ticketing.concert.controller;
 
-import com.beyond.ticketing.concert.dtos.ConcertScheduleRequestDto;
-import com.beyond.ticketing.concert.dtos.ConcertScheduleResponseDto;
-import com.beyond.ticketing.concert.dtos.ConcertScheduleUpdateRequestDto;
+import com.beyond.ticketing.concert.dtos.ConcertScheduleDetailDto;
 import com.beyond.ticketing.concert.service.ConcertScheduleService;
 import com.beyond.ticketing.seat.dto.seatDto.SeatResDto;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 @RestController
-@RequestMapping("/concerts")
+@RequestMapping("/schedule")
 public class ConcertScheduleController {
-
-    private final ConcertScheduleService scheduleService;
+    private final ConcertScheduleService concertScheduleService;
 
     @Autowired
-    public ConcertScheduleController(ConcertScheduleService scheduleService) {
-        this.scheduleService = scheduleService;
+    public ConcertScheduleController(ConcertScheduleService concertScheduleService) {
+        this.concertScheduleService = concertScheduleService;
     }
 
-    // 스케줄 생성
-    @PostMapping("/organizer/{concertId}/schedules")
-    public ResponseEntity<ConcertScheduleResponseDto> createSchedule(
-            @PathVariable Long concertId,
-            @RequestPart("schedule") ConcertScheduleRequestDto requestDto,
-            @RequestPart(value = "thumbImg", required = false) MultipartFile thumbImg,
-            @RequestPart(value = "detailImgs[]", required = false) MultipartFile[] detailImgsArray) {
-
-        requestDto.setConcertThumbImg(thumbImg);
-
-        List<MultipartFile> detailImgs = detailImgsArray != null ?
-                Arrays.asList(detailImgsArray) : new ArrayList<>();
-        requestDto.setConcertDetailImgs(detailImgs);
-
-        ConcertScheduleResponseDto response = scheduleService.createSchedule(concertId, requestDto);
-        return ResponseEntity.ok(response);
-    }
-    
-    // 스케줄 수정
-    @PutMapping("/organizer/schedules/{scheduleId}")
-    public ResponseEntity<ConcertScheduleResponseDto> updateSchedule(
-            @PathVariable Long scheduleId,
-            @RequestPart("schedule") ConcertScheduleUpdateRequestDto requestDto,
-            @RequestPart(value = "newThumbImg", required = false) MultipartFile newThumbImg,
-            @RequestPart(value = "newDetailImgs[]", required = false) MultipartFile[] newDetailImgsArray) {
-
-        requestDto.setNewThumbImg(newThumbImg);
-        List<MultipartFile> newDetailImgs = newDetailImgsArray != null ?
-                Arrays.asList(newDetailImgsArray) : new ArrayList<>();
-        requestDto.setNewDetailImgs(newDetailImgs);
-
-        return ResponseEntity.ok(scheduleService.updateSchedule(scheduleId, requestDto));
-    }
-    // 스케줄 조회
-    @GetMapping("/organizer/{concertId}/schedules")
-    public ResponseEntity<Page<ConcertScheduleResponseDto>> getSchedules(
-            @PathVariable Long concertId,
-            @PageableDefault(size = 10, sort = "playTime", direction = Sort.Direction.ASC) Pageable pageable) {
-
-        Page<ConcertScheduleResponseDto> schedules = scheduleService.getSchedulesByConcertId(concertId, pageable);
-        return ResponseEntity.ok(schedules);
+    /* ******************* COMMON ******************* */
+    // 회차 상세 조회
+    @GetMapping("/{scheduleId}")
+    public ResponseEntity<?> getScheduleDetail(@PathVariable Long scheduleId){
+        ConcertScheduleDetailDto concertScheduleDetailDtos = concertScheduleService.getScheduleDetail(scheduleId);
+        return ResponseEntity.status(HttpStatus.OK).body(concertScheduleDetailDtos);
     }
 
-    // 좌석 조회
-    @GetMapping("/schedules/{scheduleId}/seats")
+    // 회차 좌석맵 조회(배치도+섹션)
+    @GetMapping("/{scheduleId}/seat-map")
+    public ResponseEntity<?> getSeatMap(@PathVariable Long scheduleId){
+        return ResponseEntity.status(HttpStatus.OK).body(concertScheduleService.getSeatMap(scheduleId));
+    }
+
+    // 좌석 상태 조회
+    @GetMapping("/{scheduleId}/seats")
     public ResponseEntity<List<SeatResDto>> getSeatsForBooking(@PathVariable Long scheduleId) {
 
-        List<SeatResDto> seats = scheduleService.findSeatsBySchedule(scheduleId);
+        List<SeatResDto> seats = concertScheduleService.findSeatsBySchedule(scheduleId);
 
         return ResponseEntity.ok(seats);
+    }
+
+    // 회차별 등급 가격 조회
+    @GetMapping("/{scheduleId}/prices")
+    public ResponseEntity<?> getSeatPrices(){
+        String dto = null;
+        return ResponseEntity.status(HttpStatus.OK).body(dto);
+    }
+
+    // 회차 출연진/캐스팅 조회
+    @GetMapping("/{scheduleId}/performers")
+    public ResponseEntity<?> getPerformers(){
+        String dto = null;
+        return ResponseEntity.status(HttpStatus.OK).body(dto);
+    }
+
+    // 회차에 적용되는 정책 조회(공연 정책 + 회차 오버라이드 존재 시)
+    @GetMapping("/{scheduleId}/policies")
+    public ResponseEntity<?> getPolicies(){
+        String dto = null;
+        return ResponseEntity.status(HttpStatus.OK).body(dto);
+    }
+
+    // 회차별 판매 현황 요약(잔여석, 예매율 등)
+    @GetMapping("/{scheduleId}/summary")
+    public ResponseEntity<?> getSummary(){
+        String dto = null;
+        return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
 }

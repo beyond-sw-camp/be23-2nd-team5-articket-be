@@ -1,15 +1,23 @@
 package com.beyond.ticketing.concert.controller;
 
-import com.beyond.ticketing.concert.dtos.ConcertListDto;
+import com.beyond.ticketing.concert.dtos.*;
 import com.beyond.ticketing.concert.service.ConcertService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 @RestController
 @RequestMapping("/concerts")
@@ -21,10 +29,140 @@ public class ConcertController {
         this.concertService = concertService;
     }
 
+    /* ******************* COMMON ******************* */
     // 공연목록
     @GetMapping("")
     public ResponseEntity<?> findAll(Pageable pageable, ConcertListDto dto){
         Page<ConcertListDto> concertResDtoList = concertService.findAll(pageable, dto);
         return ResponseEntity.status(HttpStatus.OK).body(concertResDtoList);
+    }
+
+    // 공연 상세조회
+    @GetMapping("/{concertId}")
+    public ResponseEntity<ConcertOrganizerDetailDto> getDetail(
+            @AuthenticationPrincipal String principal,
+            @PathVariable Long concertId
+    ) {
+        ConcertOrganizerDetailDto dto = concertService.getDetail(principal, concertId);
+        return ResponseEntity.status(HttpStatus.OK).body(dto);
+    }
+
+    // concertId에 따른 회차 조회
+    @GetMapping("/{concertId}/schedules")
+    public ResponseEntity<Page<ConcertScheduleResponseDto>> getSchedules(
+            @PathVariable Long concertId,
+            @PageableDefault(size = 10, sort = "playTime", direction = Sort.Direction.ASC) Pageable pageable) {
+
+        Page<ConcertScheduleResponseDto> schedules = concertService.getSchedulesByConcertId(concertId, pageable);
+        return ResponseEntity.ok(schedules);
+    }
+
+    // TODO concertId에 따른 정책 조회
+    @GetMapping("/{concertId}/policies")
+    public ResponseEntity<List<ConcertPolicyResDto>> getPolicies(@PathVariable Long concertId) {
+        // do something
+        return null;
+    }
+
+    /* ******************* ORGANIZER ******************* */
+    // 공연 등록
+    @PostMapping("/organizer/create")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Void> create(
+            @AuthenticationPrincipal String principal,
+            @Valid @RequestBody ConcertOrganizerCreateDto dto
+    ) {
+        concertService.save(principal, dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(null);
+    }
+
+    // 공연 수정
+    @PutMapping("/organizer/{concertId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Void> update(
+            @AuthenticationPrincipal String principal,
+            @PathVariable Long concertId,
+            @Valid @RequestBody ConcertOrganizerUpdateDto dto
+    ) {
+        concertService.update(principal, concertId, dto);
+        return ResponseEntity.status(HttpStatus.OK).body(null);
+    }
+
+    // 내 공연 목록 조회
+    @GetMapping("/organizer")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<ConcertOrganizerListDto>> getMyConcerts(
+            @AuthenticationPrincipal String principal
+    ) {
+        List<ConcertOrganizerListDto> concerts = concertService.getMyConcerts(principal);
+        return ResponseEntity.ok(concerts);
+    }
+
+    // 공연 게시
+    @PostMapping("/organizer/{concertId}/publish")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Void> publish(
+            @AuthenticationPrincipal String principal,
+            @PathVariable Long concertId
+    ) {
+        concertService.publish(principal, concertId);
+        return ResponseEntity.ok().build();
+    }
+
+    // 공연 판매 요약
+    @GetMapping("/organizer/{concertId}/stats")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<ConcertStatsDto> getStats(
+            @AuthenticationPrincipal String principal,
+            @PathVariable Long concertId
+    ) {
+        ConcertStatsDto stats = concertService.getStats(principal, concertId);
+        return ResponseEntity.ok(stats);
+    }
+
+    // concertId에 따른 회차 생성
+    @PostMapping("/organizer/{concertId}/schedules")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<ConcertScheduleResponseDto> createSchedule(
+            @PathVariable Long concertId,
+            @RequestPart("schedule") ConcertScheduleRequestDto requestDto,
+            @RequestPart(value = "thumbImg", required = false) MultipartFile thumbImg,
+            @RequestPart(value = "detailImgs[]", required = false) MultipartFile[] detailImgsArray) {
+
+        requestDto.setConcertThumbImg(thumbImg);
+
+        List<MultipartFile> detailImgs = detailImgsArray != null ?
+                Arrays.asList(detailImgsArray) : new ArrayList<>();
+        requestDto.setConcertDetailImgs(detailImgs);
+
+        ConcertScheduleResponseDto response = concertService.createSchedule(concertId, requestDto);
+        return ResponseEntity.ok(response);
+    }
+
+    // 회차 수정
+    @PutMapping("/organizer/schedules/{scheduleId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<ConcertScheduleResponseDto> updateSchedule(
+            @PathVariable Long scheduleId,
+            @RequestPart("schedule") ConcertScheduleUpdateRequestDto requestDto,
+            @RequestPart(value = "newThumbImg", required = false) MultipartFile newThumbImg,
+            @RequestPart(value = "newDetailImgs[]", required = false) MultipartFile[] newDetailImgsArray) {
+
+        requestDto.setNewThumbImg(newThumbImg);
+        List<MultipartFile> newDetailImgs = newDetailImgsArray != null ?
+                Arrays.asList(newDetailImgsArray) : new ArrayList<>();
+        requestDto.setNewDetailImgs(newDetailImgs);
+
+        return ResponseEntity.ok(concertService.updateSchedule(scheduleId, requestDto));
+    }
+
+    // concertId에 따른 공연 정책 생성
+    @PostMapping("/organizer/{concertId}/policies")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<ConcertPolicyResDto> createPolicy(
+            @PathVariable Long concertId,
+            @Valid @RequestBody ConcertPolicyCreateDto dto) {
+        ConcertPolicyResDto result = concertService.createPolicy(concertId, dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 }

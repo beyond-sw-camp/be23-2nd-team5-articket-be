@@ -10,6 +10,11 @@ import java.util.List;
 public interface SeatRepository extends JpaRepository<Seat, Long> {
 
     /**
+     * 특정 회차의 모든 좌석 조회 (판매 현황 집계용)
+     */
+    List<Seat> findByScheduleId(Long scheduleId);
+
+    /**
      * 특정 좌석 정의가 실제 판매 좌석에서 사용되는지 확인
      */
     boolean existsBySeatDefinitionId(Long seatDefinitionId);
@@ -36,6 +41,10 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
             "JOIN FETCH sd.seatSection " +
             "WHERE s.schedule.id = :scheduleId")
     List<Seat> findByScheduleIdWithDetails(@Param("scheduleId") Long scheduleId);
-    
+
+
+    @Query("SELECT s FROM Seat s WHERE s.seatDefinition.seatSection.id = :seatSectionId")
+    List<Seat> findBySeatSectionId(@Param("seatSectionId") Long seatSectionId);
+
 }
 

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 
 public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule, Long> {
@@ -51,4 +52,12 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
             "WHERE cs.status = 'OPEN' AND cs.bookingEnd <= :now")
     int updateStatusToClosed(@Param("now") LocalDateTime now);
 
+
+    @Query("SELECT cs FROM ConcertSchedule cs " +
+            "JOIN FETCH cs.concert c " +
+            "JOIN FETCH c.seatMap sm " +
+            "JOIN FETCH sm.venue v " +
+            "JOIN FETCH sm.sectionList ss " +
+            "WHERE cs.id = :scheduleId")
+    Optional<ConcertSchedule> findDetailById(Long scheduleId);
 }
