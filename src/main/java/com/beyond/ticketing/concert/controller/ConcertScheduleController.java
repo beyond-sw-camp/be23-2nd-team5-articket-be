@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/schedule")
 public class ConcertScheduleController {
@@ -35,11 +37,13 @@ public class ConcertScheduleController {
         return ResponseEntity.status(HttpStatus.OK).body(concertScheduleService.getSeatMap(scheduleId));
     }
 
-    // 좌석 상태 조회(전체/구역/등급)
+    // 좌석 상태 조회
     @GetMapping("/{scheduleId}/seats")
-    public ResponseEntity<?> getSeatStatus(){
-        String dto = null;
-        return ResponseEntity.status(HttpStatus.OK).body(dto);
+    public ResponseEntity<List<SeatResDto>> getSeatsForBooking(@PathVariable Long scheduleId) {
+
+        List<SeatResDto> seats = concertScheduleService.findSeatsBySchedule(scheduleId);
+
+        return ResponseEntity.ok(seats);
     }
 
     // 회차별 등급 가격 조회
@@ -70,13 +74,6 @@ public class ConcertScheduleController {
         return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
-    // 좌석 조회
-    @GetMapping("/schedules/{scheduleId}/seats")
-    public ResponseEntity<List<SeatResDto>> getSeatsForBooking(@PathVariable Long scheduleId) {
 
-        List<SeatResDto> seats = scheduleService.findSeatsBySchedule(scheduleId);
-
-        return ResponseEntity.ok(seats);
-    }
 
 }

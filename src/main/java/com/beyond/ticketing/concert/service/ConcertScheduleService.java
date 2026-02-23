@@ -4,12 +4,11 @@ import com.beyond.ticketing.concert.domain.Concert;
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleDetailDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleSeatMapDetailDto;
+import com.beyond.ticketing.concert.dtos.ConcertScheduleSeatStatusResponseDto;
 import com.beyond.ticketing.concert.dtos.SeatSectionDto;
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
-import com.beyond.ticketing.seat.domain.Seat;
-import com.beyond.ticketing.seat.domain.SeatMap;
-import com.beyond.ticketing.seat.domain.SeatSection;
-import com.beyond.ticketing.seat.domain.SeatStatus;
+import com.beyond.ticketing.seat.domain.*;
+import com.beyond.ticketing.seat.dto.seatDto.SeatResDto;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import com.beyond.ticketing.venue.domain.Venue;
 import lombok.RequiredArgsConstructor;
@@ -121,4 +120,49 @@ public class ConcertScheduleService {
                 .build();
     }
 
+    public List<ConcertScheduleSeatStatusResponseDto> getSeatStatus(Long scheduleId) {
+        List<Seat> seats = seatRepository.findByScheduleId(scheduleId);
+
+        return seats.stream()
+                .map(this::convertToSeatStatusDto)
+                .collect(Collectors.toList());
+    }
+
+    private ConcertScheduleSeatStatusResponseDto convertToSeatStatusDto(Seat seat) {
+        SeatDefinition definition = seat.getSeatDefinition();
+        SeatSection section = definition.getSeatSection();
+
+        return ConcertScheduleSeatStatusResponseDto.builder()
+                .seatId(seat.getId())
+                .sectionName(section.getName())
+                .row(String.valueOf(definition.getRowNo())) // 숫자 그대로 또는 A,B,C 변환
+                .number(String.valueOf(definition.getSeatNo()))
+                .seatStatus(seat.getSeatStatus())
+                .price(seat.getPrice())
+                .displayColor(section.getDisplayColor())
+                .build();
+    }
+
+    private String getRowLetter(Integer rowNo) {
+        // 1→A, 2→B, 26→Z, 27→AA 등
+        return String.valueOf(rowNo); // 숫자 그대로 사용
+    }
+
+
+    // 좌석 조회
+    @Transactional(readOnly = true)
+    public List<SeatResDto> findSeatsBySchedule(Long scheduleId) {
+
+        // 1. 스케줄 존재 여부 확인
+        concertScheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 공연 날짜입니다 "));
+
+        // 2. 해당 스케줄의 모든 좌석을 N+1 없이 한 번에 조회
+        List<Seat> seats = seatRepository.findByScheduleIdWithDetails(scheduleId);
+
+        // 3. DTO로 변환하여 반환
+        return seats.stream()
+                .map(SeatResDto::fromEntity)
+                .collect(Collectors.toList());
+    }
 }

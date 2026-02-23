@@ -156,9 +156,8 @@ public class ConcertController {
         return ResponseEntity.ok(concertService.updateSchedule(scheduleId, requestDto));
     }
 
-    // concertId에 따른 정책 생성
-    @PostMapping("/organizer/{concertId}/policies")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    // concertId에 따른 공연 정책 생성
+    @PostMapping("/{concertId}/policies")
     public ResponseEntity<ConcertPolicyResDto> createPolicy(
             @PathVariable Long concertId,
             @Valid @RequestBody ConcertPolicyCreateDto dto) {
