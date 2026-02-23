@@ -1,5 +1,6 @@
 package com.beyond.ticketing.member.service;
 import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
@@ -142,5 +143,16 @@ public class MemberService {
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
         List<Ordering> orderList = orderRepository.findByMember(member);
         return orderList.stream().map(o->paymentService.findById(o.getId())).collect(Collectors.toList());
+    }
+
+    public void permitOrg(Long userId) {
+        Member member = memberRepository.findById(userId).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
+        member.updateRole(Role.ORGANIZER);
+    }
+
+    public void reqOrg() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
+        member.updateRole(Role.REQORG);
     }
 }

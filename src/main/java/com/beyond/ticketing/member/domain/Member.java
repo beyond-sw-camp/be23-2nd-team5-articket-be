@@ -32,4 +32,8 @@ public class Member extends BaseTimeEntity {
     public void updateAgeVerifiedAt(String birthDate) {
         ageVerifiedAt = LocalDate.parse(birthDate);
     }
+
+    public void updateRole(Role role) {
+        this.role = role;
+    }
 }

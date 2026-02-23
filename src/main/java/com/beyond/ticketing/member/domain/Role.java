@@ -1,5 +1,5 @@
 package com.beyond.ticketing.member.domain;
 
 public enum Role {
-    USER,ADMIN,ORGANIZER
+    USER,ADMIN,ORGANIZER,REQORG
 }

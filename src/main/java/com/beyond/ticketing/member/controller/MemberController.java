@@ -113,6 +113,15 @@ public class MemberController {
                                          @ModelAttribute MemberDetailDto searchDto){
         return memberService.findAll(pageable,searchDto);
     }
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/admin/permitOrganizer")//관리자가 공연자 회원가입 승인
+    public void permitOrganizer(@RequestBody ReqOrgDto dto){
+        memberService.permitOrg(dto.getUserId());
+    }
+    @PostMapping("/users/requestOrganizer")//공연자 회원가입 승인요청
+    public void requestOrganizer(){
+        memberService.reqOrg();
+    }
     @PostMapping("/member/inicis")//본인인증 인증코드를 프론트에서 받아 정보를 꺼내와 본인인증확인하기
     public void inicis(@RequestBody InicisResDto inicisResDto){
         ProfileDto profileDto = inicisService.getProfile(inicisResDto.getIdentityVerificationId());
