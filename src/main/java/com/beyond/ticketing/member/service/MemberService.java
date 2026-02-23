@@ -150,8 +150,9 @@ public class MemberService {
         member.updateRole(Role.ORGANIZER);
     }
 
-    public void reqOrg(Long userId) {
-        Member member = memberRepository.findById(userId).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
+    public void reqOrg() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
         member.updateRole(Role.REQORG);
     }
 }
