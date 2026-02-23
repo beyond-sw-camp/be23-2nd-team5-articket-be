@@ -32,4 +32,12 @@ public class Seat {
     public void updateStatus(SeatStatus seatStatus) {
         this.seatStatus = seatStatus;
     }
+
+    public boolean isReserved() {
+        return seatStatus == SeatStatus.SOLD;
+    }
+
+    public long getPrice() {
+        return price;
+    }
 }
