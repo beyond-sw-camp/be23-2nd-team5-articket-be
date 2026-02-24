@@ -7,9 +7,9 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -18,14 +18,14 @@ import java.time.LocalDateTime;
 public class PerformerCreateDto {
     @NotBlank
     private String name;
-    private String profileImgUrl;
+    private MultipartFile profileImg;
     private String description;
     private LocalDate birth;
 
-    public Performer toEntity() {
+    public Performer toEntity(String profileImgUrl) {
         return Performer.builder()
                 .name(this.name)
-                .profileImgUrl(this.profileImgUrl)
+                .profileImgUrl(profileImgUrl)
                 .description(this.description)
                 .birth(this.birth)
                 .build();

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -33,9 +34,9 @@ public class PerformerController {
 
     /* ******************* ORGANIZER / ADMIN ******************* */
     // 공연자 등록
-    @PostMapping("/create")
+    @PostMapping(value = "/create", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
-    public ResponseEntity<Long> create(@RequestBody @Valid PerformerCreateDto dto) {
+    public ResponseEntity<Long> create(@ModelAttribute @Valid PerformerCreateDto dto) {
         Long id = performerService.save(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(id);
     }
