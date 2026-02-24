@@ -34,19 +34,13 @@ public class VenueService {
     private final VenueAddressRepositoy venueAddressRepositoy;
     private final SeatMapRepository seatMapRepository;
     private final ConcertRepository concertRepository;
-    private final SeatDefinitionRepository seatDefinitionRepository;
 
     @Autowired
-    public VenueService(VenueRepository venueRepository,
-                        VenueAddressRepositoy venueAddressRepositoy,
-                        SeatMapRepository seatMapRepository,
-                        ConcertRepository concertRepository,
-                        SeatDefinitionRepository seatDefinitionRepository) {
+    public VenueService(VenueRepository venueRepository, VenueAddressRepositoy venueAddressRepositoy, SeatMapRepository seatMapRepository, ConcertRepository concertRepository) {
         this.venueRepository = venueRepository;
         this.venueAddressRepositoy = venueAddressRepositoy;
         this.seatMapRepository = seatMapRepository;
         this.concertRepository = concertRepository;
-        this.seatDefinitionRepository = seatDefinitionRepository;
     }
 
     /**
@@ -170,6 +164,16 @@ public class VenueService {
 
     public long getAvailableSeatMapCount(Long venueId) {
         return seatMapRepository.countByVenueIdAndStatus(venueId, SeatMapStatus.PUBLISHED);
+    }
+
+    // 근처 공연장
+    public Page<VenueNearbyResDto> findNearby(Double latitude, Double longitude, Double radiusKm, Pageable pageable) {
+        Page<Object[]> results = venueRepository.findNearbyVenues(latitude, longitude, radiusKm, pageable);
+        return results.map(row -> {
+            Venue venue = (Venue) row[0];
+            Double distance = (Double) row[1];
+            return VenueNearbyResDto.from(venue, distance);
+        });
     }
 
 

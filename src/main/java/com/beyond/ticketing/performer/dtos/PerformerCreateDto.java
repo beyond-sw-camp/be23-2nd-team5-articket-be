@@ -19,10 +19,16 @@ public class PerformerCreateDto {
     @NotBlank
     private String name;
     private String profileImgUrl;
+    private String description;
     private LocalDate birth;
 
     public Performer toEntity() {
-        return Performer.builder().name(this.name).profileImgUrl(this.profileImgUrl).birth(this.birth).build();
+        return Performer.builder()
+                .name(this.name)
+                .profileImgUrl(this.profileImgUrl)
+                .description(this.description)
+                .birth(this.birth)
+                .build();
     }
 }
 
