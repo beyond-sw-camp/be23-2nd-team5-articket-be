@@ -3,6 +3,7 @@ package com.beyond.ticketing.seat.service;
 import com.beyond.ticketing.seat.domain.SeatDefinition;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
+import com.beyond.ticketing.seat.dto.seatLayoutDto.SeatLayoutDto;
 import com.beyond.ticketing.seat.dto.seatDefinitionDto.SeatDefinitionResDto;
 import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
 import com.beyond.ticketing.seat.repository.SeatRepository;
@@ -128,5 +129,18 @@ public class SeatDefinitionService {
     public List<String> findDistinctGrades(Long seatMapId) {
         List<String> gradeList = seatDefinitionRepository.findDistinctGradesBySeatMapId(seatMapId);
         return gradeList;
+    }
+
+    /**
+     * 좌석 구역 레이아웃 업데이트 API
+     */
+    @Transactional
+    public void updateLayout(Long sectionId, List<SeatLayoutDto> layoutDtos) {
+        // DTO 리스트를 순회하며 개별 SeatDefinition 업데이트
+        for (SeatLayoutDto dto : layoutDtos) {
+            SeatDefinition def = seatDefinitionRepository.findById(dto.getDefinitionId())
+                    .orElseThrow(() -> new EntityNotFoundException("좌석을 찾을 수 없습니다."));
+            def.updateLayout(dto.getGrade(), dto.getIsVisible());
+        }
     }
 }

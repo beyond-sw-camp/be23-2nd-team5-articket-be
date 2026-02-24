@@ -15,5 +15,6 @@ public class Performer {
     private String name;
     @Column(nullable = false)
     private String profileImgUrl;
+    private String description;
     private LocalDate birth;
 }

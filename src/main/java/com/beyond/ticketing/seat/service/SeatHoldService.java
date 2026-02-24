@@ -156,6 +156,11 @@ public class SeatHoldService {
         // Set 안의 값 하나 제거 (key값의 seatId(좌석) 하나 제거)
         stringRedisTemplate.opsForSet().remove(memberSetKey, seatId.toString());
 
+        // Set 안의 값 확인 후 0이면 삭제
+        Long remaining = stringRedisTemplate.opsForSet().size(memberSetKey);
+        if (remaining != null && remaining == 0) {
+            stringRedisTemplate.delete(memberSetKey);
+        }
 
         // WebSocket 알림
         simpMessagingTemplate.convertAndSend(

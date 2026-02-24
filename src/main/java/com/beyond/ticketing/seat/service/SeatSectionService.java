@@ -135,4 +135,13 @@ public class SeatSectionService {
     public List<SeatSection> findSectionsBySeatMapId(Long seatMapId) {
         return seatSectionRepository.findBySeatMapId(seatMapId);
     }
+
+    /**
+     * 특정 구역(Section) 단건 조회
+     */
+    @Transactional(readOnly = true)
+    public SeatSection findById(Long sectionId) {
+        return seatSectionRepository.findById(sectionId)
+                .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 구역입니다. ID: " + sectionId));
+    }
 }

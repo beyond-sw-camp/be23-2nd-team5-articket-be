@@ -3,6 +3,7 @@ package com.beyond.ticketing.seat.controller;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
 import com.beyond.ticketing.seat.domain.SeatSection;
+import com.beyond.ticketing.seat.dto.seatLayoutDto.VenueLayoutUpdateDto;
 import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapCreateReqDto;
 import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapCreateResDto;
 import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapUpdateDto;
@@ -137,5 +138,15 @@ public class SeatMapController {
     public ResponseEntity<List<String>> findGrades(@PathVariable Long seatMapId) {
         List<String> gradeList = seatDefinitionService.findDistinctGrades(seatMapId);
         return ResponseEntity.ok(gradeList);
+    }
+
+    // 레이아웃 업데이트 API
+    @PatchMapping("/admin/{seatMapId}/layout")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> updateLayout(
+            @PathVariable Long seatMapId,
+            @RequestBody VenueLayoutUpdateDto layoutDto) {
+        seatMapService.updateLayout(seatMapId, layoutDto);
+        return ResponseEntity.ok().build();
     }
 }

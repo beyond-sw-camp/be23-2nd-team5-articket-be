@@ -1,6 +1,7 @@
 package com.beyond.ticketing.seat.controller;
 
 
+import com.beyond.ticketing.seat.dto.seatLayoutDto.SeatLayoutDto;
 import com.beyond.ticketing.seat.dto.seatDefinitionDto.SeatDefinitionBulkGradeUpdateDto;
 import com.beyond.ticketing.seat.dto.seatDefinitionDto.SeatDefinitionGradeUpdateDto;
 import com.beyond.ticketing.seat.dto.seatDefinitionDto.SeatDefinitionResDto;
@@ -60,6 +61,16 @@ public class SeatDefinitionController {
             @RequestBody @Valid SeatDefinitionBulkGradeUpdateDto dto) {
         int updated = seatDefinitionService.updateGradesBulk(dto.getDefinitionIds(), dto.getGrade());
         return ResponseEntity.status(HttpStatus.OK).body(new BulkGradeUpdateResult(updated));
+    }
+
+    // 좌석 구역 레이아웃 업데이트 API
+    @PatchMapping("/admin/sections/{sectionId}/layout")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> updateSectionLayout(
+            @PathVariable Long sectionId,
+            @RequestBody List<SeatLayoutDto> layoutDtos) {
+        seatDefinitionService.updateLayout(sectionId, layoutDtos);
+        return ResponseEntity.ok().build();
     }
 
     @lombok.AllArgsConstructor
