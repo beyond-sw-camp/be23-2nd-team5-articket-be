@@ -10,8 +10,12 @@ import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatStatus;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.criteria.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -41,6 +45,7 @@ public class PaymentService {
         this.seatRepository = seatRepository;
         this.restClient = restClient;
         this.cancellationRepository = cancellationRepository;
+
     }
     public Long create(OrderCreateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
@@ -211,5 +216,29 @@ public class PaymentService {
 //            isPossible = false;
         }
         return isPossible;
+    }
+    public Page<OrderDto> findAll(Pageable pageable, OrderSearchDto dto) {
+        Specification<Ordering> specification = new Specification<Ordering>() {
+            @Override
+            public Predicate toPredicate(Root<Ordering> root, CriteriaQuery<?> query, CriteriaBuilder criteriaBuilder) {
+                List<Predicate> predicateList = new ArrayList<>();
+                // 1. Ordering과 Member를 조인합니다.
+                Join<Ordering, Member> memberJoin = root.join("member", JoinType.INNER);
+                predicateList.add(criteriaBuilder.notEqual(root.get("status"), "CANCELED"));
+                if (dto.getMemberId() != null) {
+                    predicateList.add(criteriaBuilder.equal(memberJoin.get("id"), dto.getMemberId()));
+                }
+                Predicate[] predicateArr = new Predicate[predicateList.size()];
+                for (int i = 0; i < predicateArr.length; i++) {
+                    predicateArr[i] = predicateList.get(i);
+                }
+//                Predicate에는 검색조건들이 담길 것이고, 이 Predicate list를 한줄의 predicate로 조립.
+                Predicate predicate = criteriaBuilder.and(predicateArr);
+                return predicate;
+            }
+        };
+        Page<Ordering> orderList = orderRepository.findAll(specification, pageable);
+//        Page객체안에 Entity->Dto로 쉽게 변환할수있는 편의제공
+        return orderList.map(o -> this.findById(o.getId()));
     }
 }

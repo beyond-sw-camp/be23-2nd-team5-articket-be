@@ -1,9 +1,12 @@
 package com.beyond.ticketing.payment.controller;
-
 import com.beyond.ticketing.member.dtos.Payment.PaymentResDto;
 import com.beyond.ticketing.payment.dtos.*;
 import com.beyond.ticketing.payment.service.PaymentService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,6 +30,12 @@ public class PaymentController {
     @GetMapping("/order/{id}")//주문 조회
     public OrderDto findById(@PathVariable Long id) {
         return paymentService.findById(id);
+    }
+
+    //주문 전체조회
+    @GetMapping("/orders")
+    public Page<OrderDto> myOrders(@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable, @ModelAttribute OrderSearchDto searchDto){
+        return paymentService.findAll(pageable, searchDto);
     }
 
     @PostMapping("/payment")//결제정보를 받아와 정보확인(검증), 결제승인 처리하기, 티켓발행
