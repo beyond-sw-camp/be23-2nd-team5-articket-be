@@ -23,4 +23,26 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
 
     @Query("SELECT v FROM Venue v WHERE (:status IS NULL OR v.venueStatus = :status)")
     Page<Venue> findAllForVenues(@Param("status") VenueStatus status, Pageable pageable);
+
+    @Query("""
+    SELECT v, (6371 * acos(LEAST(1.0, GREATEST(-1.0,
+        cos(radians(:lat)) * cos(radians(va.latitude)) *
+        cos(radians(va.longitude) - radians(:lng)) +
+        sin(radians(:lat)) * sin(radians(va.latitude))
+    )))) AS distance
+    FROM Venue v
+    JOIN v.venueAddress va
+    WHERE (6371 * acos(LEAST(1.0, GREATEST(-1.0,
+        cos(radians(:lat)) * cos(radians(va.latitude)) *
+        cos(radians(va.longitude) - radians(:lng)) +
+        sin(radians(:lat)) * sin(radians(va.latitude))
+    )))) <= :radiusKm
+    ORDER BY distance ASC
+    """)
+    Page<Object[]> findNearbyVenues(
+            @Param("lat") Double latitude,
+            @Param("lng") Double longitude,
+            @Param("radiusKm") Double radiusKm,
+            Pageable pageable
+    );
 }

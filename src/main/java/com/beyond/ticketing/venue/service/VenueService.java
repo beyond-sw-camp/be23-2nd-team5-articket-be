@@ -165,6 +165,14 @@ public class VenueService {
         return seatMapRepository.countByVenueIdAndStatus(venueId, SeatMapStatus.PUBLISHED);
     }
 
-
+    // 근처 공연장
+    public Page<VenueNearbyResDto> findNearby(Double latitude, Double longitude, Double radiusKm, Pageable pageable) {
+        Page<Object[]> results = venueRepository.findNearbyVenues(latitude, longitude, radiusKm, pageable);
+        return results.map(row -> {
+            Venue venue = (Venue) row[0];
+            Double distance = (Double) row[1];
+            return VenueNearbyResDto.from(venue, distance);
+        });
+    }
 
 }

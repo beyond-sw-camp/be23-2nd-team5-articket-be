@@ -51,15 +51,15 @@ public class VenueController {
         return ResponseEntity.status(HttpStatus.OK).body(venueConcertListDtosList);
     }
 
-    // TODO 근처 공연장
+    // 근처 공연장
     @GetMapping("/nearby")
     public ResponseEntity<?> findNearby(
             @RequestParam Double latitude,
             @RequestParam Double longitude,
             @RequestParam(defaultValue = "5") Double radiusKm,
             Pageable pageable) {
-        // do something
-        return ResponseEntity.status(HttpStatus.OK).body(null);
+        Page<VenueNearbyResDto> result = venueService.findNearby(latitude, longitude, radiusKm, pageable);
+        return ResponseEntity.ok(result);
     }
 
     /* ******************* ADMIN ******************* */
