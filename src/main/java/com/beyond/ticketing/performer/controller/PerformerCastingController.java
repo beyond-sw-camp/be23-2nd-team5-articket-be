@@ -40,7 +40,7 @@ public class PerformerCastingController {
         return ResponseEntity.ok(castings);
     }
 
-    /* ******************* ORGANIZER ******************* */
+    /* ******************* ORGANIZER / ADMIN ******************* */
     // 회차 출연진 추가
     @PostMapping("/organizer/{scheduleId}/performers")
     @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
