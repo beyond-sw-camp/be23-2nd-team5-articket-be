@@ -1,6 +1,7 @@
 package com.beyond.ticketing.member.dtos;
 
 import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.member.domain.OrganizerStatus;
 import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.domain.SocialType;
 import jakarta.persistence.Column;
@@ -25,6 +26,7 @@ public class MemberDetailDto {
     private Role role;
     private String phoneNumber;
     private LocalDate ageVerifiedAt;
+    private OrganizerStatus organizerStatus;
 
     public static MemberDetailDto fromEntity(Member member) {
         return MemberDetailDto.builder().id(member.getId())
@@ -32,7 +34,9 @@ public class MemberDetailDto {
                 .email(member.getEmail())
                 .role(member.getRole())
                 .phoneNumber(member.getPhoneNumber())
-                .ageVerifiedAt(member.getAgeVerifiedAt()).build();
+                .ageVerifiedAt(member.getAgeVerifiedAt())
+                .organizerStatus(member.getOrganizerStatus())
+                .build();
     }
 
 }

@@ -109,14 +109,38 @@ public class MemberController {
                                          @ModelAttribute MemberDetailDto searchDto){
         return memberService.findAll(pageable,searchDto);
     }
+
+    /* ******************* ADMIN: ORGANIZER APPROVAL ******************* */
+    // 주최자 신청 대기 목록 조회
     @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping("/admin/permitOrganizer")//관리자가 공연자 회원가입 승인
-    public void permitOrganizer(@RequestBody ReqOrgDto dto){
-        memberService.permitOrg(dto.getUserId());
+    @GetMapping("/admin/pending-organizers")
+    public ResponseEntity<Page<MemberDetailDto>> getPendingOrganizers(
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        Page<MemberDetailDto> pendingList = memberService.getPendingOrganizers(pageable);
+        return ResponseEntity.ok(pendingList);
     }
-    @PostMapping("/users/requestOrganizer")//공연자 회원가입 승인요청
-    public void requestOrganizer(){
-        memberService.reqOrg();
+
+    // 주최자 승인
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/admin/organizer-requests/{id}/approve")
+    public ResponseEntity<Void> approveOrganizer(@PathVariable Long id) {
+        memberService.approveOrganizer(id);
+        return ResponseEntity.ok().build();
+    }
+
+    // 주최자 거절
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/admin/organizer-requests/{id}/reject")
+    public ResponseEntity<Void> rejectOrganizer(@PathVariable Long id) {
+        memberService.rejectOrganizer(id);
+        return ResponseEntity.ok().build();
+    }
+
+    /* ******************* USER: REQUEST ORGANIZER ******************* */
+    @PostMapping("/users/requestOrganizer")//공연자 회원가입 승인요청 (기존 유저가 신청할 경우)
+    public ResponseEntity<Void> requestOrganizer(){
+        memberService.requestOrganizer();
+        return ResponseEntity.ok().build();
     }
     @PostMapping("/member/inicis")//본인인증 인증코드를 프론트에서 받아 정보를 꺼내와 본인인증확인하기
     public void inicis(@RequestBody InicisResDto inicisResDto){

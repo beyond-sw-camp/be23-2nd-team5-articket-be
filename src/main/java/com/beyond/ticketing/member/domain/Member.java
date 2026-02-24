@@ -23,6 +23,9 @@ public class Member extends BaseTimeEntity {
     @Builder.Default
     @Enumerated(EnumType.STRING)
     private Role role = Role.USER;
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    private OrganizerStatus organizerStatus = OrganizerStatus.NONE;
     @Enumerated(EnumType.STRING)
     private SocialType socialType;
     private String socialId;
@@ -35,5 +38,18 @@ public class Member extends BaseTimeEntity {
 
     public void updateRole(Role role) {
         this.role = role;
+    }
+
+    public void approveOrganizer() {
+        this.role = Role.ORGANIZER;
+        this.organizerStatus = OrganizerStatus.APPROVED;
+    }
+
+    public void rejectOrganizer() {
+        this.organizerStatus = OrganizerStatus.REJECTED;
+    }
+
+    public void setPendingOrganizer() {
+        this.organizerStatus = OrganizerStatus.PENDING;
     }
 }

@@ -8,11 +8,25 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.List;
 
 @RestControllerAdvice
 public class CommonExceptionHandler {
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponseDto<Void>> methodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e) {
+        e.printStackTrace();
+
+        CommonErrorDto dto = CommonErrorDto.builder()
+                .status_code(400)
+                .code("INVALID_PARAMETER_TYPE")
+                .error_message(String.format("파라미터 '%s'의 형식이 잘못되었습니다. (입력값: '%s')", e.getName(), e.getValue()))
+                .build();
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponseDto.fail(dto));
+    }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponseDto<Void>> illegalArgumentException(IllegalArgumentException e) {
