@@ -1,7 +1,8 @@
 package com.beyond.ticketing.member.dtos;
 
 import com.beyond.ticketing.member.domain.Member;
-import jakarta.persistence.Column;
+import com.beyond.ticketing.member.domain.OrganizerStatus;
+import com.beyond.ticketing.member.domain.Role;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,12 +20,23 @@ public class MemberCreateDto {
     @NotBlank
     private String password;
     private String phone_number;
-    public Member toEntity(String password) {
+    private Role role; // USER or ORGANIZER
+
+    public Member toEntity(String encodedPassword) {
+        Role initialRole = Role.USER; // Always USER initially for both USER and ORGANIZER applicants
+        OrganizerStatus initialStatus = OrganizerStatus.NONE;
+
+        if (this.role == Role.ORGANIZER) {
+            initialStatus = OrganizerStatus.PENDING;
+        }
+
         return Member.builder()
                 .name(name)
                 .email(email)
-                .password(password)
+                .password(encodedPassword)
                 .phoneNumber(phone_number)
+                .role(initialRole)
+                .organizerStatus(initialStatus)
                 .build();
     }
 }

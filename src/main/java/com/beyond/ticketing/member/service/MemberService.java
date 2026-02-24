@@ -1,5 +1,6 @@
 package com.beyond.ticketing.member.service;
 import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.member.domain.OrganizerStatus;
 import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
@@ -139,14 +140,28 @@ public class MemberService {
         return MemberDetailDto.fromEntity(memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다.")));
     }
 
-    public void permitOrg(Long userId) {
-        Member member = memberRepository.findById(userId).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
-        member.updateRole(Role.ORGANIZER);
+    public void approveOrganizer(Long userId) {
+        Member member = memberRepository.findById(userId)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        member.approveOrganizer();
     }
 
-    public void reqOrg() {
+    public void rejectOrganizer(Long userId) {
+        Member member = memberRepository.findById(userId)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        member.rejectOrganizer();
+    }
+
+    public void requestOrganizer() {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
-        member.updateRole(Role.REQORG);
+        Member member = memberRepository.findByEmail(email)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        member.setPendingOrganizer();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MemberDetailDto> getPendingOrganizers(Pageable pageable) {
+        return memberRepository.findByOrganizerStatus(OrganizerStatus.PENDING, pageable)
+                .map(MemberDetailDto::fromEntity);
     }
 }

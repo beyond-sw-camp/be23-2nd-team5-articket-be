@@ -1,6 +1,7 @@
 package com.beyond.ticketing.member.repository;
 
 import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.member.domain.OrganizerStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -15,4 +16,6 @@ public interface MemberRepository extends JpaRepository<Member,Long> {
     Optional<Member> findBySocialId(String socialId);
 
     Page<Member> findAll(Specification<Member> specification, Pageable pageable);
+
+    Page<Member> findByOrganizerStatus(OrganizerStatus status, Pageable pageable);
 }

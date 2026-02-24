@@ -237,9 +237,9 @@ public class PerformerService {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         List<PerformerMember> perfomerMemberList = memberPerformerRepository.findByMember(member);
-        return perfomerMemberList.stream().map(pm -> PerformerMemberListDto.builder()
-                .performerId(pm.getPerformer().getId())
-                .memberId(pm.getMember().getId()).build()).collect(Collectors.toList());
+        return perfomerMemberList.stream()
+                .map(PerformerMemberListDto::fromEntity)
+                .collect(Collectors.toList());
     }
 
     /* ******************* PRIVATE UTILS ******************* */
