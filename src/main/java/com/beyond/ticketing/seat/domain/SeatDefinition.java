@@ -28,11 +28,23 @@ public class SeatDefinition {
     @JoinColumn(name = "seat_section_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
     private SeatSection seatSection;
 
+    // true: 실제 좌석, false: 통로(빈 공간)
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean isVisible = true;
+
     /**
      * 좌석 등급 업데이트
      */
     public void updateGrade(String grade) {
         this.gradeDefault = grade;
     }
-
+    
+    /**
+     * 좌석 등급 및 사용여부 업데이트 
+     */
+    public void updateLayout(String grade, Boolean isVisible) {
+        if (grade != null) this.gradeDefault = grade;
+        if (isVisible != null) this.isVisible = isVisible;
+    }
 }

@@ -33,6 +33,10 @@ public class SeatSectionCreateDto {
     @Min(value = 1, message = "한 열당 좌석 개수는 1 이상이어야 합니다")
     private Integer seatsPerRow;  // 한 열당 좌석 개수
 
+    private Double xPos;
+    private Double yPos;
+    private Double rotation;
+
     /**
      * 구역 생성 시 새로 만들어지는 모든 좌석에 일괄 적용할 등급.
      * 구역(섹션) 엔티티에는 저장하지 않고, SeatDefinition 생성 시에만 사용.
@@ -48,6 +52,9 @@ public class SeatSectionCreateDto {
                 .totalRow(this.totalRow)
                 .seatsPerRow(this.seatsPerRow)
                 .seatMap(seatMap)
+                .xPos(this.xPos != null ? this.xPos : 0.0)
+                .yPos(this.yPos != null ? this.yPos : 0.0)
+                .rotation(this.rotation != null ? this.rotation : 0.0)
                 .build();
     }
 

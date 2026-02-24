@@ -4,6 +4,7 @@ import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
+import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
 import com.beyond.ticketing.venue.domain.Venue;
 import com.beyond.ticketing.venue.domain.VenueAddress;
 import com.beyond.ticketing.venue.domain.VenueStatus;
@@ -175,4 +176,12 @@ public class VenueService {
         });
     }
 
+
+    /**
+     * 배치도(SeatMap)의 총 수용 인원 계산
+     * 좌석 정의(SeatDefinition) 데이터를 전체 확인하여 합산
+     */
+    public Long calculateTotalCapacity(Long seatMapId) {
+        return (long) seatDefinitionRepository.findBySeatMapId(seatMapId).size();
+    }
 }
