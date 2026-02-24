@@ -4,6 +4,7 @@ import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
+import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
 import com.beyond.ticketing.venue.domain.Venue;
 import com.beyond.ticketing.venue.domain.VenueAddress;
 import com.beyond.ticketing.venue.domain.VenueStatus;
@@ -33,13 +34,19 @@ public class VenueService {
     private final VenueAddressRepositoy venueAddressRepositoy;
     private final SeatMapRepository seatMapRepository;
     private final ConcertRepository concertRepository;
+    private final SeatDefinitionRepository seatDefinitionRepository;
 
     @Autowired
-    public VenueService(VenueRepository venueRepository, VenueAddressRepositoy venueAddressRepositoy, SeatMapRepository seatMapRepository, ConcertRepository concertRepository) {
+    public VenueService(VenueRepository venueRepository,
+                        VenueAddressRepositoy venueAddressRepositoy,
+                        SeatMapRepository seatMapRepository,
+                        ConcertRepository concertRepository,
+                        SeatDefinitionRepository seatDefinitionRepository) {
         this.venueRepository = venueRepository;
         this.venueAddressRepositoy = venueAddressRepositoy;
         this.seatMapRepository = seatMapRepository;
         this.concertRepository = concertRepository;
+        this.seatDefinitionRepository = seatDefinitionRepository;
     }
 
     /**
@@ -166,5 +173,11 @@ public class VenueService {
     }
 
 
-
+    /**
+     * 배치도(SeatMap)의 총 수용 인원 계산
+     * 좌석 정의(SeatDefinition) 데이터를 전체 확인하여 합산
+     */
+    public Long calculateTotalCapacity(Long seatMapId) {
+        return (long) seatDefinitionRepository.findBySeatMapId(seatMapId).size();
+    }
 }
