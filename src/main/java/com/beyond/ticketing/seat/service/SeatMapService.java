@@ -1,13 +1,18 @@
 package com.beyond.ticketing.seat.service;
 
+import com.beyond.ticketing.seat.domain.SeatDefinition;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
 import com.beyond.ticketing.seat.domain.SeatSection;
+import com.beyond.ticketing.seat.dto.seatLayoutDto.SeatLayoutDto;
+import com.beyond.ticketing.seat.dto.seatLayoutDto.SectionLayoutDto;
+import com.beyond.ticketing.seat.dto.seatLayoutDto.VenueLayoutUpdateDto;
 import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapCreateReqDto;
 import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapCreateResDto;
 import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapUpdateDto;
 import com.beyond.ticketing.seat.dto.seatMapDto.SeatMapWithSectionsCreateDto;
 import com.beyond.ticketing.seat.dto.seatSectionDto.SeatSectionCreateDto;
+import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.venue.domain.Venue;
 import com.beyond.ticketing.venue.repository.VenueRepository;
@@ -25,15 +30,18 @@ public class SeatMapService {
     private final SeatMapRepository seatMapRepository;
     private final VenueRepository venueRepository;
     private final SeatSectionService seatSectionService;
+    private final SeatDefinitionRepository seatDefinitionRepository;
+
 
     @Autowired
     public SeatMapService(
             SeatMapRepository seatMapRepository,
             VenueRepository venueRepository,
-            SeatSectionService seatSectionService) {
+            SeatSectionService seatSectionService, SeatDefinitionRepository seatDefinitionRepository) {
         this.seatMapRepository = seatMapRepository;
         this.venueRepository = venueRepository;
         this.seatSectionService = seatSectionService;
+        this.seatDefinitionRepository = seatDefinitionRepository;
     }
 
     /**
@@ -115,4 +123,34 @@ public class SeatMapService {
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 배치도 입니다."));
     }
 
+    // 레이아웃 업데이트 API
+    @Transactional
+    public void updateLayout(Long seatMapId, VenueLayoutUpdateDto layoutDto) {
+        SeatMap seatMap = seatMapRepository.findById(seatMapId)
+                .orElseThrow(() -> new EntityNotFoundException("배치도를 찾을 수 없습니다."));
+
+        if (seatMap.getSeatMapStatus() == SeatMapStatus.PUBLISHED) {
+            throw new IllegalStateException("이미 게시된 배치도는 수정할 수 없습니다.");
+        }
+
+        for (SectionLayoutDto secDto : layoutDto.getSections()) {
+            // 1. 구역(Section) 위치/회전 업데이트
+            SeatSection section = seatSectionService.findById(secDto.getSectionId());
+            section.updatePosition(secDto.getXPos(), secDto.getYPos(), secDto.getRotation());
+
+            // 2. 이름이 전달된 경우 업데이트
+            if (secDto.getName() != null && !secDto.getName().isBlank()) {
+                section.updateName(secDto.getName());
+            }
+
+            // 3. 좌석 목록이 있을 때만 개별 좌석 업데이트 (없으면 건너뜀)
+            if (secDto.getSeats() != null && !secDto.getSeats().isEmpty()) {
+                for (SeatLayoutDto seatDto : secDto.getSeats()) {
+                    SeatDefinition def = seatDefinitionRepository.findById(seatDto.getDefinitionId())
+                            .orElseThrow(() -> new EntityNotFoundException("좌석을 찾을 수 없습니다."));
+                    def.updateLayout(seatDto.getGrade(), seatDto.getIsVisible());
+                }
+            }
+        }
+    }
 }
