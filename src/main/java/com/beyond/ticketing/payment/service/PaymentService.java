@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -37,19 +38,32 @@ public class PaymentService {
     private final SeatRepository seatRepository;
     private final RestClient restClient;
     private final CancellationRepository cancellationRepository;
+    private final StringRedisTemplate stringRedisTemplate;
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository) {
+    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, StringRedisTemplate stringRedisTemplate) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
         this.orderRepository = orderRepository;
         this.seatRepository = seatRepository;
         this.restClient = restClient;
         this.cancellationRepository = cancellationRepository;
-
+        this.stringRedisTemplate = stringRedisTemplate;
     }
     public Long create(OrderCreateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
+        //레디스에서 선점된 좌석인지 확인
+//        String countKey = "member:" + member.getId() + ":holdCount";
+//        String str = stringRedisTemplate.opsForValue().get(countKey);
+        for(Long seatId : dto.getSeats()){
+            String key = "seat:hold:" + seatId + ":" + member.getId();
+            String value = stringRedisTemplate.opsForValue().get(key);
+            System.out.println(value);
+            if(value==null){
+                throw new IllegalArgumentException("선점된 좌석이 아닙니다.");
+            }
+            Seat seat = seatRepository.findById(seatId).orElseThrow(()-> new EntityNotFoundException("좌석이 없습니다."));
+        }
         Ordering ordering =Ordering.builder()
                 .member(member)
                 .build();
