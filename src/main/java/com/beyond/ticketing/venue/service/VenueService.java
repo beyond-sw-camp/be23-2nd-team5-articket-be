@@ -34,13 +34,15 @@ public class VenueService {
     private final VenueAddressRepositoy venueAddressRepositoy;
     private final SeatMapRepository seatMapRepository;
     private final ConcertRepository concertRepository;
+    private final SeatDefinitionRepository seatDefinitionRepository;
 
     @Autowired
-    public VenueService(VenueRepository venueRepository, VenueAddressRepositoy venueAddressRepositoy, SeatMapRepository seatMapRepository, ConcertRepository concertRepository) {
+    public VenueService(VenueRepository venueRepository, VenueAddressRepositoy venueAddressRepositoy, SeatMapRepository seatMapRepository, ConcertRepository concertRepository, SeatDefinitionRepository seatDefinitionRepository) {
         this.venueRepository = venueRepository;
         this.venueAddressRepositoy = venueAddressRepositoy;
         this.seatMapRepository = seatMapRepository;
         this.concertRepository = concertRepository;
+        this.seatDefinitionRepository = seatDefinitionRepository;
     }
 
     /**

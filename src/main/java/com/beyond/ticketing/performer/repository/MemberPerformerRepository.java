@@ -13,4 +13,5 @@ import java.util.Optional;
 public interface MemberPerformerRepository extends JpaRepository <PerformerMember, Long>{
     Optional<PerformerMember> findByPerformerAndMember(Performer performer, Member member);
     List<PerformerMember> findByMember(Member member);
+    long countByPerformer(Performer performer);
 }

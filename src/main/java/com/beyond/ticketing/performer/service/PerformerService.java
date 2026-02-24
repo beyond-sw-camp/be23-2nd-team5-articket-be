@@ -13,15 +13,23 @@ import com.beyond.ticketing.performer.repository.PerformerConcertScheduleReposit
 import com.beyond.ticketing.performer.repository.PerformerRepository;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -34,29 +42,40 @@ import java.util.stream.Collectors;
  */
 @Service
 @Transactional
+@Slf4j
 public class PerformerService {
+    @Value("${aws.s3.bucket}")
+    private String bucket;
+
     private final MemberRepository memberRepository;
     private final PerformerRepository performerRepository;
     private final MemberPerformerRepository memberPerformerRepository;
     private final PerformerConcertScheduleRepository performerConcertScheduleRepository;
     private final ConcertScheduleRepository concertScheduleRepository;
+    private final S3Client s3Client;
 
     @Autowired
     public PerformerService(MemberRepository memberRepository, PerformerRepository performerRepository,
                             MemberPerformerRepository memberPerformerRepository,
                             PerformerConcertScheduleRepository performerConcertScheduleRepository,
-                            ConcertScheduleRepository concertScheduleRepository) {
+                            ConcertScheduleRepository concertScheduleRepository,
+                            S3Client s3Client) {
         this.memberRepository = memberRepository;
         this.performerRepository = performerRepository;
         this.memberPerformerRepository = memberPerformerRepository;
         this.performerConcertScheduleRepository = performerConcertScheduleRepository;
         this.concertScheduleRepository = concertScheduleRepository;
+        this.s3Client = s3Client;
     }
 
     /* ******************* ORGANIZER / ADMIN ******************* */
     // 공연자 신규 등록
     public Long save(@Valid PerformerCreateDto dto) {
-        Performer performer = performerRepository.save(dto.toEntity());
+        String profileImgUrl = null;
+        if (dto.getProfileImg() != null && !dto.getProfileImg().isEmpty()) {
+            profileImgUrl = uploadS3Image(dto.getProfileImg());
+        }
+        Performer performer = performerRepository.save(dto.toEntity(profileImgUrl));
         return performer.getId();
     }
 
@@ -111,14 +130,24 @@ public class PerformerService {
         } else {
             performers = performerRepository.findAll(pageable);
         }
-        return performers.map(PerformerListDto::fromEntity);
+        Member currentMember = resolveCurrentMember();
+        return performers.map(performer -> {
+            long likeCount = memberPerformerRepository.countByPerformer(performer);
+            boolean liked = currentMember != null &&
+                    memberPerformerRepository.findByPerformerAndMember(performer, currentMember).isPresent();
+            return PerformerListDto.fromEntity(performer, likeCount, liked);
+        });
     }
 
     // 공연자 상세 정보 조회
     public PerformerDetailDto findById(Long id) {
         Performer performer = performerRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("공연자를 찾을 수 없습니다."));
-        return PerformerDetailDto.fromEntity(performer);
+        Member currentMember = resolveCurrentMember();
+        long likeCount = memberPerformerRepository.countByPerformer(performer);
+        boolean liked = currentMember != null &&
+                memberPerformerRepository.findByPerformerAndMember(performer, currentMember).isPresent();
+        return PerformerDetailDto.fromEntity(performer, likeCount, liked);
     }
 
     // 특정 공연자가 출연하는 공연 목록 조회
@@ -211,5 +240,38 @@ public class PerformerService {
         return perfomerMemberList.stream().map(pm -> PerformerMemberListDto.builder()
                 .performerId(pm.getPerformer().getId())
                 .memberId(pm.getMember().getId()).build()).collect(Collectors.toList());
+    }
+
+    /* ******************* PRIVATE UTILS ******************* */
+
+    // 현재 로그인한 사용자 반환 (비로그인 시 null)
+    private Member resolveCurrentMember() {
+        String principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        if ("anonymousUser".equals(principal)) {
+            return null;
+        }
+        return memberRepository.findByEmail(principal).orElse(null);
+    }
+
+    private String uploadS3Image(MultipartFile image) {
+        String fileName = String.format("performer-profile-%s-%s",
+                UUID.randomUUID(), image.getOriginalFilename());
+
+        PutObjectRequest request = PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(fileName)
+                .contentType(image.getContentType())
+                .build();
+
+        try {
+            s3Client.putObject(request, RequestBody.fromBytes(image.getBytes()));
+        } catch (IOException e) {
+            log.error("S3 업로드 실패: fileName={}, error={}", fileName, e.getMessage());
+            throw new RuntimeException("이미지 업로드 실패", e);
+        }
+
+        return s3Client.utilities()
+                .getUrl(builder -> builder.bucket(bucket).key(fileName))
+                .toExternalForm();
     }
 }
