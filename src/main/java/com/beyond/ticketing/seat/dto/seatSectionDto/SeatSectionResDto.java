@@ -22,6 +22,9 @@ public class SeatSectionResDto {
     private Integer seatsPerRow;
     private Long seatMapId;
     private Integer totalSeats;  // rows × seatsPerRow 계산값
+    private Double xPos;
+    private Double yPos;
+    private Double rotation;
 
     public static SeatSectionResDto fromEntity(SeatSection section) {
         return SeatSectionResDto.builder()
@@ -32,6 +35,9 @@ public class SeatSectionResDto {
                 .seatsPerRow(section.getSeatsPerRow())
                 .seatMapId(section.getSeatMap().getId())
                 .totalSeats(section.getTotalSeats())
+                .xPos(section.getXPos())
+                .yPos(section.getYPos())
+                .rotation(section.getRotation())
                 .build();
     }
 }
