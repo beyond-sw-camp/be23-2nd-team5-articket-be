@@ -10,8 +10,13 @@ import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatStatus;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.criteria.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -33,18 +38,32 @@ public class PaymentService {
     private final SeatRepository seatRepository;
     private final RestClient restClient;
     private final CancellationRepository cancellationRepository;
+    private final StringRedisTemplate stringRedisTemplate;
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository) {
+    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, StringRedisTemplate stringRedisTemplate) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
         this.orderRepository = orderRepository;
         this.seatRepository = seatRepository;
         this.restClient = restClient;
         this.cancellationRepository = cancellationRepository;
+        this.stringRedisTemplate = stringRedisTemplate;
     }
     public Long create(OrderCreateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다."));
+        //레디스에서 선점된 좌석인지 확인
+//        String countKey = "member:" + member.getId() + ":holdCount";
+//        String str = stringRedisTemplate.opsForValue().get(countKey);
+        for(Long seatId : dto.getSeats()){
+            String key = "seat:hold:" + seatId + ":" + member.getId();
+            String value = stringRedisTemplate.opsForValue().get(key);
+            System.out.println(value);
+            if(value==null){
+                throw new IllegalArgumentException("선점된 좌석이 아닙니다.");
+            }
+            Seat seat = seatRepository.findById(seatId).orElseThrow(()-> new EntityNotFoundException("좌석이 없습니다."));
+        }
         Ordering ordering =Ordering.builder()
                 .member(member)
                 .build();
@@ -211,5 +230,29 @@ public class PaymentService {
 //            isPossible = false;
         }
         return isPossible;
+    }
+    public Page<OrderDto> findAll(Pageable pageable, OrderSearchDto dto) {
+        Specification<Ordering> specification = new Specification<Ordering>() {
+            @Override
+            public Predicate toPredicate(Root<Ordering> root, CriteriaQuery<?> query, CriteriaBuilder criteriaBuilder) {
+                List<Predicate> predicateList = new ArrayList<>();
+                // 1. Ordering과 Member를 조인합니다.
+                Join<Ordering, Member> memberJoin = root.join("member", JoinType.INNER);
+                predicateList.add(criteriaBuilder.notEqual(root.get("status"), "CANCELED"));
+                if (dto.getMemberId() != null) {
+                    predicateList.add(criteriaBuilder.equal(memberJoin.get("id"), dto.getMemberId()));
+                }
+                Predicate[] predicateArr = new Predicate[predicateList.size()];
+                for (int i = 0; i < predicateArr.length; i++) {
+                    predicateArr[i] = predicateList.get(i);
+                }
+//                Predicate에는 검색조건들이 담길 것이고, 이 Predicate list를 한줄의 predicate로 조립.
+                Predicate predicate = criteriaBuilder.and(predicateArr);
+                return predicate;
+            }
+        };
+        Page<Ordering> orderList = orderRepository.findAll(specification, pageable);
+//        Page객체안에 Entity->Dto로 쉽게 변환할수있는 편의제공
+        return orderList.map(o -> this.findById(o.getId()));
     }
 }

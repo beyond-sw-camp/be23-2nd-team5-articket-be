@@ -1,6 +1,5 @@
 package com.beyond.ticketing.payment.dtos;
 import com.beyond.ticketing.payment.domain.OrderStatus;
-import com.beyond.ticketing.payment.domain.Ordering;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

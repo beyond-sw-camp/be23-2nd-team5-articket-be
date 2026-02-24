@@ -139,12 +139,6 @@ public class MemberService {
         return MemberDetailDto.fromEntity(memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다.")));
     }
 
-    public List<OrderDto> findOrderByEmail(String email) {
-        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
-        List<Ordering> orderList = orderRepository.findByMember(member);
-        return orderList.stream().map(o->paymentService.findById(o.getId())).collect(Collectors.toList());
-    }
-
     public void permitOrg(Long userId) {
         Member member = memberRepository.findById(userId).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다"));
         member.updateRole(Role.ORGANIZER);

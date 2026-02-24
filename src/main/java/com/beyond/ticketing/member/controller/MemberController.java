@@ -23,8 +23,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("")
 public class MemberController {
@@ -66,7 +64,6 @@ public class MemberController {
                 .access_token(accessToken)
                 .refresh_token(null).build();
     }
-
     //프론트에서 인가코드를 받아 토큰을 돌려준다. (redirect uri포함)
     @PostMapping("/member/google/doLogin")
     public MemberLoginResDto googleLogin(@RequestBody RedirectDto redirectDto){
@@ -106,7 +103,6 @@ public class MemberController {
     public MemberDetailDto findById(@PathVariable Long id){
         return memberService.findById(id);
     }
-
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin/users")//회원목록조회
     public Page<MemberDetailDto> findAll(@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
@@ -127,21 +123,13 @@ public class MemberController {
         ProfileDto profileDto = inicisService.getProfile(inicisResDto.getIdentityVerificationId());
         memberService.updateProfile(profileDto);
     }
-
     @GetMapping("/member/isVerified")
     public void isVerified(){
         memberService.isVerified();
     }
-
     //내정보조회
     @GetMapping("/users/me")
     public MemberDetailDto myInfo(@AuthenticationPrincipal String email){
         return memberService.findByEmail(email);
-    }
-
-    //내주문목록조회
-    @GetMapping("/users/me/orders")
-    public List<OrderDto> myOrders(@AuthenticationPrincipal String email){
-        return memberService.findOrderByEmail(email);
     }
 }

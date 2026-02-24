@@ -2,6 +2,9 @@ package com.beyond.ticketing.payment.repository;
 
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.payment.domain.Ordering;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -11,4 +14,5 @@ import java.util.Optional;
 public interface OrderRepository extends JpaRepository<Ordering,Long> {
     Optional<Ordering> findByUuid(String uuid);
     List<Ordering> findByMember(Member member);
+    Page<Ordering> findAll(Specification<Ordering> specification, Pageable pageable);
 }
