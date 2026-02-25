@@ -49,4 +49,8 @@ public class Ordering extends BaseTimeEntity {
     public String getConcertName() {
         return orderList.get(0).getSeat().getSchedule().getConcert().getTitle();
     }
+
+    public String getVenueName() {
+        return orderList.get(0).getSeat().getSchedule().getConcert().getSeatMap().getVenue().getName();
+    }
 }

@@ -41,7 +41,7 @@ public class PaymentController {
     @PostMapping("/payment")//결제정보를 받아와 정보확인(검증), 결제승인 처리하기, 티켓발행
     public void payment(@RequestBody PaymentResDto paymentResDto) {
         PaymentDetailDto paymentDetailDto = paymentService.getDetails(paymentResDto.getPaymentId());
-        paymentService.verificateAndUpdate(paymentDetailDto, paymentResDto.getPaymentId());
+        paymentService.verificateAndUpdate(paymentDetailDto, paymentResDto.getPaymentId(), paymentResDto.getOrderId());
     }
 
     @PostMapping("/payment/cancel")
