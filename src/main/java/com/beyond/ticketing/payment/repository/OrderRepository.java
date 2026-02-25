@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 @Repository
 public interface OrderRepository extends JpaRepository<Ordering,Long> {
-    Optional<Ordering> findByUuid(String uuid);
     List<Ordering> findByMember(Member member);
     Page<Ordering> findAll(Specification<Ordering> specification, Pageable pageable);
 }
