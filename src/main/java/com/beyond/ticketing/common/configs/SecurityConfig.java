@@ -52,13 +52,20 @@ public class SecurityConfig {
 
                 // 인가 정책
                 .authorizeHttpRequests(auth -> auth
-                        // 로그인/회원가입, 문서, 헬스체크 등은 열어두기
                         .requestMatchers(
+                                "/",
                                 "/member/create",
                                 "/member/doLogin",
                                 "/member/refresh-at",
                                 "/member/google/doLogin",
-                                "/member/kakao/doLogin"
+                                "/member/kakao/doLogin",
+                                "/concerts", "/concerts/**",
+                                "/schedule/**",
+                                "/venues", "/venues/**",
+                                "/performers", "/performers/**",
+                                "/schedules/**",
+                                "/user-concerts/*/stats", "/user-concerts/*/reviews"
+
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
