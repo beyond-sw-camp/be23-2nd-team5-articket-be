@@ -165,7 +165,8 @@ public class PaymentService {
         if(!"SUCCEEDED".equals(resDto.getCancellation().getStatus())){
             throw new RuntimeException("취소가 완료되지 않은 상태입니다.");
         }
-        Ordering order = orderRepository.findByUuid(dto.getPaymentId()).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
+        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId()).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
+        Ordering order = payment.getOrder();
         //취소완료 업데이트
         for(Long seatId: dto.getSeatList()){
             Seat seat = seatRepository.findById(seatId).orElseThrow(()->new EntityNotFoundException("좌석이 존재하지 않습니다."));
@@ -188,7 +189,6 @@ public class PaymentService {
         //취소정보 저장
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("회원이 없습니다"));
-        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId()).orElseThrow(()->new EntityNotFoundException("결제내역이 없습니다"));
         cancellationRepository.save(Cancellation.builder()
                 .payment(payment).amount(dto.getAmount()).pgCancellationId(resDto.getCancellation().getPgCancellationId()).build());
     }
@@ -199,7 +199,8 @@ public class PaymentService {
 
         //해당 주문의 좌석인지 확인
         Long amount = 0L;
-        Ordering order = orderRepository.findByUuid(dto.getPaymentId()).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
+        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId()).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
+        Ordering order = payment.getOrder();
         if(!order.getStatus().equals(OrderStatus.CANCELED)) {
             List<OrderDetail> orderList = order.getOrderList();
             List<Long> cancelSeatList = dto.getSeatList();
@@ -215,20 +216,16 @@ public class PaymentService {
                     }
                 }
                 if (isIn == false) {
-//                    isPossible= false;
-//                    break;
                     throw new RuntimeException("주문의 좌석이 아닙니다.");
                 }
             }
         }
         else{
             throw new RuntimeException("이미 취소된 주문입니다.");
-//            isPossible = false;
         }
         //취소금액과 일치하는지 확인
         if(!amount.equals(dto.getAmount())){
             throw new RuntimeException("금액변조 가능성이 있습니다.");
-//            isPossible = false;
         }
         return isPossible;
     }

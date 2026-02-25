@@ -12,7 +12,6 @@ import java.util.List;
 public class OrderDto {
     private Long amount;
     private List<OrderSeatDetailDto> seatDetails;
-    private String uuid;
     private String scheduleDate;
     private String concertName;
     private String venueName;
