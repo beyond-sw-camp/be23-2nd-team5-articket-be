@@ -18,14 +18,16 @@ public class VenueListDto {
     private VenueStatus venueStatus;
     private String formattedAddress;
     private String addressDetail;
+    private long seatMapCount;
 
-    public static VenueListDto fromEntity(Venue venue){
+    public static VenueListDto fromEntity(Venue venue, long seatMapCount){
         return VenueListDto.builder()
                 .id(venue.getId())
                 .name(venue.getName())
                 .venueStatus(venue.getVenueStatus())
                 .formattedAddress(venue.getVenueAddress().getFormattedAddress())
                 .addressDetail(venue.getAddressDetail())
+                .seatMapCount(seatMapCount)
                 .build();
     }
 }

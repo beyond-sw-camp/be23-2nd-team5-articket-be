@@ -140,6 +140,15 @@ public class ConcertController {
         return ResponseEntity.ok(response);
     }
 
+    // 여러 날짜 회차 일괄 생성
+    @PostMapping("/organizer/{concertId}/schedules/bulk")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<ConcertScheduleResponseDto>> createBulkSchedules(
+            @PathVariable Long concertId,
+            @RequestBody BulkScheduleCreateDto dto) {
+        return ResponseEntity.ok(concertService.createBulkSchedules(concertId, dto));
+    }
+
     // 회차 수정
     @PutMapping("/organizer/schedules/{scheduleId}")
     @PreAuthorize("hasRole('ORGANIZER')")
@@ -155,28 +164,6 @@ public class ConcertController {
         requestDto.setNewDetailImgs(newDetailImgs);
 
         return ResponseEntity.ok(concertService.updateSchedule(scheduleId, requestDto));
-    }
-
-    // 회차 삭제
-    @DeleteMapping("/organizer/schedules/{scheduleId}")
-    @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<Void> deleteSchedule(@PathVariable Long scheduleId) {
-        concertService.deleteSchedule(scheduleId);
-        return ResponseEntity.noContent().build();
-    }
-
-    // 회차별 통계
-    @GetMapping("/organizer/schedules/{scheduleId}/stats")
-    @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<ConcertStatsDto> getScheduleStats(@PathVariable Long scheduleId) {
-        return ResponseEntity.ok(concertService.getScheduleStats(scheduleId));
-    }
-
-    // 회차별 가격 정보 (등급별)
-    @GetMapping("/organizer/schedules/{scheduleId}/prices")
-    @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<List<ScheduleGradePriceDto>> getSchedulePrices(@PathVariable Long scheduleId) {
-        return ResponseEntity.ok(concertService.getSchedulePrices(scheduleId));
     }
 
     // concertId에 따른 공연 정책 생성
