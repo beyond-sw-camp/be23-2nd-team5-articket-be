@@ -18,6 +18,7 @@ public class SeatMapCreateResDto {
     private Long version;
     private SeatMapStatus seatMapStatus;
     private Long venueId;
+    private String thumbnailUrl;
 
     public static SeatMapCreateResDto fromEntity(SeatMap seatMap){
         return SeatMapCreateResDto.builder()
@@ -26,6 +27,7 @@ public class SeatMapCreateResDto {
                 .version(seatMap.getVersion())
                 .seatMapStatus(seatMap.getSeatMapStatus())
                 .venueId(seatMap.getVenue().getId())
+                .thumbnailUrl(seatMap.getThumbnailUrl())
                 .build();
     }
 }
