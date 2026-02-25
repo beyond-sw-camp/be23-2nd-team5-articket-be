@@ -46,6 +46,31 @@ public class SeatMap {
     @Builder.Default
     private List<SeatSection> sectionList = new ArrayList<>();
 
+    // 스테이지(무대) 정보
+    @Column(nullable = false)
+    @Builder.Default
+    private Double stageX = 0.0;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Double stageY = 0.0;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Double stageWidth = 300.0;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Double stageHeight = 100.0;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Double stageRotation = 0.0;
+
+    // 배치도 썸네일 이미지 (Base64 or URL)
+    @Column(columnDefinition = "LONGTEXT")
+    private String thumbnailUrl;
+
     public void addSection(SeatSection section) {
         sectionList.add(section);
     }
@@ -56,5 +81,17 @@ public class SeatMap {
 
     public void updateStatus(SeatMapStatus status){
         this.seatMapStatus = status;
+    }
+
+    public void updateStage(Double x, Double y, Double width, Double height, Double rotation) {
+        if (x != null) this.stageX = x;
+        if (y != null) this.stageY = y;
+        if (width != null) this.stageWidth = width;
+        if (height != null) this.stageHeight = height;
+        if (rotation != null) this.stageRotation = rotation;
+    }
+
+    public void updateThumbnail(String thumbnailUrl) {
+        this.thumbnailUrl = thumbnailUrl;
     }
 }

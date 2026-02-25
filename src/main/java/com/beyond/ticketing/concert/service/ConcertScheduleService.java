@@ -2,6 +2,7 @@ package com.beyond.ticketing.concert.service;
 
 import com.beyond.ticketing.concert.domain.Concert;
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
+import com.beyond.ticketing.concert.dtos.AvailableDatesResDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleDetailDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleSeatMapDetailDto;
 import com.beyond.ticketing.concert.dtos.ConcertScheduleSeatStatusResponseDto;
@@ -15,7 +16,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -112,6 +115,34 @@ public class ConcertScheduleService {
         return seats.stream()
                 .map(SeatResDto::fromEntity)
                 .collect(Collectors.toList());
+    }
+
+    // 캘린더용: 공연의 날짜별 회차 목록 조회
+    @Transactional(readOnly = true)
+    public AvailableDatesResDto getAvailableDates(Long concertId) {
+        List<ConcertSchedule> schedules = concertScheduleRepository.findByConcertId(concertId);
+
+        // 날짜(String) → 해당 날짜의 회차 슬롯 목록
+        Map<String, List<AvailableDatesResDto.ScheduleSlotDto>> schedulesByDate = schedules.stream()
+                .collect(Collectors.groupingBy(
+                        cs -> cs.getPlayTime().toLocalDate().toString(),
+                        Collectors.mapping(cs -> AvailableDatesResDto.ScheduleSlotDto.builder()
+                                .scheduleId(cs.getId())
+                                .playTime(cs.getPlayTime().toLocalTime())
+                                .status(cs.getStatus())
+                                .build(), Collectors.toList())
+                ));
+
+        List<LocalDate> availableDates = schedules.stream()
+                .map(cs -> cs.getPlayTime().toLocalDate())
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+
+        return AvailableDatesResDto.builder()
+                .availableDates(availableDates)
+                .schedulesByDate(schedulesByDate)
+                .build();
     }
 
     /* ******************* PRIVATE UTILS ******************* */

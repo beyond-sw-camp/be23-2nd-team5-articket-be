@@ -20,6 +20,7 @@ public class SeatDefinitionResDto {
     private Integer rowNo;
     private Integer seatNo;
     private String gradeDefault;
+    private Boolean isVisible;
 
     public static SeatDefinitionResDto fromEntity(SeatDefinition def) {
         return SeatDefinitionResDto.builder()
@@ -28,6 +29,7 @@ public class SeatDefinitionResDto {
                 .rowNo(def.getRowNo())
                 .seatNo(def.getSeatNo())
                 .gradeDefault(def.getGradeDefault())
+                .isVisible(def.getIsVisible())
                 .build();
     }
 }

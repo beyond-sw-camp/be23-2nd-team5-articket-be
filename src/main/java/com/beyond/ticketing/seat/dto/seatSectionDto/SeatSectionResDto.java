@@ -25,6 +25,7 @@ public class SeatSectionResDto {
     private Double xPos;
     private Double yPos;
     private Double rotation;
+    private String shape;
 
     public static SeatSectionResDto fromEntity(SeatSection section) {
         return SeatSectionResDto.builder()
@@ -38,6 +39,7 @@ public class SeatSectionResDto {
                 .xPos(section.getXPos())
                 .yPos(section.getYPos())
                 .rotation(section.getRotation())
+                .shape(section.getShape())
                 .build();
     }
 }

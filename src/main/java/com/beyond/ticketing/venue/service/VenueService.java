@@ -96,7 +96,7 @@ public class VenueService {
             }
         };
         Page<Venue> venueList = venueRepository.findAll(specification, pageable);
-        return venueList.map(v-> VenueListDto.fromEntity(v));
+        return venueList.map(v -> VenueListDto.fromEntity(v, seatMapRepository.countByVenueId(v.getId())));
     }
 
     // 공연장 상세 검색
@@ -142,6 +142,12 @@ public class VenueService {
     // 좌석맵 목록 (ACTIVE만)
     public Page<VenueSeatMapDto> getSeatMapsByVenue(Long venueId, Pageable pageable) {
         return seatMapRepository.findActiveByVenueId(venueId, pageable)
+                .map(VenueSeatMapDto::fromEntity);
+    }
+
+    // 좌석맵 목록 (전체 상태 — 관리자용)
+    public Page<VenueSeatMapDto> getAllSeatMapsByVenueForAdmin(Long venueId, Pageable pageable) {
+        return seatMapRepository.findAllByVenueId(venueId, pageable)
                 .map(VenueSeatMapDto::fromEntity);
     }
 

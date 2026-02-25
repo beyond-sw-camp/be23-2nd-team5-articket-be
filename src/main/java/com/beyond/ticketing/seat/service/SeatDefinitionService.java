@@ -138,7 +138,7 @@ public class SeatDefinitionService {
     public void updateLayout(Long sectionId, List<SeatLayoutDto> layoutDtos) {
         // DTO 리스트를 순회하며 개별 SeatDefinition 업데이트
         for (SeatLayoutDto dto : layoutDtos) {
-            SeatDefinition def = seatDefinitionRepository.findById(dto.getDefinitionId())
+            SeatDefinition def = seatDefinitionRepository.findById(dto.getId())
                     .orElseThrow(() -> new EntityNotFoundException("좌석을 찾을 수 없습니다."));
             def.updateLayout(dto.getGrade(), dto.getIsVisible());
         }

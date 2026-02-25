@@ -63,6 +63,14 @@ public class VenueController {
     }
 
     /* ******************* ADMIN ******************* */
+    // 좌석맵 목록 (관리자용 — DRAFT 포함 전체 상태)
+    @GetMapping("/admin/{venueId}/seat-maps")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> getAdminVenueSeatMaps(@PathVariable Long venueId, Pageable pageable) {
+        Page<VenueSeatMapDto> result = venueService.getAllSeatMapsByVenueForAdmin(venueId, pageable);
+        return ResponseEntity.ok(result);
+    }
+
     // 공연장 등록
     @PostMapping("/admin/create")
     @PreAuthorize("hasRole('ADMIN')")

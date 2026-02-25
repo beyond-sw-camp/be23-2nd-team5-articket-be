@@ -60,4 +60,8 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
             "JOIN FETCH sm.sectionList ss " +
             "WHERE cs.id = :scheduleId")
     Optional<ConcertSchedule> findDetailById(Long scheduleId);
+
+    // 캘린더용: 특정 공연의 모든 회차를 시간순으로 조회
+    @Query("SELECT cs FROM ConcertSchedule cs WHERE cs.concert.id = :concertId ORDER BY cs.playTime ASC")
+    List<ConcertSchedule> findByConcertId(@Param("concertId") Long concertId);
 }
