@@ -1,6 +1,7 @@
 package com.beyond.ticketing.concert.dtos;
 
 import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.domain.ConcertCategory;
 import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import jakarta.validation.constraints.Min;
@@ -16,6 +17,9 @@ public class ConcertOrganizerUpdateDto {
     @NotBlank(message = "공연 제목은 필수입니다.")
     private String title;
 
+    @NotNull(message = "공연 카테고리는 필수입니다.")
+    private ConcertCategory category;
+
     @NotNull(message = "공연 상태는 필수입니다.")
     private ConcertStatus status;
 
@@ -30,6 +34,7 @@ public class ConcertOrganizerUpdateDto {
         return Concert.builder()
                 .id(existingConcert.getId())
                 .title(title)
+                .category(category)
                 .status(status)
                 .member(existingConcert.getMember())
                 .seatMap(seatMap)

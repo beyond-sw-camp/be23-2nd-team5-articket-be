@@ -13,6 +13,7 @@ import lombok.NoArgsConstructor;
 public class ConcertListDto {
     private Long id;
     private String title;
+    private String category;
     private String status;
     private ConcertMemberResDto concertMemberResDto;
     private ConcertSeatMapResDto concertSeatMapResDto;
@@ -24,6 +25,7 @@ public class ConcertListDto {
         return ConcertListDto.builder()
                 .id(concert.getId())
                 .title(concert.getTitle())
+                .category(concert.getCategory() != null ? concert.getCategory().name() : null)
                 .status(concert.getStatus() != null ? concert.getStatus().toString() : null)
                 .ageLimit(concert.getAgeLimit())
                 .concertMemberResDto(

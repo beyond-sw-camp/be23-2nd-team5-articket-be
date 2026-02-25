@@ -16,6 +16,8 @@ public class Concert {
     private Long id;
     private String title;
     @Enumerated(EnumType.STRING)
+    private ConcertCategory category;
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ConcertStatus status;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

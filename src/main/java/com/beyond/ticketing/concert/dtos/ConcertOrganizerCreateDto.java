@@ -1,6 +1,7 @@
 package com.beyond.ticketing.concert.dtos;
 
 import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.domain.ConcertCategory;
 import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.seat.domain.SeatMap;
@@ -16,6 +17,9 @@ public class ConcertOrganizerCreateDto {
     private String title;
 
     @NotNull
+    private ConcertCategory category;
+
+    @NotNull
     private ConcertStatus status;
 
     @NotNull
@@ -28,6 +32,7 @@ public class ConcertOrganizerCreateDto {
     public Concert toEntity(Member member, SeatMap seatMap){
         return Concert.builder()
                 .title(title)
+                .category(category)
                 .status(status)
                 .member(member)
                 .seatMap(seatMap)

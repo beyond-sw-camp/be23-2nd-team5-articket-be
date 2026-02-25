@@ -89,6 +89,16 @@ public class ConcertService {
                     predicates.add(cb.like(root.get("title"), "%" + dto.getTitle().trim() + "%"));
                 }
 
+                // category 필터 (정확일치)
+                if (dto.getCategory() != null && !dto.getCategory().isBlank()) {
+                    try {
+                        ConcertCategory cat = ConcertCategory.valueOf(dto.getCategory().toUpperCase().trim());
+                        predicates.add(cb.equal(root.get("category"), cat));
+                    } catch (IllegalArgumentException e) {
+                        log.warn("잘못된 카테고리 값: {}", dto.getCategory());
+                    }
+                }
+
                 // status 필터 (정확일치) - status가 enum이면 타입 맞춰 변환 필요
                 if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
                     predicates.add(cb.equal(root.get("status"), dto.getStatus().trim()));
