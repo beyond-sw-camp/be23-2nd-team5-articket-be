@@ -34,7 +34,7 @@ public class PaymentController {
 
     //주문 전체조회
     @GetMapping("/orders")
-    public Page<OrderDto> myOrders(@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable, @ModelAttribute OrderSearchDto searchDto){
+    public Page<OrderDto> orders(@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable, @ModelAttribute OrderSearchDto searchDto){
         return paymentService.findAll(pageable, searchDto);
     }
 
