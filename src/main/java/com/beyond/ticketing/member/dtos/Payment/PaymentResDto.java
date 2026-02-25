@@ -12,5 +12,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)//없는 필드는 자동무시
 public class PaymentResDto {
+    private Long orderId;
     private String paymentId;
+
 }

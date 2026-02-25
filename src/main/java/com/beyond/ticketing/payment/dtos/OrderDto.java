@@ -15,5 +15,6 @@ public class OrderDto {
     private String uuid;
     private String scheduleDate;
     private String concertName;
+    private String venueName;
     private OrderStatus status;
 }

@@ -10,6 +10,7 @@ import com.beyond.ticketing.member.dtos.MemberLoginDto;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.payment.domain.Ordering;
 import com.beyond.ticketing.payment.dtos.OrderDto;
+import com.beyond.ticketing.payment.dtos.OrderSearchDto;
 import com.beyond.ticketing.payment.repository.OrderRepository;
 import com.beyond.ticketing.payment.service.PaymentService;
 import jakarta.persistence.EntityNotFoundException;
@@ -163,5 +164,13 @@ public class MemberService {
     public Page<MemberDetailDto> getPendingOrganizers(Pageable pageable) {
         return memberRepository.findByOrganizerStatus(OrganizerStatus.PENDING, pageable)
                 .map(MemberDetailDto::fromEntity);
+    }
+
+    public Page<OrderDto> orders(Pageable pageable, String email) {
+        MemberDetailDto member = findByEmail(email);
+        OrderSearchDto searchDto = OrderSearchDto.builder()
+                .memberId(member.getId())
+                .build();
+        return paymentService.findAll(pageable, searchDto);
     }
 }

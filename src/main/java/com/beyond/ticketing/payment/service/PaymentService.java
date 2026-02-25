@@ -104,10 +104,11 @@ public class PaymentService {
         return OrderDto.builder()
                 .scheduleDate(order.getScheduleDate())
                 .concertName(order.getConcertName())
+                .venueName(order.getVenueName())
                 .amount(amount)
                 .seatDetails(dtoList)
                 .status(order.getStatus())
-                .uuid(order.getUuid()).build();
+                .build();
     }
 
     public PaymentDetailDto getDetails(String paymentId) {
@@ -122,11 +123,11 @@ public class PaymentService {
         return response.getBody();
     }
 
-    public void verificateAndUpdate(PaymentDetailDto dto, String paymentId) {
+    public void verificateAndUpdate(PaymentDetailDto dto, String paymentId, Long orderId) {
         if(!"PAID".equals(dto.getStatus())){
             throw new RuntimeException("결제가 완료되지 않은 상태입니다.");
         }
-        Ordering order = orderRepository.findByUuid(paymentId).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
+        Ordering order = orderRepository.findById(orderId).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
         if(Long.parseLong(dto.getAmount().getTotal()) != order.getAmount()){
             throw new RuntimeException("금액 변조가능성이 있습니다.");
         }
