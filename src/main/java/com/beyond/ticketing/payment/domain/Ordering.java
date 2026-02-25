@@ -7,7 +7,6 @@ import lombok.*;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 @Entity
 @AllArgsConstructor
 @NoArgsConstructor
@@ -21,10 +20,6 @@ public class Ordering extends BaseTimeEntity {
     @ManyToOne
     @JoinColumn(name = "member_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
     private Member member;
-
-    //주문 멱등성 보장용 uuid
-    @Builder.Default
-    private String uuid = UUID.randomUUID().toString();
 
     @Enumerated(EnumType.STRING)
     @Builder.Default

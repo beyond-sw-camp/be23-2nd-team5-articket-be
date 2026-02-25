@@ -21,6 +21,10 @@ public class Payment extends BaseTimeEntity {
     private Long amount;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "Ordering_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
+    private Ordering order;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
     private Member member;
 }
