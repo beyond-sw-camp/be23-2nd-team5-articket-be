@@ -12,6 +12,8 @@ import com.beyond.ticketing.seat.domain.*;
 import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.seat.repository.SeatRepository;
+import com.beyond.ticketing.payment.domain.Ordering;
+import com.beyond.ticketing.payment.dtos.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -56,9 +58,10 @@ public class ConcertService {
     private final ConcertPolicyRepository concertPolicyRepository;
     private final SeatDefinitionRepository seatDefinitionRepository;
     private final ObjectMapper objectMapper;
+    private final com.beyond.ticketing.payment.repository.OrderRepository orderRepository;
 
     @Autowired
-    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper) {
+    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository) {
         this.concertRepository = concertRepository;
         this.memberRepository = memberRepository;
         this.seatMapRepository = seatMapRepository;
@@ -68,6 +71,7 @@ public class ConcertService {
         this.concertPolicyRepository = concertPolicyRepository;
         this.seatDefinitionRepository = seatDefinitionRepository;
         this.objectMapper = objectMapper;
+        this.orderRepository = orderRepository;
     }
 
     /* ******************* COMMON ******************* */
@@ -230,9 +234,9 @@ public class ConcertService {
         Concert concert = concertRepository.findById(concertId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 공연입니다."));
 
-        // 2. 공연 정책 등록 여부 검증 (가격 정책(PRICE)이 있는지 검증)
-        ConcertPolicy pricePolicy = concertPolicyRepository.findByConcertIdAndType(concertId, PolicyType.PRICE)
-                .orElseThrow(() -> new IllegalStateException("해당 공연의 가격 정책이 등록되지 않았습니다. " +
+        // 2. 공연 정책 등록 여부 검증 (기본 가격 정책(BASE_PRICE)이 있는지 검증)
+        ConcertPolicy pricePolicy = concertPolicyRepository.findByConcertIdAndType(concertId, PolicyType.BASE_PRICE)
+                .orElseThrow(() -> new IllegalStateException("해당 공연의 기본 가격 정책이 등록되지 않았습니다. " +
                         "스케줄을 생성하기 전에 반드시 가격 정책을 먼저 등록해주세요."));
 
         // 3. 스케줄(날짜) 중복 검증 메서드 호출 (하루에 1개 공연만 가능)
@@ -360,9 +364,64 @@ public class ConcertService {
         ConcertSchedule updatedSchedule = scheduleRepository.save(schedule);
         scheduleRepository.flush();
 
-        log.info("콘서트 스케줄 수정 완료: scheduleId={}, status={}", scheduleId, updatedSchedule.getStatus());
+    log.info("콘서트 스케줄 수정 완료: scheduleId={}, status={}", scheduleId, updatedSchedule.getStatus());
 
         return toResponseDto(updatedSchedule);
+    }
+
+    // 회차 삭제
+    public void deleteSchedule(Long scheduleId) {
+        ConcertSchedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new EntityNotFoundException("회차를 찾을 수 없습니다: " + scheduleId));
+
+        // 판매된 좌석이 있는지 확인 (판매된 좌석이 있으면 삭제 불가)
+        boolean hasSoldSeats = seatRepository.existsByScheduleIdAndSeatStatus(scheduleId, SeatStatus.SOLD);
+        if (hasSoldSeats) {
+            throw new IllegalStateException("이미 판매된 좌석이 있는 회차는 삭제할 수 없습니다.");
+        }
+
+        // S3 이미지 삭제
+        if (schedule.getConcertThumbImgUrl() != null) {
+            String thumbFileName = schedule.extractFileNameFromUrl(schedule.getConcertThumbImgUrl());
+            if (thumbFileName != null) {
+                s3Client.deleteObject(builder -> builder.bucket(bucket).key(thumbFileName));
+            }
+        }
+        if (schedule.getConcertDetailImgUrls() != null) {
+            for (String detailUrl : schedule.getConcertDetailImgUrls()) {
+                String detailFileName = schedule.extractFileNameFromUrl(detailUrl);
+                if (detailFileName != null) {
+                    s3Client.deleteObject(builder -> builder.bucket(bucket).key(detailFileName));
+                }
+            }
+        }
+
+        scheduleRepository.delete(schedule);
+    }
+
+    // 회차별 통계
+    @Transactional(readOnly = true)
+    public ConcertStatsDto getScheduleStats(Long scheduleId) {
+        ConcertSchedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new EntityNotFoundException("회차 없음"));
+
+        Long totalSeats = seatRepository.countByScheduleId(scheduleId);
+        Long soldSeats = seatRepository.countByScheduleIdAndSeatStatus(scheduleId, SeatStatus.SOLD);
+        Long heldSeats = seatRepository.countByScheduleIdAndSeatStatus(scheduleId, SeatStatus.HELD);
+        Long availableSeats = seatRepository.countByScheduleIdAndSeatStatus(scheduleId, SeatStatus.AVAILABLE);
+
+        // 점유율 계산 (판매된 좌석 기준)
+        Double occupancyRate = totalSeats > 0 ? (double) soldSeats / totalSeats * 100 : 0.0;
+
+        return ConcertStatsDto.builder()
+                .concertId(schedule.getConcert().getId())
+                .title(schedule.getConcert().getTitle() + " - " + schedule.getPlayTime())
+                .totalSeats(totalSeats)
+                .availableSeats(availableSeats)
+                .reservedSeats(heldSeats) // DTO의 reservedSeats 필드를 선점(HELD) 데이터로 활용
+                .soldSeats(soldSeats)
+                .occupancyRate(occupancyRate)
+                .build();
     }
 
     // concertId에 따른 정책 추가
@@ -386,15 +445,111 @@ public class ConcertService {
         policy = concertPolicyRepository.save(policy);
 
         // 4. DTO 변환
+        return toPolicyResDto(policy);
+    }
+
+    // concertId에 따른 정책 조회
+    @Transactional(readOnly = true)
+    public List<ConcertPolicyResDto> getPoliciesByConcertId(Long concertId) {
+        concertRepository.findById(concertId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 콘서트입니다: " + concertId));
+
+        List<ConcertPolicy> policies = concertPolicyRepository.findByConcertId(concertId);
+        return policies.stream()
+                .map(this::toPolicyResDto)
+                .collect(Collectors.toList());
+    }
+
+    // 회차별 등급별 가격 조회
+    @Transactional(readOnly = true)
+    public List<ScheduleGradePriceDto> getSchedulePrices(Long scheduleId) {
+        scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new EntityNotFoundException("회차 없음"));
+
+        List<Object[]> results = seatRepository.findGradePricesByScheduleId(scheduleId);
+        return results.stream()
+                .map(res -> ScheduleGradePriceDto.builder()
+                        .gradeName((String) res[0])
+                        .price((Long) res[1])
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    // 공연별 주문 목록 조회
+    @Transactional(readOnly = true)
+    public Page<OrderDto> getConcertOrders(Long concertId, Pageable pageable) {
+        return orderRepository.findByConcertId(concertId, pageable)
+                .map(this::toOrderDto);
+    }
+
+    // 주문 상세 조회 (매니저용)
+    @Transactional(readOnly = true)
+    public OrderDto getOrderDetails(Long orderId) {
+        Ordering order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new EntityNotFoundException("주문 없음"));
+        return toOrderDto(order);
+    }
+
+    // 가격/정책 이력 조회 (현재는 현재 정책 리스트 반환으로 대체)
+    @Transactional(readOnly = true)
+    public List<ConcertPolicyResDto> getPolicyHistory(Long concertId) {
+        return getPoliciesByConcertId(concertId);
+    }
+
+    private OrderDto toOrderDto(Ordering order) {
+        List<OrderSeatDetailDto> seatDetails = order.getOrderList().stream()
+                .map(od -> {
+                    Seat seat = od.getSeat();
+                    String seatDefName = seat.getSeatDefinition().getSeatSection().getName() +
+                            seat.getSeatDefinition().getRowNo() +
+                            seat.getSeatDefinition().getSeatNo();
+                    return OrderSeatDetailDto.builder()
+                            .id(seat.getId())
+                            .price(seat.getPrice())
+                            .seatDefName(seatDefName)
+                            .version(seat.getVersion())
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        return OrderDto.builder()
+                .scheduleDate(order.getScheduleDate())
+                .concertName(order.getConcertName())
+                .amount(order.getAmount())
+                .seatDetails(seatDetails)
+                .status(order.getStatus())
+                .uuid(order.getUuid())
+                .build();
+    }
+
+    // 정책 수정
+    public ConcertPolicyResDto updatePolicy(Long policyId, ConcertPolicyCreateDto dto) {
+        ConcertPolicy policy = concertPolicyRepository.findById(policyId)
+                .orElseThrow(() -> new EntityNotFoundException("정책을 찾을 수 없습니다: " + policyId));
+
+        policy.update(dto.getConfig());
+        // Note: type은 일반적으로 수정하지 않음. 필요시 logic 추가 가능.
+
+        return toPolicyResDto(policy);
+    }
+
+    // 정책 삭제
+    public void deletePolicy(Long policyId) {
+        ConcertPolicy policy = concertPolicyRepository.findById(policyId)
+                .orElseThrow(() -> new EntityNotFoundException("정책을 찾을 수 없습니다: " + policyId));
+        concertPolicyRepository.delete(policy);
+    }
+
+    /* ******************* PRIVATE UTILS ******************* */
+    private ConcertPolicyResDto toPolicyResDto(ConcertPolicy policy) {
         return ConcertPolicyResDto.builder()
                 .id(policy.getId())
                 .type(policy.getType())
                 .config(policy.getConfig())
-                .concertId(concertId)
+                .concertId(policy.getConcert().getId())
                 .build();
     }
 
-    /* ******************* PRIVATE UTILS ******************* */
     // S3 이미지 업로드 메서드들
     private String uploadS3Image(Long scheduleId, MultipartFile image, String imageType) {
         String fileName = String.format("concert-schedule-%d-%s-%s-%s",

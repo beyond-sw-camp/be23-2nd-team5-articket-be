@@ -1,6 +1,7 @@
 package com.beyond.ticketing.concert.controller;
 
 import com.beyond.ticketing.concert.dtos.*;
+import com.beyond.ticketing.payment.dtos.OrderDto;
 import com.beyond.ticketing.concert.service.ConcertService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,11 +58,11 @@ public class ConcertController {
         return ResponseEntity.ok(schedules);
     }
 
-    // TODO concertId에 따른 정책 조회
+    // concertId에 따른 정책 조회
     @GetMapping("/{concertId}/policies")
     public ResponseEntity<List<ConcertPolicyResDto>> getPolicies(@PathVariable Long concertId) {
-        // do something
-        return null;
+        List<ConcertPolicyResDto> policies = concertService.getPoliciesByConcertId(concertId);
+        return ResponseEntity.ok(policies);
     }
 
     /* ******************* ORGANIZER ******************* */
@@ -156,6 +157,28 @@ public class ConcertController {
         return ResponseEntity.ok(concertService.updateSchedule(scheduleId, requestDto));
     }
 
+    // 회차 삭제
+    @DeleteMapping("/organizer/schedules/{scheduleId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Void> deleteSchedule(@PathVariable Long scheduleId) {
+        concertService.deleteSchedule(scheduleId);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 회차별 통계
+    @GetMapping("/organizer/schedules/{scheduleId}/stats")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<ConcertStatsDto> getScheduleStats(@PathVariable Long scheduleId) {
+        return ResponseEntity.ok(concertService.getScheduleStats(scheduleId));
+    }
+
+    // 회차별 가격 정보 (등급별)
+    @GetMapping("/organizer/schedules/{scheduleId}/prices")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<ScheduleGradePriceDto>> getSchedulePrices(@PathVariable Long scheduleId) {
+        return ResponseEntity.ok(concertService.getSchedulePrices(scheduleId));
+    }
+
     // concertId에 따른 공연 정책 생성
     @PostMapping("/organizer/{concertId}/policies")
     @PreAuthorize("hasRole('ORGANIZER')")
@@ -164,5 +187,52 @@ public class ConcertController {
             @Valid @RequestBody ConcertPolicyCreateDto dto) {
         ConcertPolicyResDto result = concertService.createPolicy(concertId, dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    }
+
+    // 공연 정책 수정
+    @PutMapping("/organizer/policies/{policyId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<ConcertPolicyResDto> updatePolicy(
+            @PathVariable Long policyId,
+            @Valid @RequestBody ConcertPolicyCreateDto dto) {
+        ConcertPolicyResDto result = concertService.updatePolicy(policyId, dto);
+        return ResponseEntity.ok(result);
+    }
+
+    // 공연 정책 삭제
+    @DeleteMapping("/organizer/policies/{policyId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Void> deletePolicy(@PathVariable Long policyId) {
+        concertService.deletePolicy(policyId);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 공연별 주문 목록 조회
+    @GetMapping("/organizer/{concertId}/orders")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Page<OrderDto>> getConcertOrders(
+            @PathVariable Long concertId,
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(concertService.getConcertOrders(concertId, pageable));
+    }
+
+    // 주문 상세 조회
+    @GetMapping("/organizer/orders/{orderId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<OrderDto> getOrderDetails(@PathVariable Long orderId) {
+        return ResponseEntity.ok(concertService.getOrderDetails(orderId));
+    }
+
+    // 정책/가격 변경 이력 (현재는 현재 정책 리스트)
+    @GetMapping("/organizer/{concertId}/policies/history")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<ConcertPolicyResDto>> getPolicyHistory(@PathVariable Long concertId) {
+        return ResponseEntity.ok(concertService.getPolicyHistory(concertId));
+    }
+
+    @GetMapping("/organizer/{concertId}/prices/history")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<ConcertPolicyResDto>> getPriceHistory(@PathVariable Long concertId) {
+        return ResponseEntity.ok(concertService.getPolicyHistory(concertId));
     }
 }

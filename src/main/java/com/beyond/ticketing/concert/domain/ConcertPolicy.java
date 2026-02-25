@@ -13,7 +13,7 @@ public class ConcertPolicy {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 50)
     private PolicyType type; // String에서 Enum으로 변경
 
     @Column(columnDefinition = "TEXT", nullable = false)
@@ -21,4 +21,8 @@ public class ConcertPolicy {
     @ManyToOne
     @JoinColumn(name="concert_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
     private Concert concert;
+
+    public void update(String config) {
+        this.config = config;
+    }
 }
