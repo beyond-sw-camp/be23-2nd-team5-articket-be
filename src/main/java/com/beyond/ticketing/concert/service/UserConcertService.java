@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -85,14 +86,15 @@ public class UserConcertService {
         concertRepository.findById(concertId)
                 .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
 
-        Object[] stats = userConcertRepository.findStatsByConcertId(concertId);
-        
-        Double avgRating = stats[0] != null ? (Double) stats[0] : 0.0;
-        Long reviewCount = stats[1] != null ? (Long) stats[1] : 0L;
-        Long likeCount = stats[2] != null ? (Long) stats[2] : 0L;
+        List<Object[]> statsList = userConcertRepository.findStatsByConcertId(concertId);
+        Object[] stats = statsList.isEmpty() ? new Object[]{null, 0L, 0L} : statsList.get(0);
+
+        Double avgRating = stats[0] != null ? ((Number) stats[0]).doubleValue() : 0.0;
+        Long reviewCount = stats[1] != null ? ((Number) stats[1]).longValue() : 0L;
+        Long likeCount = stats[2] != null ? ((Number) stats[2]).longValue() : 0L;
 
         return ConcertStatsResDto.builder()
-                .avgRating(Math.round(avgRating * 10) / 10.0) // 소수점 첫째자리까지
+                .avgRating(Math.round(avgRating * 10) / 10.0)
                 .reviewCount(reviewCount)
                 .likeCount(likeCount)
                 .build();

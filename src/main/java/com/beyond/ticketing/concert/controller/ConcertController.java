@@ -12,6 +12,8 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -41,9 +43,13 @@ public class ConcertController {
     // 공연 상세조회
     @GetMapping("/{concertId}")
     public ResponseEntity<ConcertOrganizerDetailDto> getDetail(
-            @AuthenticationPrincipal String principal,
+            Authentication authentication,
             @PathVariable Long concertId
     ) {
+        // AnonymousAuthenticationToken(비로그인)이면 null로 처리
+        String principal = (authentication == null || authentication instanceof AnonymousAuthenticationToken)
+                ? null
+                : (String) authentication.getPrincipal();
         ConcertOrganizerDetailDto dto = concertService.getDetail(principal, concertId);
         return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
