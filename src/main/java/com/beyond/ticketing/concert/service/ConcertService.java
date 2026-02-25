@@ -104,8 +104,18 @@ public class ConcertService {
         Concert concert = concertRepository.findById(concertId)
                 .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다: " + concertId));
 
-        if (!concert.getMember().getEmail().equals(principal)) {
-            throw new EntityNotFoundException("공연 조회 권한이 없습니다.");
+        // 1. 관리자(ADMIN)는 모두 조회 가능
+        // 2. 주최자 본인(ORGANIZER)은 모두 조회 가능
+        // 3. 그 외 사용자(USER 등)는 'PUBLISHED' 상태인 공연만 조회 가능
+        Member member = memberRepository.findByEmail(principal)
+                .orElseThrow(() -> new EntityNotFoundException("회원 정보가 없습니다."));
+
+        boolean isOwner = concert.getMember().getEmail().equals(principal);
+        boolean isAdmin = member.getRole().name().equals("ADMIN");
+        boolean isPublished = concert.getStatus() == ConcertStatus.PUBLISHED;
+
+        if (!isOwner && !isAdmin && !isPublished) {
+            throw new EntityNotFoundException("공연 조회 권한이 없거나 아직 게시되지 않은 공연입니다.");
         }
 
         SeatMap seatMap = seatMapRepository.findById(concert.getSeatMap().getId())
