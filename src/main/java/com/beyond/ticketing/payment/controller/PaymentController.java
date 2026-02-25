@@ -44,6 +44,7 @@ public class PaymentController {
         paymentService.verificateAndUpdate(paymentDetailDto, paymentResDto.getPaymentId(), paymentResDto.getOrderId());
     }
 
+    //취소정보를 받아와 취소승인 처리하기
     @PostMapping("/payment/cancel")
     public void cancel(@RequestBody CancelDto dto) {
         CancelResDto cancelResDto = paymentService.cancel(dto);

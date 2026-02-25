@@ -518,7 +518,7 @@ public class ConcertService {
                 .amount(order.getAmount())
                 .seatDetails(seatDetails)
                 .status(order.getStatus())
-                .uuid(order.getUuid())
+                .venueName(order.getVenueName())
                 .build();
     }
 
