@@ -7,6 +7,7 @@ import com.beyond.ticketing.concert.repository.ConcertPolicyRepository;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
 import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.seat.domain.*;
 import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
@@ -108,18 +109,24 @@ public class ConcertService {
         Concert concert = concertRepository.findById(concertId)
                 .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다: " + concertId));
 
-        // 1. 관리자(ADMIN)는 모두 조회 가능
-        // 2. 주최자 본인(ORGANIZER)은 모두 조회 가능
-        // 3. 그 외 사용자(USER 등)는 'PUBLISHED' 상태인 공연만 조회 가능
-        Member member = memberRepository.findByEmail(principal)
-                .orElseThrow(() -> new EntityNotFoundException("회원 정보가 없습니다."));
-
-        boolean isOwner = concert.getMember().getEmail().equals(principal);
-        boolean isAdmin = member.getRole().name().equals("ADMIN");
         boolean isPublished = concert.getStatus() == ConcertStatus.PUBLISHED;
 
-        if (!isOwner && !isAdmin && !isPublished) {
-            throw new EntityNotFoundException("공연 조회 권한이 없거나 아직 게시되지 않은 공연입니다.");
+        if (principal == null) {
+            // 게스트(비로그인): PUBLISHED 공연만 조회 가능
+            if (!isPublished) {
+                throw new EntityNotFoundException("공연 조회 권한이 없거나 아직 게시되지 않은 공연입니다.");
+            }
+        } else {
+            // 로그인 사용자: ADMIN / 주최자 본인은 모든 상태 조회 가능, 그 외는 PUBLISHED만
+            Member member = memberRepository.findByEmail(principal)
+                    .orElseThrow(() -> new EntityNotFoundException("회원 정보가 없습니다."));
+
+            boolean isAdmin = member.getRole() == Role.ADMIN;
+            boolean isOwner = concert.getMember().getEmail().equals(principal);
+
+            if (!isAdmin && !isOwner && !isPublished) {
+                throw new EntityNotFoundException("공연 조회 권한이 없거나 아직 게시되지 않은 공연입니다.");
+            }
         }
 
         SeatMap seatMap = seatMapRepository.findById(concert.getSeatMap().getId())
