@@ -297,6 +297,58 @@ public class ConcertService {
         return toResponseDto(savedSchedule);
     }
 
+    // 여러 날짜 일괄 회차 생성
+    public List<ConcertScheduleResponseDto> createBulkSchedules(Long concertId, BulkScheduleCreateDto dto) {
+        // 1. 공연 및 가격 정책 확인
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 공연입니다."));
+
+        ConcertPolicy pricePolicy = concertPolicyRepository.findByConcertIdAndType(concertId, PolicyType.BASE_PRICE)
+                .orElseThrow(() -> new IllegalStateException("가격 정책을 먼저 등록해주세요."));
+
+        Long seatMapId = concert.getSeatMap().getId();
+
+        // 단계 A: 모든 날짜 중복 검증 (하나라도 실패하면 전체 롤백)
+        for (LocalDateTime playTime : dto.getPlayTimes()) {
+            validateScheduleOverlap(seatMapId, playTime, null);
+        }
+
+        // 가격 정책 파싱 및 좌석 정의 로딩
+        Map<String, Long> priceMap;
+        try {
+            priceMap = objectMapper.readValue(pricePolicy.getConfig(), new TypeReference<Map<String, Long>>() {});
+        } catch (Exception e) {
+            throw new IllegalArgumentException("가격 정책 형식이 올바르지 않습니다.");
+        }
+        List<SeatDefinition> definitions = seatDefinitionRepository.findBySeatMapId(seatMapId);
+
+        // 단계 B: 검증 통과 후 스케줄 일괄 생성
+        ConcertScheduleStatus initialStatus = dto.getStatus() != null ? dto.getStatus() : ConcertScheduleStatus.DRAFT;
+
+        List<ConcertSchedule> schedules = dto.getPlayTimes().stream()
+                .map(playTime -> ConcertSchedule.builder()
+                        .concert(concert)
+                        .playTime(playTime)
+                        .bookingStart(dto.getBookingStart())
+                        .bookingEnd(dto.getBookingEnd())
+                        .status(initialStatus)
+                        .build())
+                .collect(Collectors.toList());
+
+        List<ConcertSchedule> savedSchedules = scheduleRepository.saveAll(schedules);
+
+        // 저장된 각 스케줄에 좌석 생성 (ID가 확정된 이후에 실행)
+        for (ConcertSchedule saved : savedSchedules) {
+            createSeats(saved, definitions, priceMap);
+        }
+
+        log.info("일괄 회차 생성 완료: concertId={}, 생성 수={}", concertId, savedSchedules.size());
+
+        return savedSchedules.stream()
+                .map(this::toResponseDto)
+                .collect(Collectors.toList());
+    }
+
     // 회차 수정 - 중복 검증 추가 및 완성
     public ConcertScheduleResponseDto updateSchedule(Long scheduleId, ConcertScheduleUpdateRequestDto requestDto) {
         // 1. 스케줄 존재 확인

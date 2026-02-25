@@ -1,0 +1,47 @@
+
+server :
+  port : 8082
+spring:
+  datasource:
+    driver-class-name: org.mariadb.jdbc.Driver
+    url: jdbc:mariadb://localhost:3306/ticketing
+    username: root
+    password: test1234
+
+  jpa:
+    database: mysql
+    database-platform: org.hibernate.dialect.MariaDBDialect
+    generate-ddl: true
+    hibernate:
+      ddl-auto : create
+    show_sql: true
+
+  redis:
+    host: localhost
+    port: 6379
+
+jwt:
+  expiration: 60
+  secretKey: YmV5b25kYWNjZXNzdG9rZW5zZWNyZXRrZXliZXlvbmRhY2Nlc3N0b2tlbnNlY3JldGtleWJleW9uZGFjY2Vzc3Rva2Vuc2VjcmV0a2V5
+  expirationRt: 3000
+  secretKeyRt: YmV5b25kYWNjZXNzdG9rZW5zZWNyZXRrZXliZXlvbmRhY2Nlc3N0b2tlbnNlY3JldGtleWJleW9uZGFjY2Vzc3Rva2Vuc2VjcmV0a2V5
+
+oauth:
+  google:
+    client-id: 599309681059-fednm54eedpe0j7pnnbcu46qivi3pc8a.apps.googleusercontent.com
+    client-secret: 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
+    redirect-uri: http://localhost:3000/oauth/google/redirect
+  kakao:
+    client-id: 565c6e3d28006bfb16e10acd001d4074
+    redirect-uri: http://localhost:3000/oauth/kakao/redirect
+
+portone:
+  secret: i2GRy5cAkviLWq2y6WsuA7GQfCYy9cB5QWfviD93tOps36sv6mjNuovbyUZuixOCvj0kOFe4WZwV5yp3
+
+aws:
+  credentials:
+    access-key: AKIARDYGCGLYPZPOMBJO
+    secret-key: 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
+  region: ap-northeast-20
+  s3:
+    bucket: be23-team5-ticketing-image

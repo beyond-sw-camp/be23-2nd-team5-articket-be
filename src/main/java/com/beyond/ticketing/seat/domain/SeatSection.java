@@ -43,11 +43,20 @@ public class SeatSection extends BaseTimeEntity {
     @Builder.Default
     private Double rotation = 0.0; // 회전 각도 (0 ~ 360)
 
-    // 좌석 위치 수정 메서드
+    // 구역 모양 (RECTANGLE, CIRCLE 등)
+    @Column(length = 20)
+    @Builder.Default
+    private String shape = "RECTANGLE";
+
+    public void updateShape(String shape) {
+        this.shape = shape;
+    }
+
+    // 좌석 위치 수정 메서드 (null인 경우 기존 값 유지)
     public void updatePosition(Double xPos, Double yPos, Double rotation) {
-        this.xPos = xPos;
-        this.yPos = yPos;
-        this.rotation = rotation;
+        if (xPos != null) this.xPos = xPos;
+        if (yPos != null) this.yPos = yPos;
+        if (rotation != null) this.rotation = rotation;
     }
 
     // 구역 이름만 수정 (레이아웃 저장 시 사용)

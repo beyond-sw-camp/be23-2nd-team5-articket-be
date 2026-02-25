@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
  * 개별 좌석
  */
 public class SeatLayoutDto {
-    private Long definitionId;
+    private Long id;
     private String grade;
     private Boolean isVisible;
 }

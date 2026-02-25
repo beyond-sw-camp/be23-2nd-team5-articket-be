@@ -51,19 +51,21 @@ public class SeatSectionService {
     }
 
     /**
-     * 섹션 생성 및 해당 섹션의 모든 좌석 정의(SEAT_DEFINITION) 자동 생성 + (initialGrade 있음)
+     * 섹션 생성 및 해당 섹션의 모든 좌석 정의(SEAT_DEFINITION) 자동 생성
+     * rules가 있으면 규칙 기반, 없으면 initialGrade로 일괄 적용
      */
     public SeatSection createSectionWithSeatDefinitions(SeatMap seatMap, SeatSectionCreateDto sectionDto) {
         // 1. 섹션 생성
         SeatSection section = sectionDto.toEntity(seatMap);
         seatSectionRepository.save(section);
 
-        // 2. Factory를 통한 좌석 정의 생성
+        // 2. Factory를 통한 좌석 정의 생성 (rules 포함)
         List<SeatDefinition> seatDefinitions = seatDefinitionFactory.createSeatDefinitions(
                 section,
                 sectionDto.getTotalRow(),
                 sectionDto.getSeatsPerRow(),
-                sectionDto.getInitialGrade()
+                sectionDto.getInitialGrade(),
+                sectionDto.getRules()  // rules 전달
         );
 
         // 3. 일괄 저장
@@ -97,7 +99,8 @@ public class SeatSectionService {
                 section,
                 sectionDto.getTotalRow(),
                 sectionDto.getSeatsPerRow(),
-                sectionDto.getInitialGrade()
+                sectionDto.getInitialGrade(),
+                sectionDto.getRules()  // rules 전달
         );
         // 5. 섹션 정보 및 좌석 정의 저장
         seatSectionRepository.save(section);

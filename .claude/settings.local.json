@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl:*)",
+      "Bash(mysql:*)",
+      "Bash(find /c/Users/Playdata/Desktop/ticketing/src -name \"BaseTimeEntity.java\" | xargs cat 2>/dev/null)",
+      "Bash(find /c/Users/Playdata/Desktop/ticketing/src -name \"RefreshTokenDto.java\" | xargs cat 2>/dev/null)",
+      "Bash(start:*)",
+      "Bash(find /c/Users/Playdata/Desktop/ticketing/src -name \"SeatMapCreateReqDto.java\" | xargs cat 2>/dev/null)",
+      "Bash(find /c/Users/Playdata/Desktop/ticketing/src -name \"SeatMapCreateResDto.java\" | xargs cat 2>/dev/null)",
+      "Bash(cd:*)",
+      "Bash(tail:*)",
+      "Bash(head:*)"
+    ]
+  },
+  "outputStyle": "Learning"
+}
