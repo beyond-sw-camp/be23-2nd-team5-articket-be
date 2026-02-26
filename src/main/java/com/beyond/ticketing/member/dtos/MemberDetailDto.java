@@ -27,6 +27,7 @@ public class MemberDetailDto {
     private String phoneNumber;
     private LocalDate ageVerifiedAt;
     private OrganizerStatus organizerStatus;
+    private SocialType socialType;
 
     public static MemberDetailDto fromEntity(Member member) {
         return MemberDetailDto.builder().id(member.getId())
@@ -36,6 +37,7 @@ public class MemberDetailDto {
                 .phoneNumber(member.getPhoneNumber())
                 .ageVerifiedAt(member.getAgeVerifiedAt())
                 .organizerStatus(member.getOrganizerStatus())
+                .socialType(member.getSocialType())
                 .build();
     }
 
