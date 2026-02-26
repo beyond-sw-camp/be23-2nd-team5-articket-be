@@ -42,6 +42,9 @@ public class SeatHoldExpireListener implements MessageListener {
         Long seatId = Long.parseLong(parts[2]);
         String memberId = parts[3];
 
+        // 좌석 점유 뮤텍스 키 명시적 삭제 (seat:hold 만료 후 tiny race condition 방지)
+        stringRedisTemplate.delete("seat:taken:" + seatId);
+
         // 회원이 선점한 좌석들을 담은 Set Key 생성
         String memberSetKey = "member:" + memberId + ":holds";
 

@@ -7,16 +7,15 @@ import com.beyond.ticketing.seat.dto.SeatStatusMessageDto;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-//루아스크립트 적용위한 import
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import java.util.Arrays;
-import java.util.List;
 
 
 @Service
@@ -27,6 +26,9 @@ public class SeatHoldService {
     private final StringRedisTemplate stringRedisTemplate;
     private final SimpMessagingTemplate simpMessagingTemplate;
 
+    @Value("${seat.hold.ttl:300}")
+    private long seatHoldTtl;
+
     @Autowired
     public SeatHoldService(SeatRepository seatRepository, MemberRepository memberRepository, StringRedisTemplate stringRedisTemplate, SimpMessagingTemplate simpMessagingTemplate) {
         this.seatRepository = seatRepository;
@@ -34,7 +36,8 @@ public class SeatHoldService {
         this.stringRedisTemplate = stringRedisTemplate;
         this.simpMessagingTemplate = simpMessagingTemplate;
     }
-    //좌석 선점
+
+    // 좌석 선점
     public void holdSeat(Long seatId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email)
@@ -43,90 +46,77 @@ public class SeatHoldService {
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 좌석입니다."));
 
         /**
-         * memberId 포함하여 Key값 저장 (리스너에서 memberId 추출하여 사용)
-         * 만료 시점에는 DB 조회도 안 하고, Redis 안에도 memberId 정보 따로 저장 안 했고
-         * message에는 key 이름만 들어오기 때문
+         * KEYS[1] seatKey      : "seat:hold:{seatId}:{memberId}"  - 리스너에서 만료 시 memberId 추출용
+         * KEYS[2] memberSetKey : "member:{memberId}:holds"         - 회원이 선점한 좌석 목록
+         * KEYS[3] takenKey     : "seat:taken:{seatId}"             - 좌석 점유 뮤텍스 키 (사용자 무관)
          */
         String seatKey = "seat:hold:" + seatId + ":" + member.getId();
         String memberSetKey = "member:" + member.getId() + ":holds";
+        String takenKey = "seat:taken:" + seatId;
 
-
-        //Redis 동시성 제어 위한 루아스크립트 코드
         String luaScript =
                 "local seatKey = KEYS[1] " +
-                        "local memberSetKey = KEYS[2] " +
-                        "local memberId = ARGV[1] " +
-                        "local seatId = ARGV[2] " +
-                        "local ttl = tonumber(ARGV[3]) " +
+                "local memberSetKey = KEYS[2] " +
+                "local takenKey = KEYS[3] " +
+                "local memberId = ARGV[1] " +
+                "local seatId = ARGV[2] " +
+                "local ttl = tonumber(ARGV[3]) " +
 
-                        // 이미 좌석 선점되어 있는지 확인
-                        "if redis.call('exists', seatKey) == 1 then " +
-                        "   return 0 " +
-                        "end " +
+                // 내가 이미 선점한 좌석인지 확인
+                "if redis.call('exists', seatKey) == 1 then " +
+                "   return -2 " +
+                "end " +
 
-                        // 현재 선점 개수 확인
-                        "local holdCount = redis.call('scard', memberSetKey) " +
-                        "if holdCount >= 2 then " +
-                        "   return -1 " +
-                        "end " +
+                // 다른 사용자가 선점했는지 확인 (핵심 뮤텍스 체크)
+                "if redis.call('exists', takenKey) == 1 then " +
+                "   return 0 " +
+                "end " +
 
-                        /** 좌석 선점 (TTL 적용)
-                         *  key : "seat:hold:{seatId}:{memberId}" -> ex) "seat:hold:1:2"
-                         *  value : memberId
-                         *  (String 타입, get 으로 조회)
-                         */
-                        "redis.call('set', seatKey, memberId, 'EX', ttl) " +
+                // 최대 선점 개수 확인 (2좌석 제한)
+                "local holdCount = redis.call('scard', memberSetKey) " +
+                "if holdCount >= 2 then " +
+                "   return -1 " +
+                "end " +
 
-                        /**
-                         * 이 회원이 선점한 좌석 목록 관리
-                         *  key : "member:{memberId}:holds" -> ex) "member:2:holds"
-                         *  value : ["1","2"]
-                         *  (Set 타입, scard 으로 조회시 선점한 좌석수)
-                         *  여러좌석 잡으면 value = ["1","2"]
-                         */
-                        "redis.call('sadd', memberSetKey, seatId) " +
-                        "return 1";
+                // 좌석 선점 key 설정 (리스너가 만료 시 memberId 추출)
+                "redis.call('set', seatKey, memberId, 'EX', ttl) " +
 
-        /**
-         * Redis에서 실행할 Lua 스크립트 객체 생성
-         * <Long> 은 스크립트의 반환 타입
-         * Lua에서 return 1 하면 → Java에서 Long 1로 받겠다는 뜻
-         */
+                // 좌석 점유 뮤텍스 key 설정 (다른 사용자의 중복 선점 차단)
+                "redis.call('set', takenKey, memberId, 'EX', ttl) " +
+
+                // 회원 보유 좌석 목록에 추가
+                "redis.call('sadd', memberSetKey, seatId) " +
+
+                // 고아 키 방지용 TTL 설정 (Listener 실패 시에도 자동 만료)
+                "redis.call('expire', memberSetKey, 3600) " +
+
+                "return 1";
+
         DefaultRedisScript<Long> script = new DefaultRedisScript<>();
         script.setScriptText(luaScript);
         script.setResultType(Long.class);
 
-        /**
-         * Redis에 Lua 스크립트를 실행시키는 부분
-         * script -> 위에서 만든 Lua 코드
-         * local seatKey -> KEYS[1]
-         * local memberSetKey -> KEYS[2]
-         * member.getId().toString() -> ARGV[1]
-         * seatId.toString() -> ARGV[2]
-         * "300" ->ARGV[3]
-         */
         Long result = stringRedisTemplate.execute(
                 script,
-                Arrays.asList(seatKey, memberSetKey),
+                Arrays.asList(seatKey, memberSetKey, takenKey),
                 member.getId().toString(),
                 seatId.toString(),
-                "300"
+                String.valueOf(seatHoldTtl)
         );
 
-        // 결과 처리
         if (result == null) {
             throw new IllegalStateException("좌석 선점 처리 중 오류가 발생했습니다.");
         }
-
+        if (result == -2) {
+            throw new IllegalStateException("이미 선점한 좌석입니다.");
+        }
         if (result == 0) {
             throw new IllegalStateException("이미 다른 사용자가 선점중인 좌석입니다.");
         }
-
         if (result == -1) {
             throw new IllegalStateException("최대 2좌석까지만 선점 가능합니다.");
         }
 
-        // WebSocket 알림 (프론트에 HOLD 상태 전송)
         simpMessagingTemplate.convertAndSend(
                 "/topic/seat",
                 SeatStatusMessageDto.builder()
@@ -135,34 +125,61 @@ public class SeatHoldService {
                         .build()
         );
     }
-    //좌석 선점해제 (선점창을 닫았을때 - 프론트에서 쓸 메서드)
+
+    // 좌석 선점 해제 (프론트에서 명시적으로 해제 시 호출)
     public void releaseSeat(Long seatId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new EntityNotFoundException("등록되지 않은 이메일입니다."));
 
-        // 동일한 key 형식 사용
         String seatKey = "seat:hold:" + seatId + ":" + member.getId();
         String memberSetKey = "member:" + member.getId() + ":holds";
+        String takenKey = "seat:taken:" + seatId;
 
-        // 내가 선점한 좌석인지 재 확인(다중 탭 / 네트워크 문제 / Race Condition 방지)
-        String holder = stringRedisTemplate.opsForValue().get(seatKey);
-        if (holder == null || !holder.equals(member.getId().toString())) {
+        /**
+         * 원자적 해제: 소유자 확인 → seatKey/takenKey 삭제 → memberSetKey 정리
+         * get → delete → remove → size 체크를 하나의 Lua 트랜잭션으로 처리
+         */
+        String luaScript =
+                "local seatKey = KEYS[1] " +
+                "local memberSetKey = KEYS[2] " +
+                "local takenKey = KEYS[3] " +
+                "local memberId = ARGV[1] " +
+                "local seatId = ARGV[2] " +
+
+                // 내가 선점한 좌석인지 재확인 (다중탭 / Race Condition 방지)
+                "local holder = redis.call('get', seatKey) " +
+                "if holder == false or holder ~= memberId then " +
+                "   return 0 " +
+                "end " +
+
+                "redis.call('del', seatKey) " +
+                "redis.call('del', takenKey) " +
+                "redis.call('srem', memberSetKey, seatId) " +
+
+                "local remaining = redis.call('scard', memberSetKey) " +
+                "if remaining == 0 then " +
+                "   redis.call('del', memberSetKey) " +
+                "end " +
+
+                "return 1";
+
+        DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+        script.setScriptText(luaScript);
+        script.setResultType(Long.class);
+
+        Long result = stringRedisTemplate.execute(
+                script,
+                Arrays.asList(seatKey, memberSetKey, takenKey),
+                member.getId().toString(),
+                seatId.toString()
+        );
+
+        // 내 좌석이 아니거나 이미 해제된 경우 WebSocket 알림 없이 종료
+        if (result == null || result == 0) {
             return;
         }
 
-        // 좌석 선점 key 삭제
-        stringRedisTemplate.delete(seatKey);
-        // Set 안의 값 하나 제거 (key값의 seatId(좌석) 하나 제거)
-        stringRedisTemplate.opsForSet().remove(memberSetKey, seatId.toString());
-
-        // Set 안의 값 확인 후 0이면 삭제
-        Long remaining = stringRedisTemplate.opsForSet().size(memberSetKey);
-        if (remaining != null && remaining == 0) {
-            stringRedisTemplate.delete(memberSetKey);
-        }
-
-        // WebSocket 알림
         simpMessagingTemplate.convertAndSend(
                 "/topic/seat",
                 SeatStatusMessageDto.builder()

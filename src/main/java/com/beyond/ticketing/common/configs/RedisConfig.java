@@ -5,8 +5,10 @@ import com.beyond.ticketing.common.service.SseAlarmService;
 import com.beyond.ticketing.seat.listener.SeatHoldExpireListener;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -17,8 +19,6 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
-import java.util.Set;
-
 @Configuration
 public class RedisConfig {
     @Value("${spring.redis.host}")
@@ -27,6 +27,21 @@ public class RedisConfig {
     private int port;
 
     /* *********************** Redis *********************** */
+    /**
+     * 서버 시작 시 Redis keyspace 만료 이벤트 자동 활성화
+     * Ex: E=keyevent 알림, x=expired(만료) 이벤트
+     * 이 설정이 없으면 TTL 만료 감지 전체가 동작하지 않음
+     */
+    @Bean
+    public ApplicationRunner seatHoldRedisKeyspaceNotificationConfigurer(
+            @Qualifier("seatHoldInventory") RedisConnectionFactory seatHoldConnectionFactory) {
+        return args -> {
+            try (RedisConnection conn = seatHoldConnectionFactory.getConnection()) {
+                conn.serverCommands().setConfig("notify-keyspace-events", "Ex");
+            }
+        };
+    }
+
     @Bean
     //Redis 이벤트 수신용 컨테이너를 생성
     public RedisMessageListenerContainer seatHoldRedisMessageListenerContainer(
@@ -114,8 +129,4 @@ public class RedisConfig {
         return new MessageListenerAdapter(sseAlarmService, "onMessage");
     }
 }
-//★로컬에서 실행시 반드시 한번씩 필요
-//Redis 만료 이벤트를 받으려면
-//레디스실행후 파워셀에 명령어 실행 : CONFIG SET notify-keyspace-events Ex
-//이거 한 번은 반드시 필요하다 (Redis TTL 만료를 서버가 감지해서 DB 좌석 상태를 되돌리기 위해 필요)
 
