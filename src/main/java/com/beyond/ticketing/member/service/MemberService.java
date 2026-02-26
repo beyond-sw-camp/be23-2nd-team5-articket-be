@@ -104,6 +104,9 @@ public class MemberService {
                 if (searchDto.getEmail() != null) {
                     predicateList.add(criteriaBuilder.like(root.get("email"), "%" + searchDto.getEmail() + "%"));
                 }
+                if (searchDto.getSocialType() != null) {
+                    predicateList.add(criteriaBuilder.equal(root.get("socialType"), searchDto.getSocialType()));
+                }
                 Predicate[] predicateArr = new Predicate[predicateList.size()];
                 for (int i = 0; i < predicateArr.length; i++) {
                     predicateArr[i] = predicateList.get(i);
