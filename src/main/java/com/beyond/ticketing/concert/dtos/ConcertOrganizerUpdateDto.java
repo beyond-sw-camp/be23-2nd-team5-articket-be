@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -30,6 +31,9 @@ public class ConcertOrganizerUpdateDto {
     @NotNull(message = "좌석맵 ID는 필수입니다.")
     private Long seatMapId;
 
+    private MultipartFile newThumImg;
+    private String thumImgUrl;
+
     public Concert toEntity(Concert existingConcert, SeatMap seatMap) {
         return Concert.builder()
                 .id(existingConcert.getId())
@@ -39,6 +43,7 @@ public class ConcertOrganizerUpdateDto {
                 .member(existingConcert.getMember())
                 .seatMap(seatMap)
                 .ageLimit(ageLimit)
+                .thumImgUrl(thumImgUrl != null ? thumImgUrl : existingConcert.getThumImgUrl())
                 .build();
     }
 }

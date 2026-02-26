@@ -20,6 +20,5 @@ public class ConcertScheduleRequestDto {
     private LocalDateTime bookingEnd;
     private ConcertScheduleStatus status;
     
-    private MultipartFile concertThumbImg;
     private List<MultipartFile> concertDetailImgs;
 }

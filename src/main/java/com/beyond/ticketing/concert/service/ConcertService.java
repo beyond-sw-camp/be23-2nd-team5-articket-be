@@ -110,7 +110,36 @@ public class ConcertService {
 
         Page<Concert> concertPage = concertRepository.findAll(specification, pageable);
 
-        return concertPage.map(ConcertListDto::fromEntity);
+        return concertPage.map(concert -> {
+            ConcertListDto listDto = ConcertListDto.fromEntity(concert);
+
+            // 공연장명
+            if (concert.getSeatMap() != null && concert.getSeatMap().getVenue() != null) {
+                listDto.setVenueName(concert.getSeatMap().getVenue().getName());
+            }
+
+            // 회차 정보 (회차 수, 시작일, 종료일)
+            List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concert.getId());
+            if (schedules != null && !schedules.isEmpty()) {
+                listDto.setScheduleCount(schedules.size());
+
+                LocalDateTime minDate = schedules.stream()
+                        .map(ConcertSchedule::getPlayTime)
+                        .min(LocalDateTime::compareTo)
+                        .orElse(null);
+                LocalDateTime maxDate = schedules.stream()
+                        .map(ConcertSchedule::getPlayTime)
+                        .max(LocalDateTime::compareTo)
+                        .orElse(null);
+
+                listDto.setScheduleStartDate(minDate);
+                listDto.setScheduleEndDate(maxDate);
+            } else {
+                listDto.setScheduleCount(0);
+            }
+
+            return listDto;
+        });
     }
 
     // 공연 상세조회
@@ -168,7 +197,16 @@ public class ConcertService {
         if (seatMap.getSeatMapStatus() != SeatMapStatus.PUBLISHED) {
             throw new IllegalStateException("선택하신 좌석 배치도로 공연 개최가 불가합니다.");
         }
-        concertRepository.save(dto.toEntity(member, seatMap));
+
+        Concert concert = dto.toEntity(member, seatMap);
+        Concert savedConcert = concertRepository.save(concert);
+
+        // 썸네일 업로드
+        if (dto.getThumImg() != null && !dto.getThumImg().isEmpty()) {
+            String thumbUrl = uploadS3ImageForConcert(savedConcert.getId(), dto.getThumImg(), "thumb");
+            savedConcert.updateThumImgUrl(thumbUrl);
+            concertRepository.save(savedConcert);
+        }
     }
 
     // 공연 수정
@@ -182,6 +220,12 @@ public class ConcertService {
 
         SeatMap seatMap = seatMapRepository.findById(dto.getSeatMapId())
                 .orElseThrow(() -> new EntityNotFoundException("좌석맵을 찾을 수 없습니다: " + dto.getSeatMapId()));
+
+        // 신규 썸네일 업로드 처리
+        if (dto.getNewThumImg() != null && !dto.getNewThumImg().isEmpty()) {
+            String thumbUrl = uploadS3ImageForConcert(concertId, dto.getNewThumImg(), "thumb");
+            dto.setThumImgUrl(thumbUrl);
+        }
 
         Concert updatedConcert = dto.toEntity(concert, seatMap);
         concertRepository.save(updatedConcert);
@@ -288,12 +332,6 @@ public class ConcertService {
         // 6. 분리해둔 좌석 생성 메서드 호출 (아래에 정의)
         createSeats(savedSchedule, definitions, priceMap);
 
-        // 7. 썸네일 이미지 업로드
-        if (requestDto.getConcertThumbImg() != null && !requestDto.getConcertThumbImg().isEmpty()) {
-            String thumbUrl = uploadS3Image(savedSchedule.getId(), requestDto.getConcertThumbImg(), "thumb");
-            savedSchedule.updateThumbImageUrl(thumbUrl);
-        }
-
         // 8. 디테일 이미지들 업로드
         if (requestDto.getConcertDetailImgs() != null && !requestDto.getConcertDetailImgs().isEmpty()) {
             for (MultipartFile detailImg : requestDto.getConcertDetailImgs()) {
@@ -387,23 +425,6 @@ public class ConcertService {
                 requestDto.getStatus()
         );
 
-        // 4. 썸네일 이미지 처리 (Product 로직 참조)
-        if (requestDto.getNewThumbImg() != null && !requestDto.getNewThumbImg().isEmpty()) {
-            // 기존 썸네일 삭제
-            if (schedule.getConcertThumbImgUrl() != null) {
-                String oldThumbFileName = schedule.extractFileNameFromUrl(schedule.getConcertThumbImgUrl());
-                if (oldThumbFileName != null) {
-                    s3Client.deleteObject(builder -> builder.bucket(bucket).key(oldThumbFileName));
-                    log.info("기존 썸네일 삭제: {}", oldThumbFileName);
-                }
-            }
-
-            // 신규 썸네일 업로드
-            String newThumbFileName = "schedule-" + scheduleId + "-thumb-" + UUID.randomUUID() + "-" + requestDto.getNewThumbImg().getOriginalFilename();
-            String newThumbUrl = uploadS3ImageWithCustomName(scheduleId, requestDto.getNewThumbImg(), newThumbFileName);
-            schedule.changeThumbImageUrl(newThumbUrl);
-        }
-
         // 5. 디테일 이미지 처리
         if (requestDto.getNewDetailImgs() != null && !requestDto.getNewDetailImgs().isEmpty()) {
             // 기존 디테일 이미지들 삭제
@@ -450,12 +471,6 @@ public class ConcertService {
         }
 
         // S3 이미지 삭제
-        if (schedule.getConcertThumbImgUrl() != null) {
-            String thumbFileName = schedule.extractFileNameFromUrl(schedule.getConcertThumbImgUrl());
-            if (thumbFileName != null) {
-                s3Client.deleteObject(builder -> builder.bucket(bucket).key(thumbFileName));
-            }
-        }
         if (schedule.getConcertDetailImgUrls() != null) {
             for (String detailUrl : schedule.getConcertDetailImgUrls()) {
                 String detailFileName = schedule.extractFileNameFromUrl(detailUrl);
@@ -642,6 +657,28 @@ public class ConcertService {
                 .toExternalForm();
     }
 
+    private String uploadS3ImageForConcert(Long concertId, MultipartFile image, String imageType) {
+        String fileName = String.format("concert-%d-%s-%s-%s",
+                concertId, imageType, UUID.randomUUID(), image.getOriginalFilename());
+
+        PutObjectRequest request = PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(fileName)
+                .contentType(image.getContentType())
+                .build();
+
+        try {
+            s3Client.putObject(request, RequestBody.fromBytes(image.getBytes()));
+        } catch (IOException e) {
+            log.error("S3 업로드 실패: fileName={}, error={}", fileName, e.getMessage());
+            throw new RuntimeException("이미지 업로드 실패", e);
+        }
+
+        return s3Client.utilities()
+                .getUrl(builder -> builder.bucket(bucket).key(fileName))
+                .toExternalForm();
+    }
+
     // S3 커스텀 파일명 이미지 업로드
     private String uploadS3ImageWithCustomName(Long scheduleId, MultipartFile image, String customFileName) {
         PutObjectRequest request = PutObjectRequest.builder()
@@ -670,7 +707,6 @@ public class ConcertService {
                 .bookingStart(schedule.getBookingStart())
                 .bookingEnd(schedule.getBookingEnd())
                 .status(schedule.getStatus())
-                .concertThumbImgUrl(schedule.getConcertThumbImgUrl())
                 .concertDetailImgUrls(schedule.getConcertDetailImgUrls() != null ?
                         schedule.getConcertDetailImgUrls() : new ArrayList<>())
                 .build();
