@@ -49,6 +49,6 @@ public class Ordering extends BaseTimeEntity {
     }
 
     public String getConcertUrl() {
-        return orderList.get(0).getSeat().getSchedule().getConcertThumbImgUrl();
+        return orderList.get(0).getSeat().getSchedule().getConcert().getThumImgUrl();
     }
 }
