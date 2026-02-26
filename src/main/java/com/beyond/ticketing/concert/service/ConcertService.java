@@ -179,15 +179,13 @@ public class ConcertService {
 
     // 내 공연 목록 조회
     @Transactional(readOnly = true)
-    public List<ConcertOrganizerListDto> getMyConcerts(String principal) {
+    public Page<ConcertOrganizerListDto> getMyConcerts(String principal, Pageable pageable) {
+
         Member member = memberRepository.findByEmail(principal)
                 .orElseThrow(() -> new EntityNotFoundException("회원 없음"));
 
-        List<Concert> concerts = concertRepository.findByMember(member);
-
-        return concerts.stream()
-                .map(ConcertOrganizerListDto::from)
-                .toList();
+        return concertRepository.findByMember(member, pageable)
+                .map(ConcertOrganizerListDto::from);
     }
 
     // 공연 게시

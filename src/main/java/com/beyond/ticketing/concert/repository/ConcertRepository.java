@@ -17,6 +17,9 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
     Page<Concert> findAll(Specification<Concert> specification, Pageable pageable);
 
     // 내 공연 목록
+    Page<Concert> findByMember(Member member, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"seatMap", "seatMap.venue"})
     List<Concert> findByMember(Member member);
 
     @EntityGraph(attributePaths = {"seatMap", "seatMap.venue"})

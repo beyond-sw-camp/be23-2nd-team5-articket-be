@@ -29,26 +29,29 @@ public class ConcertScheduleStatusScheduler {
     public void updateScheduleStatuses() {
         LocalDateTime now = LocalDateTime.now();
 
-        // 1. 예매 오픈 30일 전이 된 공연을 READY(오픈 예정) 상태로 전환
-        LocalDateTime readyTargetTime = now.plusDays(30);
-        int readyCount = scheduleRepository.updateStatusToReady(readyTargetTime);
-        if (readyCount > 0) {
-            log.info("예매 오픈 예정(READY) 전환 완료: {} 건", readyCount);
-        }
-
-        // 2. 예매 오픈 시간이 된 공연을 OPEN 상태로 전환
-        int openCount = scheduleRepository.updateStatusToOpen(now);
-        if (openCount > 0) {
-            log.info("예매 시작(OPEN) 전환 완료: {} 건", openCount);
-        }
-
-        // 3. 예매 마감 시간이 지난 공연을 CLOSED(예매 마감) 상태로 전환
-        int closedCount = scheduleRepository.updateStatusToClosed(now);
-        if (closedCount > 0) {
-            log.info("예매 마감(CLOSED) 전환 완료: {} 건", closedCount);
-        }
+        updateReady(now);
+        updateOpen(now);
+        updateClosed(now);
     }
 
+    // 1. 예매 오픈 30일 전이 된 공연을 READY(오픈 예정) 상태로 전환
+    @Transactional
+    public void updateReady(LocalDateTime now) {
+        LocalDateTime readyTargetTime = now.plusDays(30);
+        scheduleRepository.updateStatusToReady(readyTargetTime);
+    }
+
+    // 2. 예매 오픈 시간이 된 공연을 OPEN 상태로 전환
+    @Transactional
+    public void updateOpen(LocalDateTime now) {
+        scheduleRepository.updateStatusToOpen(now);
+    }
+
+    // 3. 예매 마감 시간이 지난 공연을 CLOSED(예매 마감) 상태로 전환
+    @Transactional
+    public void updateClosed(LocalDateTime now) {
+        scheduleRepository.updateStatusToClosed(now);
+    }
 
     /**
      * 스케쥴러 테스트용 코드
