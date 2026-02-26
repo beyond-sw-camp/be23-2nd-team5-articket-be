@@ -11,7 +11,6 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
-@ToString
 @Builder
 public class Ordering extends BaseTimeEntity {
     @Id
@@ -47,5 +46,9 @@ public class Ordering extends BaseTimeEntity {
 
     public String getVenueName() {
         return orderList.get(0).getSeat().getSchedule().getConcert().getSeatMap().getVenue().getName();
+    }
+
+    public String getConcertUrl() {
+        return orderList.get(0).getSeat().getSchedule().getConcertThumbImgUrl();
     }
 }

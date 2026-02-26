@@ -167,7 +167,8 @@ public class MemberService {
     }
 
     public Page<OrderDto> orders(Pageable pageable, String email) {
-        MemberDetailDto member = findByEmail(email);
+        MemberDetailDto member = this.findByEmail(email);
+        System.out.println(member);
         OrderSearchDto searchDto = OrderSearchDto.builder()
                 .memberId(member.getId())
                 .build();
