@@ -52,6 +52,7 @@ public class ConcertScheduleService {
                 .bookingStart(schedule.getBookingStart())
                 .bookingEnd(schedule.getBookingEnd())
                 .status(schedule.getStatus())
+                .concertThumbImgUrl(schedule.getConcertThumbImgUrl())
                 .concertDetailImgUrls(schedule.getConcertDetailImgUrls())
                 .createdAt(schedule.getCreatedAt())
                 .updatedAt(schedule.getUpdatedAt())

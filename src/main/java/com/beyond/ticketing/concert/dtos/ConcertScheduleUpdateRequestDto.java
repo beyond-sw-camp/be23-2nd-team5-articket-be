@@ -21,5 +21,6 @@ public class ConcertScheduleUpdateRequestDto {
     private ConcertScheduleStatus status;
     
     // 새 이미지 파일들 (null이면 기존 이미지 유지)
+    private MultipartFile newThumbImg;
     private List<MultipartFile> newDetailImgs;
 }

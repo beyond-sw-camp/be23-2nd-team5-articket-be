@@ -21,15 +21,13 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
-    //결제하기 버튼으로 오더생성
-    @PostMapping("/order/create")
+    @PostMapping("/order/create")//결제하기 버튼으로 오더생성
     public ResponseEntity<?> create(@RequestBody OrderCreateDto dto) {
         Long id = paymentService.create(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(id);
     }
 
-    //주문 조회
-    @GetMapping("/order/{id}")
+    @GetMapping("/order/{id}")//주문 조회
     public OrderDto findById(@PathVariable Long id) {
         return paymentService.findById(id);
     }
@@ -40,15 +38,14 @@ public class PaymentController {
         return paymentService.findAll(pageable, searchDto);
     }
 
-    //결제정보를 받아와 정보확인(검증), 결제승인 처리하기, 티켓발행
-    @PostMapping("/payment")
+    @PostMapping("/payment")//결제정보를 받아와 정보확인(검증), 결제승인 처리하기, 티켓발행
     public void payment(@RequestBody PaymentResDto paymentResDto) {
         PaymentDetailDto paymentDetailDto = paymentService.getDetails(paymentResDto.getPaymentId());
         paymentService.verificateAndUpdate(paymentDetailDto, paymentResDto.getPaymentId(), paymentResDto.getOrderId());
     }
 
     //취소정보를 받아와 취소승인 처리하기
-    @PostMapping("/order/cancel")
+    @PostMapping("/payment/cancel")
     public void cancel(@RequestBody CancelDto dto) {
         CancelResDto cancelResDto = paymentService.cancel(dto);
         paymentService.verificateCancellationAndUpdate(cancelResDto, dto);

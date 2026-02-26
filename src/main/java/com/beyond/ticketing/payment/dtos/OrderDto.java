@@ -16,6 +16,4 @@ public class OrderDto {
     private String concertName;
     private String venueName;
     private OrderStatus status;
-    private String concertUrl;
-    private String paymentId;
 }

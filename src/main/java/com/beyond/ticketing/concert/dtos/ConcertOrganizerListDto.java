@@ -15,7 +15,6 @@ public class ConcertOrganizerListDto {
     private Integer ageLimit;
     private Long seatMapId;
     private String seatMapName;
-    private String thumImgUrl;
 
     public static ConcertOrganizerListDto from(Concert concert) {
         return ConcertOrganizerListDto.builder()
@@ -25,7 +24,6 @@ public class ConcertOrganizerListDto {
                 .ageLimit(concert.getAgeLimit())
                 .seatMapId(concert.getSeatMap().getId())
                 .seatMapName(concert.getSeatMap().getName())
-                .thumImgUrl(concert.getThumImgUrl())
                 .build();
     }
 }

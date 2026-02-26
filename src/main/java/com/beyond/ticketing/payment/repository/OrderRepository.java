@@ -12,10 +12,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 @Repository
 public interface OrderRepository extends JpaRepository<Ordering,Long> {
     List<Ordering> findByMember(Member member);
     Page<Ordering> findAll(Specification<Ordering> specification, Pageable pageable);
+
     @Query("SELECT DISTINCT o FROM Ordering o " +
             "JOIN o.orderList od " +
             "JOIN od.seat s " +

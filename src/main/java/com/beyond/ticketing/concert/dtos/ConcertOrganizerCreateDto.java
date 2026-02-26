@@ -1,13 +1,11 @@
 package com.beyond.ticketing.concert.dtos;
 
 import com.beyond.ticketing.concert.domain.Concert;
-import com.beyond.ticketing.concert.domain.ConcertCategory;
 import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import jakarta.validation.constraints.*;
 import lombok.*;
-import org.springframework.web.multipart.MultipartFile;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -16,9 +14,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class ConcertOrganizerCreateDto {
     @NotBlank
     private String title;
-
-    @NotNull
-    private ConcertCategory category;
 
     @NotNull
     private ConcertStatus status;
@@ -30,18 +25,13 @@ public class ConcertOrganizerCreateDto {
     @NotNull
     private Long seatMapId;
 
-    private MultipartFile thumImg;
-    private String thumImgUrl;
-
     public Concert toEntity(Member member, SeatMap seatMap){
         return Concert.builder()
                 .title(title)
-                .category(category)
                 .status(status)
                 .member(member)
                 .seatMap(seatMap)
                 .ageLimit(ageLimit)
-                .thumImgUrl(thumImgUrl)
                 .build();
     }
 }

@@ -6,8 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
@@ -15,18 +13,10 @@ import java.time.LocalDateTime;
 public class ConcertListDto {
     private Long id;
     private String title;
-    private String category;
     private String status;
     private ConcertMemberResDto concertMemberResDto;
     private ConcertSeatMapResDto concertSeatMapResDto;
     private int ageLimit;
-
-    // 추가된 필드
-    private String venueName;              // 공연장명
-    private Integer scheduleCount;         // 회차 수
-    private LocalDateTime scheduleStartDate;   // 첫 공연일
-    private LocalDateTime scheduleEndDate;     // 마지막 공연일
-    private String thumImgUrl;             // 공연 썸네일 이미지 URL
 
     public static ConcertListDto fromEntity(Concert concert) {
         if (concert == null) return null;
@@ -34,10 +24,8 @@ public class ConcertListDto {
         return ConcertListDto.builder()
                 .id(concert.getId())
                 .title(concert.getTitle())
-                .category(concert.getCategory() != null ? concert.getCategory().name() : null)
                 .status(concert.getStatus() != null ? concert.getStatus().toString() : null)
                 .ageLimit(concert.getAgeLimit())
-                .thumImgUrl(concert.getThumImgUrl())
                 .concertMemberResDto(
                         concert.getMember() == null ? null :
                                 ConcertMemberResDto.builder()

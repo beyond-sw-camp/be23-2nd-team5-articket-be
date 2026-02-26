@@ -19,5 +19,6 @@ public class ConcertScheduleResponseDto {
     private LocalDateTime bookingStart;
     private LocalDateTime bookingEnd;
     private ConcertScheduleStatus status;
+    private String concertThumbImgUrl;
     private List<String> concertDetailImgUrls;
 }
