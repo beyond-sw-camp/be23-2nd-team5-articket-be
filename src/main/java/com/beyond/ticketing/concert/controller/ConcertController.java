@@ -98,10 +98,13 @@ public class ConcertController {
     // 내 공연 목록 조회
     @GetMapping("/organizer")
     @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<List<ConcertOrganizerListDto>> getMyConcerts(
-            @AuthenticationPrincipal String principal
+    public ResponseEntity<Page<ConcertOrganizerListDto>> getMyConcerts(
+            @AuthenticationPrincipal String principal,
+            @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.DESC)
+            Pageable pageable
     ) {
-        List<ConcertOrganizerListDto> concerts = concertService.getMyConcerts(principal);
+        Page<ConcertOrganizerListDto> concerts = concertService.getMyConcerts(principal, pageable);
+
         return ResponseEntity.ok(concerts);
     }
 
