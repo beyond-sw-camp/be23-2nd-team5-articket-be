@@ -1,0 +1,38 @@
+package com.beyond.ticketing.concert.dtos;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ConcertDetailDto {
+    private Long id;
+    private String title;
+    private String description;
+    private String category;
+    private String thumImgUrl;
+    private VenueDto venue;
+    private String priceRange;
+    private LocalDateTime scheduleStartDate;
+    private LocalDateTime scheduleEndDate;
+    private Integer durationMinutes;
+    private int ageLimit;
+    private String performanceTimeInfo;
+    private String videoUrl;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class VenueDto {
+        private Long id;
+        private String name;
+        private String address;
+    }
+}

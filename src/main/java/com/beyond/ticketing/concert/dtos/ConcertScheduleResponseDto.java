@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @Builder
@@ -21,4 +22,5 @@ public class ConcertScheduleResponseDto {
     private ConcertScheduleStatus status;
     private String concertThumbImgUrl;
     private List<String> concertDetailImgUrls;
+    private Map<String, Long> availabilityByGrade;
 }
