@@ -19,6 +19,7 @@ public class SeatResDto {
     private Long seatId;
     private Long sectionId;
     private String sectionName;
+    private String sectionColor;
 
     // 프론트엔드 렌더링을 위한 구역의 위치 정보
     private Double sectionX;
@@ -48,6 +49,7 @@ public class SeatResDto {
                 .seatId(seat.getId())
                 .sectionId(section.getId())
                 .sectionName(section.getName())
+                .sectionColor(section.getDisplayColor())
                 .sectionX(section.getXPos())
                 .sectionY(section.getYPos())
                 .sectionRotation(section.getRotation())
