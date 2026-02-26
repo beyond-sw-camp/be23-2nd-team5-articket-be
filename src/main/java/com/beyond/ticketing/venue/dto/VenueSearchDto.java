@@ -12,4 +12,5 @@ import lombok.NoArgsConstructor;
 public class VenueSearchDto {
     private String name;
     private String address;
+    private String keyword;
 }

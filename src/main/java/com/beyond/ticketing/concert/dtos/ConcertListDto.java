@@ -14,28 +14,27 @@ import java.util.List;
 @Builder
 @Data
 public class ConcertListDto {
+    // [응답 필드]
     private Long id;
     private String title;
     private String name; // title 대체 필드
     private String category;
     private String status;
+    private int ageLimit;
+    private String thumImgUrl; // 공연 썸네일
+    private String venueName;  // 공연장명
+    private Integer scheduleCount; // 총 회차 수
+    private LocalDateTime scheduleStartDate; // 첫 공연일
+    private LocalDateTime scheduleEndDate;   // 마지막 공연일
     private ConcertMemberResDto concertMemberResDto;
     private ConcertSeatMapResDto concertSeatMapResDto;
-    private int ageLimit;
 
-    // 추가된 필드
-    private String venueName;              // 공연장명
-    private Integer scheduleCount;         // 회차 수
-    private LocalDateTime scheduleStartDate;   // 첫 공연일
-    private LocalDateTime scheduleEndDate;     // 마지막 공연일
-    private String thumImgUrl;             // 공연 썸네일 이미지 URL
-    
-    // 검색용 필터 필드 (클라이언트에서 보낼 때 사용)
-    private String keyword;
-    private List<String> categories;
-    private List<String> regions;
-    private LocalDateTime filterStartDate;
-    private LocalDateTime filterEndDate;
+    // [요청/필터 파라미터]
+    private String keyword;           // 검색어 (title)
+    private List<String> categories;  // 다중 장르
+    private List<String> regions;     // 다중 지역
+    private LocalDateTime filterStartDate; // 필터 시작일
+    private LocalDateTime filterEndDate;   // 필터 종료일
 
     public static ConcertListDto fromEntity(Concert concert) {
         if (concert == null) return null;

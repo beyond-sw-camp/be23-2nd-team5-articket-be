@@ -12,10 +12,7 @@ import com.beyond.ticketing.venue.dto.*;
 import com.beyond.ticketing.venue.repository.VenueAddressRepositoy;
 import com.beyond.ticketing.venue.repository.VenueRepository;
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +23,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 공연장(Venue) 및 공연장 주소 관리 서비스
+ *
+ * 권한 정보:
+ * - COMMON: 모든 사용자 (목록 조회, 상세 조회, 검색)
+ * - ADMIN: 관리자 (공연장 등록, 수정, 상태 관리)
+ * - ORGANIZER: 주최자 (공연 개최 가능한 공연장 조회)
+ */
 @Service
 @Transactional
 public class VenueService {
@@ -37,7 +42,9 @@ public class VenueService {
     private final SeatDefinitionRepository seatDefinitionRepository;
 
     @Autowired
-    public VenueService(VenueRepository venueRepository, VenueAddressRepositoy venueAddressRepositoy, SeatMapRepository seatMapRepository, ConcertRepository concertRepository, SeatDefinitionRepository seatDefinitionRepository) {
+    public VenueService(VenueRepository venueRepository, VenueAddressRepositoy venueAddressRepositoy, 
+                        SeatMapRepository seatMapRepository, ConcertRepository concertRepository, 
+                        SeatDefinitionRepository seatDefinitionRepository) {
         this.venueRepository = venueRepository;
         this.venueAddressRepositoy = venueAddressRepositoy;
         this.seatMapRepository = seatMapRepository;
@@ -45,151 +52,170 @@ public class VenueService {
         this.seatDefinitionRepository = seatDefinitionRepository;
     }
 
+    /* ******************* COMMON ******************* */
+
     /**
-     * 공연장 등록
-     * 동일 주소 확인후 동일하면 기존 주소 사용, 없으면 insert
+     * 공연장 전체 목록 및 조건 검색 (이름, 주소, 통합 키워드)
+     * @param pageable 페이징 정보
+     * @param searchDto 검색 조건 (name, address, keyword)
+     * @return 페이징된 공연장 목록 DTO
      */
-    public VenueCreateResDto save(VenueCreateReqDto reqDto) {
-
-        if (reqDto.getVenueAddressReqDto() == null) {
-            throw new IllegalArgumentException("공연장 주소는 필수입니다.");
-        }
-
-        // 동일 공연장 중복 체크 (이름 + 상세주소 + 공통주소)
-        boolean isExistVenue = venueRepository.existsByNameAndAddressDetailAndVenueAddress_FormattedAddress
-                (reqDto.getName(), reqDto.getAddressDetail(), reqDto.getVenueAddressReqDto().getFormattedAddress());
-        if (isExistVenue) {
-            throw new IllegalArgumentException("이미 등록된 공연장입니다.");
-        }
-
-        /**
-         * 동일 주소 있으면 → 기존 VenueAddress 반환
-         * 없으면 → 새로 INSERT 후 반환
-          */
-        VenueAddress venueAddress = findAddressOrCreateAddress(reqDto.getVenueAddressReqDto());
-        // Venue 데이터 생성
-        Venue venue = reqDto.toEntity(VenueStatus.ACTIVE, venueAddress);  // 주입
-
-        // Venue 저장후 Dto로 리턴
-        return VenueCreateResDto.fromEntity(venueRepository.save(venue));
-    }
-
-    // 공연장 전체 검색(이름, 주소)
     @Transactional(readOnly = true)
     public Page<VenueListDto> findAll(Pageable pageable, VenueSearchDto searchDto){
-        Specification<Venue> specification = new Specification<Venue>() {
-            @Override
-            public Predicate toPredicate(Root<Venue> root, CriteriaQuery<?> query, CriteriaBuilder criteriaBuilder) {
-                List<Predicate> predicateList = new ArrayList<>();
-                if(searchDto.getName() != null){
-                    predicateList.add(criteriaBuilder.like(root.get("name"), "%" + searchDto.getName()+"%"));
-                }
-                if(searchDto.getAddress() != null){
-                    predicateList.add(criteriaBuilder.like(root.get("venueAddress").get("formattedAddress"), "%" + searchDto.getAddress()+"%"));
-                }
-                Predicate[] predicateArr = new Predicate[predicateList.size()];
-                for(int i=0; i < predicateArr.length; i++){
-                    predicateArr[i] = predicateList.get(i);
-                }
-                Predicate predicate = criteriaBuilder.and(predicateArr);
-                return predicate;
+        Specification<Venue> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            
+            // 이름 검색
+            if(searchDto.getName() != null && !searchDto.getName().isBlank()){
+                predicates.add(cb.like(root.get("name"), "%" + searchDto.getName()+"%"));
             }
+            // 주소 검색
+            if(searchDto.getAddress() != null && !searchDto.getAddress().isBlank()){
+                predicates.add(cb.like(root.get("venueAddress").get("formattedAddress"), "%" + searchDto.getAddress()+"%"));
+            }
+            // 통합 키워드 검색 (이름 OR 주소)
+            if(searchDto.getKeyword() != null && !searchDto.getKeyword().isBlank()){
+                String kw = "%" + searchDto.getKeyword().trim() + "%";
+                predicates.add(cb.or(
+                    cb.like(root.get("name"), kw), 
+                    cb.like(root.get("venueAddress").get("formattedAddress"), kw)
+                ));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
         };
-        Page<Venue> venueList = venueRepository.findAll(specification, pageable);
-        return venueList.map(v -> VenueListDto.fromEntity(v, seatMapRepository.countByVenueId(v.getId())));
+        
+        return venueRepository.findAll(spec, pageable)
+                .map(v -> VenueListDto.fromEntity(v, seatMapRepository.countByVenueId(v.getId())));
     }
 
-    // 공연장 상세 검색
+    /**
+     * 공연장 ID로 상세 정보 조회
+     * @param id 공연장 ID
+     * @return 공연장 상세 정보 DTO
+     */
     @Transactional(readOnly = true)
-    public VenueDetailDto findById(Long venueId){
-        Venue venue = venueRepository.findById(venueId).orElseThrow(()->new EntityNotFoundException("공연장 정보가 존재하지 않습니다."));
-        return VenueDetailDto.fromEntity(venue);
-    }
-
-    // 공연장 수정 (주소 포함)
-    @Transactional
-    public void update(Long venueId, VenueUpdateDto dto) {
-        Venue venue = venueRepository.findById(venueId).orElseThrow(() -> new IllegalArgumentException("공연장 정보가 존재하지 않습니다."));
-
-        /**
-         * 주소 변경 한다면 동일 주소 존재 여부 확인
-         * 주소 변경 안한다면 주소는 그대로 (공연장 이름,상태면 변경)
-          */
-        VenueAddress venueAddress;
-        if(dto.getVenueAddressReqDto() != null){
-            venueAddress = findAddressOrCreateAddress(dto.getVenueAddressReqDto());
-        }else{
-            venueAddress = venue.getVenueAddress();
-        }
-        venue.updateVenue(dto, venueAddress);
+    public VenueDetailDto findById(Long id){ 
+        return VenueDetailDto.fromEntity(venueRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("공연장 정보가 존재하지 않습니다."))); 
     }
 
     /**
-     * 공연장 주소 존재 여부 확인 메서드(동일 주소 존재 여부 확인)
-     * ※ 주의점 : 테스트시 VenueAddress의 formattedAddress이 변경되어야 주소 수정되면서 주소 데이터 생성(DB에)
-     *  (주소 API에서 오는 고유 식별값 == formattedAddress이므로)
-     * orElseGet()으로 주소 존재여부 확인
-     * 주소가 존재하면 → 그 주소 반환
-     * 주소가 없으면 → 새로 저장하고 그걸 반환
-     * 외부에서 호출 불가 private
+     * 특정 공연장의 활성화된 좌석맵 목록 조회
+     * @param id 공연장 ID
+     * @param p 페이징 정보
+     * @return 페이징된 좌석맵 목록 DTO
      */
-    private VenueAddress findAddressOrCreateAddress(VenueAddressReqDto dto) {
-        VenueAddress venueAddress = venueAddressRepositoy.findByFormattedAddress(dto.getFormattedAddress())
-                .orElseGet(()-> venueAddressRepositoy.save(dto.toEntity()));
-        return venueAddress;
+    @Transactional(readOnly = true)
+    public Page<VenueSeatMapDto> getSeatMapsByVenue(Long id, Pageable p) { 
+        return seatMapRepository.findActiveByVenueId(id, p).map(VenueSeatMapDto::fromEntity); 
     }
-
-    // 좌석맵 목록 (ACTIVE만)
-    public Page<VenueSeatMapDto> getSeatMapsByVenue(Long venueId, Pageable pageable) {
-        return seatMapRepository.findActiveByVenueId(venueId, pageable)
-                .map(VenueSeatMapDto::fromEntity);
-    }
-
-    // 좌석맵 목록 (전체 상태 — 관리자용)
-    public Page<VenueSeatMapDto> getAllSeatMapsByVenueForAdmin(Long venueId, Pageable pageable) {
-        return seatMapRepository.findAllByVenueId(venueId, pageable)
-                .map(VenueSeatMapDto::fromEntity);
-    }
-
-    // 공연 목록 (PUBLISHED만)
-    public Page<VenueConcertListDto> getConcertsByVenue(Long venueId, Pageable pageable) {
-        return concertRepository.findBySeatMapVenueIdAndStatus(venueId, ConcertStatus.valueOf("PUBLISHED"), pageable)
-                .map(VenueConcertListDto::fromEntity);
-    }
-
-    // 공연 등록용 venue 목록 (ACTIVE + PUBLISHED concert 가능한 venue)
-    public Page<OrganizerVenueListDto> getVenuesForConcert(Pageable pageable, OrganizerVenueListDto dto) {
-        // dto에서 status만 추출 (null이면 ACTIVE로 기본값)
-        VenueStatus status = dto.getStatus();
-        if (status == null) {
-            status = VenueStatus.ACTIVE;
-        }
-
-        Page<Venue> venues = venueRepository.findAllForVenues(status, pageable);
-
-        return venues.map(venue -> OrganizerVenueListDto.fromEntity(venue, this));
-    }
-
-    public long getAvailableSeatMapCount(Long venueId) {
-        return seatMapRepository.countByVenueIdAndStatus(venueId, SeatMapStatus.PUBLISHED);
-    }
-
-    // 근처 공연장
-    public Page<VenueNearbyResDto> findNearby(Double latitude, Double longitude, Double radiusKm, Pageable pageable) {
-        Page<Object[]> results = venueRepository.findNearbyVenues(latitude, longitude, radiusKm, pageable);
-        return results.map(row -> {
-            Venue venue = (Venue) row[0];
-            Double distance = (Double) row[1];
-            return VenueNearbyResDto.from(venue, distance);
-        });
-    }
-
 
     /**
-     * 배치도(SeatMap)의 총 수용 인원 계산
-     * 좌석 정의(SeatDefinition) 데이터를 전체 확인하여 합산
+     * 특정 공연장에서 개최되는 공개된 공연 목록 조회
+     * @param id 공연장 ID
+     * @param p 페이징 정보
+     * @return 페이징된 공연 목록 DTO
      */
-    public Long calculateTotalCapacity(Long seatMapId) {
-        return (long) seatDefinitionRepository.findBySeatMapId(seatMapId).size();
+    @Transactional(readOnly = true)
+    public Page<VenueConcertListDto> getConcertsByVenue(Long id, Pageable p) { 
+        return concertRepository.findBySeatMapVenueIdAndStatus(id, ConcertStatus.PUBLISHED, p)
+                .map(VenueConcertListDto::fromEntity); 
+    }
+
+    /**
+     * 현재 위치 기반 반경 내 공연장 조회
+     * @param lat 위도
+     * @param lon 경도
+     * @param r 반경(km)
+     * @param p 페이징 정보
+     * @return 거리 정보가 포함된 공연장 목록 DTO
+     */
+    @Transactional(readOnly = true)
+    public Page<VenueNearbyResDto> findNearby(Double lat, Double lon, Double r, Pageable p) { 
+        return venueRepository.findNearbyVenues(lat, lon, r, p)
+                .map(row -> VenueNearbyResDto.from((Venue) row[0], (Double) row[1])); 
+    }
+
+    /* ******************* ADMIN ******************* */
+
+    /**
+     * 신규 공연장 등록 (주소 중복 확인 후 필요시 신규 주소 생성)
+     * @param reqDto 등록 요청 정보
+     * @return 생성된 공연장 결과 DTO
+     */
+    public VenueCreateResDto save(VenueCreateReqDto reqDto) {
+        if (reqDto.getVenueAddressReqDto() == null) throw new IllegalArgumentException("공연장 주소 정보가 필수입니다.");
+        
+        // 동일 주소 존재 확인 후 재사용 또는 생성
+        VenueAddress address = venueAddressRepositoy.findByFormattedAddress(reqDto.getVenueAddressReqDto().getFormattedAddress())
+                .orElseGet(()-> venueAddressRepositoy.save(reqDto.getVenueAddressReqDto().toEntity()));
+        
+        Venue venue = venueRepository.save(reqDto.toEntity(VenueStatus.ACTIVE, address));
+        return VenueCreateResDto.fromEntity(venue);
+    }
+
+    /**
+     * 공연장 정보 및 주소 수정
+     * @param id 공연장 ID
+     * @param dto 수정 요청 정보
+     */
+    public void update(Long id, VenueUpdateDto dto) {
+        Venue v = venueRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("공연장 정보가 존재하지 않습니다."));
+        
+        VenueAddress addr = dto.getVenueAddressReqDto() != null ? 
+            venueAddressRepositoy.findByFormattedAddress(dto.getVenueAddressReqDto().getFormattedAddress())
+                .orElseGet(()-> venueAddressRepositoy.save(dto.getVenueAddressReqDto().toEntity())) 
+            : v.getVenueAddress();
+            
+        v.updateVenue(dto, addr);
+    }
+
+    /**
+     * 특정 공연장의 모든 좌석맵 목록 조회 (상태 무관 - 관리자용)
+     * @param id 공연장 ID
+     * @param p 페이징 정보
+     * @return 전체 좌석맵 목록 DTO
+     */
+    @Transactional(readOnly = true)
+    public Page<VenueSeatMapDto> getAllSeatMapsByVenueForAdmin(Long id, Pageable p) { 
+        return seatMapRepository.findAllByVenueId(id, p).map(VenueSeatMapDto::fromEntity); 
+    }
+
+    /* ******************* ORGANIZER ******************* */
+
+    /**
+     * 공연 개최가 가능한 공연장 목록 조회
+     * @param p 페이징 정보
+     * @param dto 필터링 조건
+     * @return 주최자용 공연장 목록 DTO
+     */
+    @Transactional(readOnly = true)
+    public Page<OrganizerVenueListDto> getVenuesForConcert(Pageable p, OrganizerVenueListDto dto) { 
+        VenueStatus status = dto.getStatus() != null ? dto.getStatus() : VenueStatus.ACTIVE;
+        return venueRepository.findAllForVenues(status, p)
+                .map(v -> OrganizerVenueListDto.fromEntity(v, this)); 
+    }
+
+    /**
+     * 공연장의 공개된 좌석 배치도 개수 조회
+     * @param id 공연장 ID
+     * @return 배치도 개수
+     */
+    @Transactional(readOnly = true)
+    public long getAvailableSeatMapCount(Long id) { 
+        return seatMapRepository.countByVenueIdAndStatus(id, SeatMapStatus.PUBLISHED); 
+    }
+
+    /* ******************* PRIVATE UTILS ******************* */
+
+    /**
+     * 특정 배치도의 총 수용 가능 인원(좌석 수) 계산
+     * @param seatMapId 좌석맵 ID
+     * @return 총 좌석 수
+     */
+    @Transactional(readOnly = true)
+    public Long calculateTotalCapacity(Long seatMapId) { 
+        return (long) seatDefinitionRepository.findBySeatMapId(seatMapId).size(); 
     }
 }
