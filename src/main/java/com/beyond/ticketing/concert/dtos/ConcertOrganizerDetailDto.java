@@ -17,6 +17,7 @@ public class ConcertOrganizerDetailDto {
     private Long seatMapId;
     private String seatMapName;
     private String organizerEmail;
+    private String thumImgUrl;
 
     public static ConcertOrganizerDetailDto from(Concert concert, SeatMap seatMap) {
         return ConcertOrganizerDetailDto.builder()
@@ -27,6 +28,7 @@ public class ConcertOrganizerDetailDto {
                 .seatMapId(seatMap.getId())
                 .seatMapName(seatMap.getName())
                 .organizerEmail(concert.getMember().getEmail())
+                .thumImgUrl(concert.getThumImgUrl())
                 .build();
     }
 }

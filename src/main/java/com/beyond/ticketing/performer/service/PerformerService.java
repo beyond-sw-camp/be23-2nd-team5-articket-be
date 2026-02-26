@@ -166,11 +166,7 @@ public class PerformerService {
                 .map(c -> PerformerConcertDto.builder()
                         .id(c.getId())
                         .title(c.getTitle())
-                        .thumbImgUrl(schedules.stream()
-                                .filter(s -> s.getConcert().getId().equals(c.getId()))
-                                .findFirst()
-                                .map(ConcertSchedule::getConcertThumbImgUrl)
-                                .orElse(null))
+                        .thumbImgUrl(c.getThumImgUrl())
                         .build())
                 .collect(Collectors.toList());
     }
