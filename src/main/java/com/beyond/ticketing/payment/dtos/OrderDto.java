@@ -1,10 +1,13 @@
 package com.beyond.ticketing.payment.dtos;
+
 import com.beyond.ticketing.payment.domain.OrderStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
 import java.util.List;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -16,4 +19,6 @@ public class OrderDto {
     private String concertName;
     private String venueName;
     private OrderStatus status;
+    private String concertUrl;
+    private String paymentId;
 }

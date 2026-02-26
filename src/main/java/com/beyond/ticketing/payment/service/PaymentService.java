@@ -97,17 +97,22 @@ public class PaymentService {
                     .id(seat.getId())
                     .price(seat.getPrice())
                     .seatDefName(seatDefName)
+                    .status(seat.getSeatStatus())
                     .version(seat.getVersion())
                     .build();
             dtoList.add(dto);
         }
+        Payment payment = paymentRepository.findByOrder(order).orElse(null);
+        System.out.println(payment);
         return OrderDto.builder()
                 .scheduleDate(order.getScheduleDate())
                 .concertName(order.getConcertName())
                 .venueName(order.getVenueName())
+                .concertUrl(order.getConcertUrl())
                 .amount(amount)
                 .seatDetails(dtoList)
                 .status(order.getStatus())
+                .paymentId(payment==null?null:payment.getPaymentId())
                 .build();
     }
 
@@ -128,7 +133,7 @@ public class PaymentService {
             throw new RuntimeException("결제가 완료되지 않은 상태입니다.");
         }
         Ordering order = orderRepository.findById(orderId).orElseThrow(()->new EntityNotFoundException("주문이 없습니다."));
-        if(Long.parseLong(dto.getAmount().getTotal()) != order.getAmount()){
+        if(Long.parseLong(dto.getAmount().getTotal()) != order.getAmount() + order.getOrderList().size()*2000){//예매수수료
             throw new RuntimeException("금액 변조가능성이 있습니다.");
         }
         //결제완료 업데이트
@@ -140,7 +145,7 @@ public class PaymentService {
         //결제정보 저장
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("회원이 없습니다"));
-        paymentRepository.save(Payment.builder()
+        paymentRepository.save(Payment.builder().order(order)
                 .paymentId(paymentId).member(member).amount(order.getAmount()).build());
     }
     public CancelResDto cancel(CancelDto dto) {
@@ -236,7 +241,6 @@ public class PaymentService {
                 List<Predicate> predicateList = new ArrayList<>();
                 // 1. Ordering과 Member를 조인합니다.
                 Join<Ordering, Member> memberJoin = root.join("member", JoinType.INNER);
-                predicateList.add(criteriaBuilder.notEqual(root.get("status"), "CANCELED"));
                 if (dto.getMemberId() != null) {
                     predicateList.add(criteriaBuilder.equal(memberJoin.get("id"), dto.getMemberId()));
                 }
