@@ -46,6 +46,9 @@ public class SeatSectionCreateDto {
     @Builder.Default
     private String shape = "RECTANGLE";
 
+    @Builder.Default
+    private String rowLabelType = "left";  // 열 번호 표시 방향 (left, right, none)
+
     /**
      * 구역 생성 시 새로 만들어지는 모든 좌석에 일괄 적용할 등급.
      * 구역(섹션) 엔티티에는 저장하지 않고, SeatDefinition 생성 시에만 사용.
@@ -89,6 +92,7 @@ public class SeatSectionCreateDto {
                 .yPos(this.yPos != null ? this.yPos : 0.0)
                 .rotation(this.rotation != null ? this.rotation : 0.0)
                 .shape(this.shape != null ? this.shape : "RECTANGLE")
+                .rowLabelType(this.rowLabelType != null ? this.rowLabelType : "left")
                 .build();
     }
 

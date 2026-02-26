@@ -26,6 +26,7 @@ public class SeatResDto {
     private Double sectionY;
     private Double sectionRotation;
     private String sectionShape;
+    private String rowLabelType;    // 열 번호 표시 방향 (left, right, none)
 
     // 스테이지 정보 (모든 좌석에 중복 포함되지만, 별도 API 호출 없이 렌더링하기 위함)
     private Double stageX;
@@ -54,6 +55,7 @@ public class SeatResDto {
                 .sectionY(section.getYPos())
                 .sectionRotation(section.getRotation())
                 .sectionShape(section.getShape())
+                .rowLabelType(section.getRowLabelType())
                 .stageX(map.getStageX())
                 .stageY(map.getStageY())
                 .stageWidth(map.getStageWidth())

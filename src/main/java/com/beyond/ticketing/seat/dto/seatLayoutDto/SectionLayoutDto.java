@@ -30,6 +30,7 @@ public class SectionLayoutDto {
     private Integer seatsPerRow;
     private String initialGrade;
     private String displayColor;
+    private String rowLabelType;  // 열 번호 표시 방향 (left, right, none)
 
     // 좌석 규칙 (rows/cols 범위별 grade, visibility 설정)
     private List<RuleDefinition> rules;

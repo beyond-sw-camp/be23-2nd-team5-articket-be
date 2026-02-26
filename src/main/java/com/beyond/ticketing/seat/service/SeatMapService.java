@@ -200,6 +200,7 @@ public class SeatMapService {
                         .yPos(secDto.getYPos() != null ? secDto.getYPos() : 0.0)
                         .rotation(secDto.getRotation() != null ? secDto.getRotation() : 0.0)
                         .shape(secDto.getShape() != null ? secDto.getShape() : "RECTANGLE")
+                        .rowLabelType(secDto.getRowLabelType() != null ? secDto.getRowLabelType() : "left")
                         .rules(seatRules)
                         .build();
                 seatSectionService.createSection(seatMapId, createDto);
@@ -227,6 +228,10 @@ public class SeatMapService {
 
             if (secDto.getShape() != null) {
                 section.updateShape(secDto.getShape());
+            }
+
+            if (secDto.getRowLabelType() != null) {
+                section.updateRowLabelType(secDto.getRowLabelType());
             }
 
             // dirty checking에만 의존하지 않고 명시적으로 save 호출하여 DB 반영 보장

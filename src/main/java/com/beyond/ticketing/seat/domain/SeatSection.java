@@ -48,8 +48,17 @@ public class SeatSection extends BaseTimeEntity {
     @Builder.Default
     private String shape = "RECTANGLE";
 
+    // 열 번호 표시 방향 (left, right, none)
+    @Column(length = 10)
+    @Builder.Default
+    private String rowLabelType = "left";
+
     public void updateShape(String shape) {
         this.shape = shape;
+    }
+
+    public void updateRowLabelType(String rowLabelType) {
+        if (rowLabelType != null) this.rowLabelType = rowLabelType;
     }
 
     // 좌석 위치 수정 메서드 (null인 경우 기존 값 유지)
