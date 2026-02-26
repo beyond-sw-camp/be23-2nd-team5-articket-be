@@ -10,6 +10,7 @@ import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.seat.domain.*;
+import com.beyond.ticketing.venue.domain.Venue;
 import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.seat.repository.SeatRepository;
@@ -153,11 +154,58 @@ public class ConcertService {
 
     // 공연 상세조회
     @Transactional(readOnly = true)
-    public ConcertOrganizerDetailDto getDetail(String principal, Long concertId) {
+    public ConcertDetailDto getDetail(String principal, Long concertId) {
         Concert concert = concertRepository.findById(concertId).orElseThrow(() -> new EntityNotFoundException("공연 없음"));
         if (principal == null && concert.getStatus() != ConcertStatus.PUBLISHED)
             throw new EntityNotFoundException("조회 권한 없음");
-        return ConcertOrganizerDetailDto.from(concert, concert.getSeatMap());
+
+        List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concertId);
+        LocalDateTime startDate = schedules.stream().map(ConcertSchedule::getPlayTime).min(LocalDateTime::compareTo).orElse(null);
+        LocalDateTime endDate = schedules.stream().map(ConcertSchedule::getPlayTime).max(LocalDateTime::compareTo).orElse(null);
+
+        String priceRange = "";
+        List<ConcertPolicy> policies = concertPolicyRepository.findByConcertId(concertId);
+        ConcertPolicy basePricePolicy = policies.stream()
+                .filter(p -> p.getType() == PolicyType.BASE_PRICE)
+                .findFirst().orElse(null);
+
+        if (basePricePolicy != null) {
+            try {
+                Map<String, Long> prices = objectMapper.readValue(basePricePolicy.getConfig(), new TypeReference<Map<String, Long>>() {});
+                if (!prices.isEmpty()) {
+                    long min = prices.values().stream().mapToLong(v -> v).min().orElse(0);
+                    long max = prices.values().stream().mapToLong(v -> v).max().orElse(0);
+                    if (min == max) priceRange = String.format("%,d원", min);
+                    else priceRange = String.format("%,d원 ~ %,d원", min, max);
+                }
+            } catch (Exception ignored) {}
+        }
+
+        ConcertDetailDto.VenueDto venueDto = null;
+        if (concert.getSeatMap() != null && concert.getSeatMap().getVenue() != null) {
+            Venue venue = concert.getSeatMap().getVenue();
+            venueDto = ConcertDetailDto.VenueDto.builder()
+                    .id(venue.getId())
+                    .name(venue.getName())
+                    .address(venue.getVenueAddress() != null ? venue.getVenueAddress().getFormattedAddress() : "")
+                    .build();
+        }
+
+        return ConcertDetailDto.builder()
+                .id(concert.getId())
+                .title(concert.getTitle())
+                .description("") // TODO: 엔티티에 필드 추가 필요 시 반영
+                .category(concert.getCategory() != null ? concert.getCategory().name() : "콘서트")
+                .thumImgUrl(concert.getThumImgUrl())
+                .venue(venueDto)
+                .priceRange(priceRange)
+                .scheduleStartDate(startDate)
+                .scheduleEndDate(endDate)
+                .durationMinutes(0) // TODO: 엔티티에 필드 추가 필요 시 반영
+                .ageLimit(concert.getAgeLimit())
+                .performanceTimeInfo("") // TODO: 엔티티에 필드 추가 필요 시 반영
+                .videoUrl("") // TODO: 엔티티에 필드 추가 필요 시 반영
+                .build();
     }
 
     // concertId에 따른 회차 조회
@@ -361,7 +409,23 @@ public class ConcertService {
 
     // 스케줄 응답 DTO 변환
     private ConcertScheduleResponseDto toResponseDto(ConcertSchedule s) {
-        return ConcertScheduleResponseDto.builder().id(s.getId()).playTime(s.getPlayTime()).bookingStart(s.getBookingStart()).bookingEnd(s.getBookingEnd()).status(s.getStatus()).concertDetailImgUrls(s.getConcertDetailImgUrls()).build();
+        List<Object[]> counts = seatRepository.countAvailableSeatsByGrade(s.getId());
+        Map<String, Long> availabilityByGrade = counts.stream()
+                .collect(Collectors.toMap(
+                        row -> (String) row[0],
+                        row -> (Long) row[1]
+                ));
+
+        return ConcertScheduleResponseDto.builder()
+                .id(s.getId())
+                .playTime(s.getPlayTime())
+                .bookingStart(s.getBookingStart())
+                .bookingEnd(s.getBookingEnd())
+                .status(s.getStatus())
+                .concertThumbImgUrl(s.getConcertThumbImgUrl())
+                .concertDetailImgUrls(s.getConcertDetailImgUrls())
+                .availabilityByGrade(availabilityByGrade)
+                .build();
     }
 
     // 좌석(Seat) 일괄 생성 메서드

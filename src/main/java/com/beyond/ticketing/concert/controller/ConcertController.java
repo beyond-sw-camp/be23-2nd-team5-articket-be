@@ -42,7 +42,7 @@ public class ConcertController {
 
     // 공연 상세조회
     @GetMapping("/{concertId}")
-    public ResponseEntity<ConcertOrganizerDetailDto> getDetail(
+    public ResponseEntity<ConcertDetailDto> getDetail(
             Authentication authentication,
             @PathVariable Long concertId
     ) {
@@ -50,7 +50,7 @@ public class ConcertController {
         String principal = (authentication == null || authentication instanceof AnonymousAuthenticationToken)
                 ? null
                 : (String) authentication.getPrincipal();
-        ConcertOrganizerDetailDto dto = concertService.getDetail(principal, concertId);
+        ConcertDetailDto dto = concertService.getDetail(principal, concertId);
         return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
