@@ -188,6 +188,8 @@ public class ConcertService {
                     .id(venue.getId())
                     .name(venue.getName())
                     .address(venue.getVenueAddress() != null ? venue.getVenueAddress().getFormattedAddress() : "")
+                    .latitude(venue.getVenueAddress() != null ? venue.getVenueAddress().getLatitude() : null)
+                    .longitude(venue.getVenueAddress() != null ? venue.getVenueAddress().getLongitude() : null)
                     .build();
         }
 
