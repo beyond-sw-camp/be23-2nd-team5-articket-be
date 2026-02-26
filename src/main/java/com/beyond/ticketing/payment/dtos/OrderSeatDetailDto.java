@@ -2,6 +2,7 @@ package com.beyond.ticketing.payment.dtos;
 
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
 import com.beyond.ticketing.seat.domain.SeatDefinition;
+import com.beyond.ticketing.seat.domain.SeatStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,4 +17,5 @@ public class OrderSeatDetailDto {
     private Long price;
     private Long version;
     private String seatDefName;
+    private SeatStatus status;
 }
