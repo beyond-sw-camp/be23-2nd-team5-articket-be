@@ -375,23 +375,6 @@ public class ConcertService {
                 requestDto.getStatus()
         );
 
-        // 4. 썸네일 이미지 처리 (Product 로직 참조)
-        if (requestDto.getNewThumbImg() != null && !requestDto.getNewThumbImg().isEmpty()) {
-            // 기존 썸네일 삭제
-            if (schedule.getConcertThumbImgUrl() != null) {
-                String oldThumbFileName = schedule.extractFileNameFromUrl(schedule.getConcertThumbImgUrl());
-                if (oldThumbFileName != null) {
-                    s3Client.deleteObject(builder -> builder.bucket(bucket).key(oldThumbFileName));
-                    log.info("기존 썸네일 삭제: {}", oldThumbFileName);
-                }
-            }
-
-            // 신규 썸네일 업로드
-            String newThumbFileName = "schedule-" + scheduleId + "-thumb-" + UUID.randomUUID() + "-" + requestDto.getNewThumbImg().getOriginalFilename();
-            String newThumbUrl = uploadS3ImageWithCustomName(scheduleId, requestDto.getNewThumbImg(), newThumbFileName);
-            schedule.changeThumbImageUrl(newThumbUrl);
-        }
-
         // 5. 디테일 이미지 처리
         if (requestDto.getNewDetailImgs() != null && !requestDto.getNewDetailImgs().isEmpty()) {
             // 기존 디테일 이미지들 삭제
