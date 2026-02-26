@@ -135,6 +135,9 @@ public class ConcertService {
             ConcertListDto listDto = ConcertListDto.fromEntity(concert);
             if (concert.getSeatMap() != null && concert.getSeatMap().getVenue() != null) {
                 listDto.setVenueName(concert.getSeatMap().getVenue().getName());
+                if (concert.getSeatMap().getVenue().getVenueAddress() != null) {
+                    listDto.setRegion(concert.getSeatMap().getVenue().getVenueAddress().getSido());
+                }
             }
             List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concert.getId());
             if (schedules != null && !schedules.isEmpty()) {

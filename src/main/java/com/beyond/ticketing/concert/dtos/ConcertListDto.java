@@ -23,6 +23,7 @@ public class ConcertListDto {
     private int ageLimit;
     private String thumImgUrl; // 공연 썸네일
     private String venueName;  // 공연장명
+    private String region;     // 지역 (sido 정보: 서울, 경기 등)
     private Integer scheduleCount; // 총 회차 수
     private LocalDateTime scheduleStartDate; // 첫 공연일
     private LocalDateTime scheduleEndDate;   // 마지막 공연일
