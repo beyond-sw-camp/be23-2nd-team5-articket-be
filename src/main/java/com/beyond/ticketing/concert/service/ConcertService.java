@@ -601,6 +601,7 @@ public class ConcertService {
                 .seatDetails(seatDetails)
                 .status(order.getStatus())
                 .venueName(order.getVenueName())
+                .concertUrl(order.getConcertUrl())
                 .build();
     }
 
