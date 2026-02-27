@@ -425,7 +425,7 @@ public class ConcertService {
                 .bookingEnd(s.getBookingEnd())
                 .status(s.getStatus())
                 .concertThumbImgUrl(s.getConcertThumbImgUrl())
-                .concertDetailImgUrls(s.getConcertDetailImgUrls())
+                .concertDetailImgUrls(new ArrayList<>(s.getConcertDetailImgUrls()))
                 .availabilityByGrade(availabilityByGrade)
                 .build();
     }
