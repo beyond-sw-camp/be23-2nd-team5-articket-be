@@ -16,6 +16,8 @@ public class ConcertDetailDto {
     private String title;
     private String description;
     private String category;
+    private String status;
+    private Long seatMapId;
     private String thumImgUrl;
     private VenueDto venue;
     private String priceRange;

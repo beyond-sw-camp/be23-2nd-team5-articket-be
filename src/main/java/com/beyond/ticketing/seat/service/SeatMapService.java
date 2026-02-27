@@ -17,6 +17,7 @@ import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.seat.repository.SeatSectionRepository;
 import com.beyond.ticketing.venue.domain.Venue;
 import com.beyond.ticketing.venue.repository.VenueRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -154,14 +155,27 @@ public class SeatMapService {
             throw new IllegalStateException("이미 게시된 배치도는 수정할 수 없습니다.");
         }
 
-        // 0. 스테이지 정보 업데이트
-        seatMap.updateStage(
-                layoutDto.getStageX(),
-                layoutDto.getStageY(),
-                layoutDto.getStageWidth(),
-                layoutDto.getStageHeight(),
-                layoutDto.getStageRotation()
-        );
+        // 0. 여러 stage 저장 (stages 배열이 있으면 stageListJson으로 저장)
+        if (layoutDto.getStages() != null && !layoutDto.getStages().isEmpty()) {
+            try {
+                String json = new ObjectMapper().writeValueAsString(layoutDto.getStages());
+                seatMap.updateStageList(json);
+                // 하위 호환: 첫 번째 stage를 단일 stage 필드에도 반영
+                VenueLayoutUpdateDto.StageItemDto first = layoutDto.getStages().get(0);
+                seatMap.updateStage(first.getX(), first.getY(), first.getWidth(), first.getHeight(), first.getRotation());
+            } catch (Exception e) {
+                throw new RuntimeException("stage 정보 저장 실패: " + e.getMessage());
+            }
+        } else {
+            // stages 배열 없음 → 기존 단일 stage 필드로 폴백
+            seatMap.updateStage(
+                    layoutDto.getStageX(),
+                    layoutDto.getStageY(),
+                    layoutDto.getStageWidth(),
+                    layoutDto.getStageHeight(),
+                    layoutDto.getStageRotation()
+            );
+        }
 
         // 0-1. 썸네일 업데이트
         if (layoutDto.getThumbnailUrl() != null) {

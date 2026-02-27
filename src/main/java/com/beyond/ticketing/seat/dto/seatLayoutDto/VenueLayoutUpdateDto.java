@@ -24,6 +24,21 @@ public class VenueLayoutUpdateDto {
     private Double stageHeight;
     private Double stageRotation;
 
+    // 여러 무대(stage) 목록 - 다중 stage 지원
+    private List<StageItemDto> stages;
+
     // 썸네일 이미지 데이터
     private String thumbnailUrl;
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class StageItemDto {
+        private Double x;
+        private Double y;
+        private Double width;
+        private Double height;
+        private Double rotation;
+        private String name;
+    }
 }

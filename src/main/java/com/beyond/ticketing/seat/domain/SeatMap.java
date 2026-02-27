@@ -67,6 +67,11 @@ public class SeatMap {
     @Builder.Default
     private Double stageRotation = 0.0;
 
+    // 여러 무대(stage) 정보 - JSON 배열로 저장
+    // ex: [{"x":100,"y":50,"width":300,"height":100,"rotation":0,"name":"STAGE 1"}]
+    @Column(columnDefinition = "TEXT")
+    private String stageListJson;
+
     // 배치도 썸네일 이미지 (Base64 or URL)
     @Column(columnDefinition = "LONGTEXT")
     private String thumbnailUrl;
@@ -89,6 +94,10 @@ public class SeatMap {
         if (width != null) this.stageWidth = width;
         if (height != null) this.stageHeight = height;
         if (rotation != null) this.stageRotation = rotation;
+    }
+
+    public void updateStageList(String json) {
+        this.stageListJson = json;
     }
 
     public void updateThumbnail(String thumbnailUrl) {

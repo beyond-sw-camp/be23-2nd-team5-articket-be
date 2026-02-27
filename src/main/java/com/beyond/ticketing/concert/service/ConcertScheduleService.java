@@ -101,6 +101,12 @@ public class ConcertScheduleService {
                 .venueName(seatMap.getVenue().getName())
                 .sections(sections)
                 .totalSeats(sections.stream().mapToInt(SeatSectionDto::getTotalSeats).sum())
+                .stageX(seatMap.getStageX())
+                .stageY(seatMap.getStageY())
+                .stageWidth(seatMap.getStageWidth())
+                .stageHeight(seatMap.getStageHeight())
+                .stageRotation(seatMap.getStageRotation())
+                .stageListJson(seatMap.getStageListJson())
                 .build();
     }
 
