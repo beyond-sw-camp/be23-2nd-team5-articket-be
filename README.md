@@ -1,9 +1,9 @@
-<p align="center", width=50%>	
-<img width="1920" height="1536" alt="정의 이미지" src="./asset/main.png" />
+<p align="center", width=50%>
+<img width="1520" height="740" alt="히어로" src="https://github.com/user-attachments/assets/308e71a1-be1b-4f3d-9ac6-abfac12d9179" />
 </p>
 
-> ‘SeatFlow(가명)’는 “좌석의 흐름을 끊김 없이 이어가다(Seat + Flow)”라는 의미를 담고 있습니다.
-관객이 공연을 둘러보고 **좌석 현황을 실시간**으로 확인한 뒤, <b>좌석 임시 확보(선점)</b>와 결제를 거쳐 예매를 확정할 수 있도록 설계된 공연 예매 플랫폼입니다. 
+> Articket은 관객이 공연을 둘러보고 **좌석 선점 현황을 실시간**으로 확인한 뒤, <b>좌석 임시 확보(선점)</b>와 결제를 거쳐 예매를 확정할 수 있도록 설계된 공연 예매 플랫폼입니다.
+> 관리자 드래그앤드롭 에디터로 좌석맵을 즉시 생성해, 개발자 하드코딩 없이 사용자와 완벽 동일한 경험을 제공합니다.
 
 ***
 
@@ -19,48 +19,52 @@
 </div>
 
 ***
-
 ## 프로젝트 개요
 
 ### 🔹 배경
-인기 공연/이벤트 예매는 오픈 직후 짧은 시간에 트래픽이 집중되며, 좌석 선택과 결제 과정에서 사용자가 혼선을 겪는 경우가 많습니다. 특히 좌석 상태가 빠르게 변하는 상황에서 “지금 보이는 좌석이 실제로 가능한지”를 확신하기 어렵고, 결제 지연/실패가 발생하면 확보한 좌석을 잃을 수 있다는 불안이 커집니다.
+인기 공연/이벤트 예매는 오픈 직후 짧은 시간에 트래픽이 집중되며, 좌석 선택과 결제 과정에서 사용자가 혼선을 겪는 경우가 많습니다. 특히 좌석 상태가 빠르게 변하는 상황에서 **"지금 보이는 좌석이 실제로 가능한지"**를 확신하기 어렵고, 결제 지연/실패가 발생하면 확보한 좌석을 잃을 수 있다는 불안이 커집니다.
 
-또한 새로고침 기반 갱신은 실시간성이 떨어질 뿐 아니라 불필요한 요청을 늘려 서버 부하를 키울 수 있습니다. 비회원에게 탐색 정보를 제한하는 방식은 로그인 강요로 이어져, 사용자가 충분히 비교·검토하기 전에 이탈하는 UX가 발생하기도 합니다.
+또한 새로고침 기반 갱신은 실시간성이 떨어질 뿐 아니라 불필요한 요청을 늘려 서버 부하를 키울 수 있습니다. **기존 플랫폼**은 **이미지 좌석맵 업로드 → 개발자가 영역별 좌석 좌표 하드코딩**해야 했고, 새로운 공연장 추가 시 **수일 배포 지연** + **프론트/백 재개발**이 불가피했습니다.
 
 ### 🔹 솔루션 개요
-SeatFlow는 위 문제를 해결하기 위해 “실시간 좌석 반영 → 좌석 임시 확보(선점) → 주문/결제 → 확정”을 하나의 일관된 흐름으로 연결한 공연 예매 플랫폼입니다.
+**Articket**은 **"실시간 좌석 반영 → 좌석 임시 확보(선점) → 주문/결제 → 확정"**을 하나의 일관된 흐름으로 연결한 공연 예매 플랫폼입니다.
 
 - 👀 **둘러보기 우선**: 비회원도 공연/회차/좌석 정보를 충분히 확인한 뒤 예매 단계에서 인증을 진행합니다.  
-- 💺 **임시 확보(선점)**: 좌석 선택 경쟁을 Redis TTL 기반의 임시 확보로 먼저 정리해 동시성 혼선을 줄입니다.  
+- 💺 **임시 확보(선점)**: 좌석 선택 경쟁을 **Redis TTL 기반 임시 확보**로 먼저 정리해 동시성 혼선을 줄입니다.  
 - 🧾 **안정적인 확정 처리**: 결제 요청을 큐에 적재하고 워커가 순차적으로 확정 처리해 결과 일관성을 확보합니다.  
-- 🔔 **실시간 반영**: WebSocket 구독으로 좌석 상태 변화를 즉시 전달해, 새로고침 없이 “현재 상태”를 신뢰할 수 있게 합니다.
+- 🔔 **실시간 반영**: **WebSocket 구독**으로 좌석 상태 변화를 즉시 전달해 새로고침 없이 **"현재 상태"를 신뢰**할 수 있게 합니다.  
+- 🎨 **동적 좌석맵 에디터**: **관리자가 드래그앤드롭으로 5분만에 좌석맵 설계 → 개발자 개입 없이 실시간 좌석 생성 → 사용자 동일 뷰 확인**. A/B/C석, 단층/2층, 스탠딩존 자유 배치.
+
+> **🚀 차별화**: **이미지 업로드 → 개발자 좌표 하드코딩** → **배포 대기** 대신, **관리자 에디터 저장 → 즉시 동적 생성 → 완벽 동일 경험**.
 
 ***
 
 ## 주요 기능
-<a href="https://ticket-service-fe.vercel.app/">🔗 [서비스 체험(Interactive Prototype)]</a> - 서비스 배포 시 제거될 예정입니다.<br/>
 <a href="https://www.figma.com/design/zUP4s1rnn62eMA5T0WlaEG/be23-2nd-team5?node-id=0-1&p=f">🔗 [디자인 프로토타입(Figma)]</a>
 
 ### 비인증 사용자(GUEST)
-> 로그인 없이 “둘러보기”만 가능한 사용자
+> 로그인 없이 **"둘러보기"**만 가능한 사용자  
 > 결제/선점/내정보는 불가 (입구에서 컷)
+
 - 탐색(공연/회차/좌석 조회)
 - 인증(회원가입/로그인)
 
 ### 인증 사용자(USER)
-> 좌석을 “선점 → 결제 → 확정”하는 실제 구매자
+> 좌석을 **"선점 → 결제 → 확정"**하는 실제 구매자  
 > 선점은 Redis TTL, 확정은 Kafka 워커 처리 기반
+
 - 내 정보
-- 좌석 선점(핵심)
+- **좌석 선점(핵심)**
 - 주문/결제(예약 확정)
-- WebSocket 실시간 좌석(구독)
+- **WebSocket 실시간 좌석(구독)**
 
 ### ORGANIZER 역할
-> 공연을 “기획하고 판매하는 사람”
-> 단, 플랫폼 자산(공연장, 좌석맵)은 수정 불가 (관리자쪽)
+> 공연을 **"기획하고 판매하는 사람"**  
+> 플랫폼 자산(공연장, 좌석맵)은 **읽기 전용** (관리자쪽)
+
 - 대시보드
 - 공연 생성 & 수정
-- 공연장 & 좌석맵 조회(읽기 전용)
+- **공연장 & 좌석맵 조회**
 - 회차 관리
 - 좌석 가격 관리
 - 정책 관리(선예매/할인)
@@ -68,9 +72,13 @@ SeatFlow는 위 문제를 해결하기 위해 “실시간 좌석 반영 → 좌
 - 로그 & 감사 조회(옵션)
 
 ### ADMIN 역할(플랫폼 운영자)
-> 플랫폼 자산(공연장/좌석맵), 보안/차단/레이트리밋, 감사 로그 등 “시스템 운영” 담당
-- 플랫폼 자산 관리(공연장/좌석맵)
+> **플랫폼 자산 + 보안/차단** 등 **"시스템 운영"** 담당
+
+- **플랫폼 자산 관리(공연장/좌석맵)**
+- **동적 좌석맵 에디터** (드래그앤드롭 → 실시간 생성)
 - 보안/차단/운영
+
+***
 
 ### **핵심 기술**
 | 사용 기술 | 설명 |
@@ -107,6 +115,108 @@ SeatFlow는 위 문제를 해결하기 위해 “실시간 좌석 반영 → 좌
 <p align="center"> 
 	<img width="2213" height="1067" alt="er-diagram" src="./asset/erd.png"/>
 </p>
+
+***
+
+## API 설계 문서
+<a href="https://documenter.getpostman.com/view/52251055/2sBXcHgy9C">🔗 [POSTMAN URL]</a>
+
+***
+
+## 테스트 계획 및 결과 보고서
+<details>
+<summary>홈화면</summary>
+<div markdown="1">
+	
+<img width="1330" height="1547" alt="Frame 4" src="https://github.com/user-attachments/assets/443f17d2-9d5d-4dea-8774-2dd32f3334d7" />
+
+</div>
+</details>
+
+<details>
+<summary>회원가입 - 일반사용자, 공연관리자</summary>
+<div markdown="1">
+	<img width="1330" height="886" alt="Frame 1" src="https://github.com/user-attachments/assets/f883c482-2352-4599-8e28-b2aba58fb0d8" />
+</div>
+</details>
+
+<details>
+<summary>회원가입 - 일반 로그인, SNS 로그인</summary>
+<div markdown="1">
+<img width="1330" height="760" alt="Frame 2" src="https://github.com/user-attachments/assets/131c94d4-4593-411a-be4b-85cd682159e1" />
+</div>
+</details>
+
+<details>
+<summary>[어드민관리자] 공연장 생성</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 8" src="https://github.com/user-attachments/assets/518f3454-e067-4e89-9c42-c689159441ab" />
+</div>
+</details>
+
+<details>
+<summary>[어드민관리자] 공연장별 좌석배치도 생성</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 10" src="https://github.com/user-attachments/assets/28036d48-3a96-42b4-9c5d-22143ed67bd7" />
+</div>
+</details>
+
+<details>
+<summary>[어드민관리자] 공연장별 좌석배치도 생성</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 10" src="https://github.com/user-attachments/assets/28036d48-3a96-42b4-9c5d-22143ed67bd7" />
+</div>
+</details>
+
+<details>
+<summary>[어드민관리자] 공연장 목록 조회</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 5" src="https://github.com/user-attachments/assets/57321257-f899-44bc-aea2-4a65e0d6ad3a" />
+</div>
+</details>
+
+<details>
+<summary>[공연관리자] 공연 생성</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 6" src="https://github.com/user-attachments/assets/e5e104e4-b7fd-452a-b7de-9ebb62a675dc" />
+</div>
+</details>
+
+<details>
+<summary>[공연관리자] 공연별 정책 생성 - 좌석별 가격, 할인 등</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 7" src="https://github.com/user-attachments/assets/6cf6d5ac-4c61-4040-9ac8-78ff7bdacac3" />
+</div>
+</details>
+
+<details>
+<summary>[공연관리자] 공연별 회차 생성</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 9" src="https://github.com/user-attachments/assets/888d4962-a0e1-4218-9d37-117fcac26cfb" />
+</div>
+</details>
+
+<details>
+<summary>[비회원] 공연 상세 조회</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 13" src="https://github.com/user-attachments/assets/8710d989-8cb1-401e-b79a-6fabce2e3315" />
+</div>
+</details>
+
+<details>
+<summary>[일반회원] 공연 회차별 좌석 선점</summary>
+<div markdown="1">
+<img width="1330" height="1048" alt="Frame 11" src="https://github.com/user-attachments/assets/c029084b-83ee-4c94-88a5-2fea7baf3cec" />
+</div>
+</details>
+
+<details>
+<summary>[일반회원] 선점좌석 결제 - 간편결제</summary>
+<div markdown="1">
+<img width="1330" height="780" alt="Frame 15" src="https://github.com/user-attachments/assets/7e40f82b-055c-4e57-8278-48c03949c8e2" />
+<img width="1330" height="780" alt="Frame 14" src="https://github.com/user-attachments/assets/cecc340b-7dc8-40b6-a80e-903bbab7a936" />
+</div>
+</details>
 
 ***
 
@@ -1143,15 +1253,9 @@ Kakao Map API를 통해 시각적인 위치 정보를 제공하고, 백엔드의
 
 ***
 
-## 계층 구조 설계
-
-***
-
-## 클래스 간 관계도
-
-***
-
 ## QA
+
+🔗 [QA 테스트 계획 및 결과 보고서 PDF](https://github.com/user-attachments/files/25598764/QA.pdf)
 
 ***
 

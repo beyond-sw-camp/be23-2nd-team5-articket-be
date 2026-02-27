@@ -157,7 +157,7 @@ public class MemberController {
         return memberService.findByEmail(email);
     }
     @GetMapping("/users/me/orders")
-    public Page<OrderDto> myOrders(@PageableDefault(size=10, sort="id", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal String email){
-        return memberService.orders(pageable,email);
+    public Page<OrderDto> myOrders(@PageableDefault(size=10, sort="id", direction = Sort.Direction.DESC) Pageable pageable, @RequestParam Integer period, @AuthenticationPrincipal String email){
+        return memberService.orders(pageable,period,email);
     }
 }
