@@ -11,4 +11,5 @@ import lombok.NoArgsConstructor;
 @Builder
 public class OrderSearchDto {
     private Long memberId;
+    private String schedule;
 }
