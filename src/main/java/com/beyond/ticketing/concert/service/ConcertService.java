@@ -7,7 +7,6 @@ import com.beyond.ticketing.concert.repository.ConcertPolicyRepository;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
 import com.beyond.ticketing.member.domain.Member;
-import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.seat.domain.*;
 import com.beyond.ticketing.venue.domain.Venue;
