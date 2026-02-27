@@ -26,6 +26,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -238,6 +239,7 @@ public class PaymentService {
         }
         return isPossible;
     }
+
     public Page<OrderDto> findAll(Pageable pageable, OrderSearchDto dto) {
         Specification<Ordering> specification = new Specification<Ordering>() {
             @Override
@@ -256,11 +258,15 @@ public class PaymentService {
                     Join<Seat, Object> scheduleJoin = seatJoin.join("schedule", JoinType.INNER);
                     predicateList.add(criteriaBuilder.equal(scheduleJoin.get("id"), dto.getSchedule()));
                 }
+                if (dto.getPeriod() != null) {
+                    LocalDateTime from = LocalDateTime.now().minusMonths(dto.getPeriod());
+                    predicateList.add(criteriaBuilder.greaterThanOrEqualTo(root.get("created_time"), from));
+                }
                 Predicate[] predicateArr = new Predicate[predicateList.size()];
                 for (int i = 0; i < predicateArr.length; i++) {
                     predicateArr[i] = predicateList.get(i);
                 }
-//                Predicate에는 검색조건들이 담길 것이고, 이 Predicate list를 한줄의 predicate로 조립.
+                //                Predicate에는 검색조건들이 담길 것이고, 이 Predicate list를 한줄의 predicate로 조립.
                 Predicate predicate = criteriaBuilder.and(predicateArr);
                 return predicate;
             }

@@ -12,4 +12,5 @@ import lombok.NoArgsConstructor;
 public class OrderSearchDto {
     private Long memberId;
     private String schedule;
+    private Integer period;
 }
