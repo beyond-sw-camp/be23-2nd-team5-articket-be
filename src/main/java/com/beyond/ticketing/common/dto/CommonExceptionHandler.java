@@ -28,6 +28,19 @@ public class CommonExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponseDto.fail(dto));
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiResponseDto<Void>> illegalStateException(IllegalStateException e) {
+        e.printStackTrace();
+
+        CommonErrorDto dto = CommonErrorDto.builder()
+                .status_code(400)
+                .code("COMMON_BAD_REQUEST")
+                .error_message(e.getMessage())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponseDto.fail(dto));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponseDto<Void>> illegalArgumentException(IllegalArgumentException e) {
         e.printStackTrace();
