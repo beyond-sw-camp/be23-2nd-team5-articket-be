@@ -116,6 +116,7 @@ public class PaymentService {
                 .concertUrl(order.getConcertUrl())
                 .amount(amount)
                 .seatDetails(dtoList)
+                .createdAt(order.getCreated_time().toString())
                 .status(order.getStatus())
                 .paymentId(payment == null ? null : payment.getPaymentId())
                 .build();
