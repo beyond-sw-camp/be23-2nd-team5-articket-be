@@ -266,7 +266,7 @@ public class PaymentService {
                 for (int i = 0; i < predicateArr.length; i++) {
                     predicateArr[i] = predicateList.get(i);
                 }
-                //                Predicate에는 검색조건들이 담길 것이고, 이 Predicate list를 한줄의 predicate로 조립.
+                // Predicate에는 검색조건들이 담길 것이고, 이 Predicate list를 한줄의 predicate로 조립.
                 Predicate predicate = criteriaBuilder.and(predicateArr);
                 return predicate;
             }

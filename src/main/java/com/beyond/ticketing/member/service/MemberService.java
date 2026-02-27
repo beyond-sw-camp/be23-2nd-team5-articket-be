@@ -169,9 +169,10 @@ public class MemberService {
                 .map(MemberDetailDto::fromEntity);
     }
 
-    public Page<OrderDto> orders(Pageable pageable, String email) {
+    public Page<OrderDto> orders(Pageable pageable, Integer period, String email) {
         MemberDetailDto member = findByEmail(email);
         OrderSearchDto searchDto = OrderSearchDto.builder()
+                .period(period)
                 .memberId(member.getId())
                 .build();
         return paymentService.findAll(pageable, searchDto);
