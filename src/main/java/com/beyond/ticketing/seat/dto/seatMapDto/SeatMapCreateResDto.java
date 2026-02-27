@@ -20,12 +20,15 @@ public class SeatMapCreateResDto {
     private Long venueId;
     private String thumbnailUrl;
 
-    // 스테이지(무대) 위치 정보 - 관리자 에디터 및 사용자 예매 화면 렌더링에 사용
+    // 스테이지(무대) 위치 정보 - 하위 호환용 단일 stage
     private Double stageX;
     private Double stageY;
     private Double stageWidth;
     private Double stageHeight;
     private Double stageRotation;
+
+    // 여러 무대(stage) JSON 배열 - 다중 stage 지원
+    private String stageListJson;
 
     public static SeatMapCreateResDto fromEntity(SeatMap seatMap){
         return SeatMapCreateResDto.builder()
@@ -40,6 +43,7 @@ public class SeatMapCreateResDto {
                 .stageWidth(seatMap.getStageWidth())
                 .stageHeight(seatMap.getStageHeight())
                 .stageRotation(seatMap.getStageRotation())
+                .stageListJson(seatMap.getStageListJson())
                 .build();
     }
 }
