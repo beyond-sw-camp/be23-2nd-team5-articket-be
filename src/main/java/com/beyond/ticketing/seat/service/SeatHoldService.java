@@ -2,6 +2,7 @@ package com.beyond.ticketing.seat.service;
 
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
+import com.beyond.ticketing.queue.service.QueueService;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.dto.SeatStatusMessageDto;
 import com.beyond.ticketing.seat.repository.SeatRepository;
@@ -25,16 +26,20 @@ public class SeatHoldService {
     private final MemberRepository memberRepository;
     private final StringRedisTemplate stringRedisTemplate;
     private final SimpMessagingTemplate simpMessagingTemplate;
+    private final QueueService queueService;
 
     @Value("${seat.hold.ttl:300}")
     private long seatHoldTtl;
 
     @Autowired
-    public SeatHoldService(SeatRepository seatRepository, MemberRepository memberRepository, StringRedisTemplate stringRedisTemplate, SimpMessagingTemplate simpMessagingTemplate) {
+    public SeatHoldService(SeatRepository seatRepository, MemberRepository memberRepository,
+                           StringRedisTemplate stringRedisTemplate, SimpMessagingTemplate simpMessagingTemplate,
+                           QueueService queueService) {
         this.seatRepository = seatRepository;
         this.memberRepository = memberRepository;
         this.stringRedisTemplate = stringRedisTemplate;
         this.simpMessagingTemplate = simpMessagingTemplate;
+        this.queueService = queueService;
     }
 
     // 좌석 선점
@@ -44,6 +49,10 @@ public class SeatHoldService {
                 .orElseThrow(() -> new EntityNotFoundException("등록되지 않은 이메일입니다."));
         Seat seat = seatRepository.findById(seatId)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 좌석입니다."));
+
+        // 대기열 게이트: 입장 허가된 사용자만 통과
+        Long scheduleId = seat.getSchedule().getId();
+        queueService.validateAdmission(member.getId(), scheduleId);
 
         /**
          * KEYS[1] seatKey      : "seat:hold:{seatId}:{memberId}"  - 리스너에서 만료 시 memberId 추출용
