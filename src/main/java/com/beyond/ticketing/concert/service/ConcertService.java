@@ -198,6 +198,8 @@ public class ConcertService {
                 .title(concert.getTitle())
                 .description("") // TODO: 엔티티에 필드 추가 필요 시 반영
                 .category(concert.getCategory() != null ? concert.getCategory().name() : "콘서트")
+                .status(concert.getStatus() != null ? concert.getStatus().name() : "DRAFT")
+                .seatMapId(concert.getSeatMap() != null ? concert.getSeatMap().getId() : null)
                 .thumImgUrl(concert.getThumImgUrl())
                 .venue(venueDto)
                 .priceRange(priceRange)
