@@ -56,5 +56,11 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
     // 회차별 등급별 가격 조회 (Distinct)
     @Query("SELECT DISTINCT s.seatDefinition.gradeDefault, s.price FROM Seat s WHERE s.schedule.id = :scheduleId")
     List<Object[]> findGradePricesByScheduleId(@Param("scheduleId") Long scheduleId);
+
+    // 회차별 등급별 잔여석 조회
+    @Query("SELECT s.seatDefinition.gradeDefault, COUNT(s) FROM Seat s " +
+            "WHERE s.schedule.id = :scheduleId AND s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.AVAILABLE " +
+            "GROUP BY s.seatDefinition.gradeDefault")
+    List<Object[]> countAvailableSeatsByGrade(@Param("scheduleId") Long scheduleId);
 }
 
