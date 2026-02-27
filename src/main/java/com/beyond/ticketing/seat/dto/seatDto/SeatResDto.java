@@ -40,6 +40,7 @@ public class SeatResDto {
     private String grade;
     private Long price;
     private SeatStatus status;
+    private Boolean isVisible;     // false: 통로/빈자리 (프론트에서 렌더링 제외)
 
     public static SeatResDto fromEntity(Seat seat) {
         SeatDefinition def = seat.getSeatDefinition();
@@ -66,6 +67,7 @@ public class SeatResDto {
                 .grade(def.getGradeDefault()) // 관리자가 정해둔 그 등급 명칭!
                 .price(seat.getPrice()) // 주최자가 매핑해둔 실제 가격!
                 .status(seat.getSeatStatus())
+                .isVisible(def.getIsVisible())
                 .build();
     }
 }

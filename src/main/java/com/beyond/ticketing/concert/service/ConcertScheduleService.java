@@ -13,10 +13,12 @@ import com.beyond.ticketing.seat.dto.seatDto.SeatResDto;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import com.beyond.ticketing.venue.domain.Venue;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -26,11 +28,13 @@ import java.util.stream.Collectors;
 public class ConcertScheduleService {
     private final ConcertScheduleRepository concertScheduleRepository;
     private final SeatRepository seatRepository;
+    private final StringRedisTemplate stringRedisTemplate;
 
     @Autowired
-    public ConcertScheduleService(ConcertScheduleRepository concertScheduleRepository, SeatRepository seatRepository) {
+    public ConcertScheduleService(ConcertScheduleRepository concertScheduleRepository, SeatRepository seatRepository, StringRedisTemplate stringRedisTemplate) {
         this.concertScheduleRepository = concertScheduleRepository;
         this.seatRepository = seatRepository;
+        this.stringRedisTemplate = stringRedisTemplate;
     }
 
     /* ******************* COMMON ******************* */
@@ -53,7 +57,7 @@ public class ConcertScheduleService {
                 .bookingEnd(schedule.getBookingEnd())
                 .status(schedule.getStatus())
                 .concertThumbImgUrl(schedule.getConcertThumbImgUrl())
-                .concertDetailImgUrls(schedule.getConcertDetailImgUrls())
+                .concertDetailImgUrls(new ArrayList<>(schedule.getConcertDetailImgUrls()))
                 .createdAt(schedule.getCreatedAt())
                 .updatedAt(schedule.getUpdatedAt())
                 // 연관 정보
@@ -111,9 +115,19 @@ public class ConcertScheduleService {
         // 2. 해당 스케줄의 모든 좌석을 N+1 없이 한 번에 조회
         List<Seat> seats = seatRepository.findByScheduleIdWithDetails(scheduleId);
 
-        // 3. DTO로 변환하여 반환
+        // 3. DTO로 변환 + Redis 선점 상태 오버라이드
         return seats.stream()
-                .map(SeatResDto::fromEntity)
+                .map(seat -> {
+                    SeatResDto dto = SeatResDto.fromEntity(seat);
+                    // DB 상태가 AVAILABLE이더라도 Redis에 선점 키가 있으면 HELD 처리
+                    if (dto.getStatus() == SeatStatus.AVAILABLE) {
+                        String takenKey = "seat:taken:" + seat.getId();
+                        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(takenKey))) {
+                            dto.setStatus(SeatStatus.HELD);
+                        }
+                    }
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
 
