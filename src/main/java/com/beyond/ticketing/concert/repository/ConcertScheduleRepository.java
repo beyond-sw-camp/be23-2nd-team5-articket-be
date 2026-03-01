@@ -1,7 +1,6 @@
 package com.beyond.ticketing.concert.repository;
 
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
-import com.beyond.ticketing.concert.domain.ConcertScheduleStatus;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -66,6 +65,4 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
     @Query("SELECT cs FROM ConcertSchedule cs WHERE cs.concert.id = :concertId ORDER BY cs.playTime ASC")
     List<ConcertSchedule> findByConcertId(@Param("concertId") Long concertId);
 
-    // 대기열 스케줄러: 특정 상태의 모든 회차 조회
-    List<ConcertSchedule> findByStatus(ConcertScheduleStatus status);
 }
