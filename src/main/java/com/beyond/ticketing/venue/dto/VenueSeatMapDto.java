@@ -8,7 +8,10 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Data @AllArgsConstructor @NoArgsConstructor @Builder
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
 public class VenueSeatMapDto {
     private Long id;
     private String name; // 배치도 이름 (콘서트형, VIP확장형)
@@ -16,12 +19,13 @@ public class VenueSeatMapDto {
     private Integer totalSeats; // 전체 섹션 좌석수 합계
     private String venueName;
     private SeatMapStatus seatMapStatus;
-    
+    private String thumbnailUrl; // 배치도 썸네일 이미지
+
     public static VenueSeatMapDto fromEntity(SeatMap seatMap) {
         int totalSeats = seatMap.getSectionList().stream()
                 .mapToInt(SeatSection::getTotalSeats)
                 .sum();
-                
+
         return VenueSeatMapDto.builder()
                 .id(seatMap.getId())
                 .name(seatMap.getName())
@@ -29,6 +33,7 @@ public class VenueSeatMapDto {
                 .totalSeats(totalSeats)
                 .venueName(seatMap.getVenue().getName())
                 .seatMapStatus(seatMap.getSeatMapStatus())
+                .thumbnailUrl(seatMap.getThumbnailUrl())
                 .build();
     }
 }
