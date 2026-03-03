@@ -76,12 +76,10 @@ public class SeatMap {
     @Column(columnDefinition = "LONGTEXT")
     private String thumbnailUrl;
 
-    public void addSection(SeatSection section) {
-        sectionList.add(section);
-    }
 
-    public void updateName(SeatMapUpdateDto dto){
-        this.name = dto.getName();
+    public void updateNameAndVersion(String name, Long version) {
+        this.name = name;
+        this.version = version;
     }
 
     public void updateStatus(SeatMapStatus status){
@@ -102,5 +100,21 @@ public class SeatMap {
 
     public void updateThumbnail(String thumbnailUrl) {
         this.thumbnailUrl = thumbnailUrl;
+    }
+
+
+    /**
+     *  관리자 - 배치도 관리 - 각 배치도의 행/열, 섹션수 계산용
+     */
+    public int getTotalRow() {
+        return sectionList.stream().mapToInt(SeatSection::getTotalRow).max().orElse(0);
+    }
+
+    public int getTotalCol() {
+        return sectionList.stream().mapToInt(SeatSection::getSeatsPerRow).max().orElse(0);
+    }
+
+    public int getSectionCount() {
+        return sectionList.size();
     }
 }
