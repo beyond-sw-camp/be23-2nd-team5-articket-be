@@ -33,14 +33,14 @@ public interface SeatMapRepository extends JpaRepository<SeatMap,Long> {
     // 상태값으로 배치도 목록 조회 (추후 활용, 미사용중)
     List<SeatMap> findBySeatMapStatus(SeatMapStatus status);
 
-    // 일반 사용자용: PUBLISHED 상태만
-    @EntityGraph(attributePaths = {"venue", "sectionList"}) // N+1 방지
+    // 일반 사용자용: PUBLISHED 상태만 (sectionList 제거 -> Batch Fetch로 해결)
+    @EntityGraph(attributePaths = {"venue"}) // N+1 방지
     @Query("SELECT s FROM SeatMap s WHERE s.venue.id = :venueId " +
             "AND s.seatMapStatus = 'PUBLISHED'")
     Page<SeatMap> findActiveByVenueId(@Param("venueId") Long venueId, Pageable pageable);
 
-    // 관리자용: DRAFT/PUBLISHED/ARCHIVED 모든 상태 조회
-    @EntityGraph(attributePaths = {"venue", "sectionList"})
+    // 관리자용: DRAFT/PUBLISHED/ARCHIVED 모든 상태 조회 (sectionList 제거 -> Batch Fetch로 해결)
+    @EntityGraph(attributePaths = {"venue"})
     @Query("SELECT s FROM SeatMap s WHERE s.venue.id = :venueId ORDER BY s.version ASC")
     Page<SeatMap> findAllByVenueId(@Param("venueId") Long venueId, Pageable pageable);
 
