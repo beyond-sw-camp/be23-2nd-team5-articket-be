@@ -100,7 +100,13 @@ public class SeatMapService {
             throw new IllegalStateException("PUBLISHED 상태인 배치도는 수정할 수 없습니다.");
         }
 
-        seatMap.updateName(dto);
+        // 이름만 변경된 경우니 버전 재계산 및 업데이트
+        if (dto.getName() != null && !dto.getName().equals(seatMap.getName())) {
+            Long maxVersion = seatMapRepository.findMaxVersionByVenueIdAndName(
+                    seatMap.getVenue().getId(), dto.getName());
+            Long newVersion = (maxVersion == null) ? 1 : maxVersion + 1;
+            seatMap.updateNameAndVersion(dto.getName(), newVersion);
+        }
     }
 
     /**

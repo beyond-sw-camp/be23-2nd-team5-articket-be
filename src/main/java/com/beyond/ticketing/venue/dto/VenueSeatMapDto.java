@@ -21,6 +21,11 @@ public class VenueSeatMapDto {
     private SeatMapStatus seatMapStatus;
     private String thumbnailUrl; // 배치도 썸네일 이미지
 
+
+    private Integer rowCount;   // 관리자 - 배치도 관리 - 각 배치도의 행/열, 섹션수 계산용
+    private Integer colCount;
+    private Integer sectionCount;
+
     public static VenueSeatMapDto fromEntity(SeatMap seatMap) {
         int totalSeats = seatMap.getSectionList().stream()
                 .mapToInt(SeatSection::getTotalSeats)
@@ -34,6 +39,9 @@ public class VenueSeatMapDto {
                 .venueName(seatMap.getVenue().getName())
                 .seatMapStatus(seatMap.getSeatMapStatus())
                 .thumbnailUrl(seatMap.getThumbnailUrl())
+                .rowCount(seatMap.getTotalRow())
+                .colCount(seatMap.getTotalCol())
+                .sectionCount(seatMap.getSectionCount())
                 .build();
     }
 }
