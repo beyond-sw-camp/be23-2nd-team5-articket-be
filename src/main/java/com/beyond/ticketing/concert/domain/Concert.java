@@ -6,6 +6,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.Formula;
 
+import java.time.LocalDateTime;
+
 @Entity
 @AllArgsConstructor
 @NoArgsConstructor
@@ -47,10 +49,10 @@ public class Concert {
     private Long bookingCount;
 
     @Formula("(SELECT MIN(cs.play_time) FROM concert_schedule cs WHERE cs.concert_id = id)")
-    private java.time.LocalDateTime scheduleStartDate;
+    private LocalDateTime scheduleStartDate;
 
     @Formula("(SELECT MAX(cs.play_time) FROM concert_schedule cs WHERE cs.concert_id = id)")
-    private java.time.LocalDateTime scheduleEndDate;
+    private LocalDateTime scheduleEndDate;
 
     public void publish() {
         if (this.status == ConcertStatus.PUBLISHED) {
