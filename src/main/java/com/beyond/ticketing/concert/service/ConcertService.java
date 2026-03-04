@@ -80,32 +80,51 @@ public class ConcertService {
             List<Predicate> predicates = new ArrayList<>();
 
             if (dto != null) {
+                // 키워드 검색 (제목)
                 if (dto.getKeyword() != null && !dto.getKeyword().isBlank()) {
                     predicates.add(cb.like(root.get("title"), "%" + dto.getKeyword().trim() + "%"));
                 }
 
+                // 단일 카테고리 필터링 (category 파라미터)
+                if (dto.getCategory() != null && !dto.getCategory().isBlank()) {
+                    try {
+                        predicates.add(cb.equal(root.get("category"), ConcertCategory.valueOf(dto.getCategory().toUpperCase().trim())));
+                    } catch (IllegalArgumentException ignored) {}
+                }
+
+                // 다중 카테고리 필터링 (기존 지원 유지)
                 if (dto.getCategories() != null && !dto.getCategories().isEmpty()) {
                     List<ConcertCategory> catList = dto.getCategories().stream()
                             .map(c -> ConcertCategory.valueOf(c.toUpperCase().trim()))
                             .collect(Collectors.toList());
                     predicates.add(root.get("category").in(catList));
-                } else if (dto.getCategory() != null && !dto.getCategory().isBlank()) {
-                    predicates.add(cb.equal(root.get("category"), ConcertCategory.valueOf(dto.getCategory().toUpperCase().trim())));
                 }
 
-                // status 필터 (정확일치) - status가 enum이면 타입 맞춰 변환 필요
+                // status 필터 처리 (회차 기준 필터링)
                 if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
-                    if (dto.getStatus().equalsIgnoreCase("UPCOMING")) {
-                        // UPCOMING: 첫 공연일이 현재시간보다 이후인 것
-                        predicates.add(cb.greaterThan(root.get("scheduleStartDate"), LocalDateTime.now()));
-                    } else {
-                        predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
+                    String statusStr = dto.getStatus().toUpperCase().trim();
+                    try {
+                        // 입력받은 status 문자열이 ConcertScheduleStatus에 존재하는지 확인
+                        ConcertScheduleStatus targetStatus = ConcertScheduleStatus.valueOf(statusStr);
+
+                        // EXISTS 서브쿼리 사용: 해당 상태를 가진 회차가 하나라도 존재하는 공연 필터링
+                        Subquery<Long> subquery = query.subquery(Long.class);
+                        Root<ConcertSchedule> scheduleRoot = subquery.from(ConcertSchedule.class);
+                        subquery.select(scheduleRoot.get("concert").get("id"))
+                                .where(cb.and(
+                                        cb.equal(scheduleRoot.get("concert").get("id"), root.get("id")),
+                                        cb.equal(scheduleRoot.get("status"), targetStatus)
+                                ));
+                        predicates.add(cb.exists(subquery));
+                    } catch (IllegalArgumentException ignored) {
+                        // 잘못된 status 값은 무시
                     }
                 }
 
+                // 지역(Venue/Address) 필터링
                 if (dto.getRegions() != null && !dto.getRegions().isEmpty()) {
                     List<Predicate> regionPredicates = new ArrayList<>();
-                    Join<Object, Object> seatMapJoin = root.join("seatMap", JoinType.LEFT);
+                    Join<Concert, Object> seatMapJoin = root.join("seatMap", JoinType.LEFT);
                     Join<Object, Object> venueJoin = seatMapJoin.join("venue", JoinType.LEFT);
                     Join<Object, Object> addressJoin = venueJoin.join("venueAddress", JoinType.LEFT);
 
@@ -116,44 +135,22 @@ public class ConcertService {
                     predicates.add(cb.or(regionPredicates.toArray(new Predicate[0])));
                 }
 
+                // 기간 필터링
                 if (dto.getFilterStartDate() != null || dto.getFilterEndDate() != null) {
                     LocalDateTime fStart = dto.getFilterStartDate() != null ? dto.getFilterStartDate() : LocalDateTime.of(1900, 1, 1, 0, 0);
                     LocalDateTime fEnd = dto.getFilterEndDate() != null ? dto.getFilterEndDate() : LocalDateTime.of(2100, 12, 31, 23, 59);
 
-                    Subquery<Long> subquery = query.subquery(Long.class);
-                    Root<ConcertSchedule> scheduleRoot = subquery.from(ConcertSchedule.class);
-                    subquery.select(scheduleRoot.get("concert").get("id"))
-                            .where(cb.and(
-                                    cb.equal(scheduleRoot.get("concert").get("id"), root.get("id")),
-                                    cb.greaterThanOrEqualTo(scheduleRoot.get("playTime"), fStart),
-                                    cb.lessThanOrEqualTo(scheduleRoot.get("playTime"), fEnd)
-                            ));
-                    predicates.add(cb.exists(subquery));
+                    predicates.add(cb.and(
+                            cb.greaterThanOrEqualTo(root.get("scheduleStartDate"), fStart),
+                            cb.lessThanOrEqualTo(root.get("scheduleEndDate"), fEnd)
+                    ));
                 }
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
         Page<Concert> concertPage = concertRepository.findAll(spec, pageable);
-
-        return concertPage.map(concert -> {
-            ConcertListDto listDto = ConcertListDto.fromEntity(concert);
-            if (concert.getSeatMap() != null && concert.getSeatMap().getVenue() != null) {
-                listDto.setVenueName(concert.getSeatMap().getVenue().getName());
-                if (concert.getSeatMap().getVenue().getVenueAddress() != null) {
-                    listDto.setRegion(concert.getSeatMap().getVenue().getVenueAddress().getSido());
-                }
-            }
-            List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concert.getId());
-            if (schedules != null && !schedules.isEmpty()) {
-                listDto.setScheduleCount(schedules.size());
-                listDto.setScheduleStartDate(schedules.stream().map(ConcertSchedule::getPlayTime).min(LocalDateTime::compareTo).orElse(null));
-                listDto.setScheduleEndDate(schedules.stream().map(ConcertSchedule::getPlayTime).max(LocalDateTime::compareTo).orElse(null));
-            } else {
-                listDto.setScheduleCount(0);
-            }
-            return listDto;
-        });
+        return concertPage.map(ConcertListDto::fromEntity);
     }
 
     // 공연 상세조회
