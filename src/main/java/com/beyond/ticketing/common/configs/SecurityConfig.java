@@ -64,6 +64,8 @@ public class SecurityConfig {
                                 "/venues", "/venues/**",
                                 "/performers", "/performers/**",
                                 "/schedules/**",
+                                "/promotions", "/promotions/**",
+                                "/user-concerts/reviews/best",
                                 "/user-concerts/*/stats", "/user-concerts/*/reviews",
                                 "/ws-seatHold/**"
 
