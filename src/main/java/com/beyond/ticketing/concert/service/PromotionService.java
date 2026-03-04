@@ -39,6 +39,7 @@ public class PromotionService {
                 .map(p -> PromotionListDto.builder()
                         .id(p.getId())
                         .mainBannerUrl(p.getMainBannerUrl())
+                        .detailImageUrl(p.getDetailImageUrl())
                         .displayOrder(p.getDisplayOrder())
                         .build())
                 .collect(Collectors.toList());

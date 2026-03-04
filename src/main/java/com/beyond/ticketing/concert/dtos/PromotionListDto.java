@@ -12,5 +12,6 @@ import lombok.NoArgsConstructor;
 public class PromotionListDto {
     private Long id;
     private String mainBannerUrl;
+    private String detailImageUrl;
     private Integer displayOrder;
 }
