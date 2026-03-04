@@ -9,67 +9,59 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@AllArgsConstructor
-@NoArgsConstructor
-@Builder
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class ConcertListDto {
-    // [응답 필드]
+    // --- 응답 데이터 (프론트 노출용) ---
     private Long id;
     private String title;
-    private String name; // title 대체 필드
     private String category;
     private String status;
-    private int ageLimit;
-    private String thumImgUrl; // 공연 썸네일
-    private String venueName;  // 공연장명
-    private String region;     // 지역 (sido 정보: 서울, 경기 등)
-    private Integer scheduleCount; // 총 회차 수
-    private LocalDateTime scheduleStartDate; // 첫 공연일
-    private LocalDateTime scheduleEndDate;   // 마지막 공연일
-    private Long likeCount;
-    private Long reviewCount;
-    private Long bookingCount;
-    private ConcertMemberResDto concertMemberResDto;
-    private ConcertSeatMapResDto concertSeatMapResDto;
+    private String thumImgUrl;
+    private String venueName;
+    private String region;              // 지역 (서울, 부산 등)
+    private LocalDateTime scheduleStartDate;
+    private LocalDateTime scheduleEndDate;
+    private Integer scheduleCount;      // 총 회차 수
+    private Long bookingCount;          // 예매수 (인기순 정렬용)
+    private Long reviewCount;           // 리뷰수
+    private Long likeCount;             // 좋아요수
+    private Integer ageLimit;           // 관람연령
 
-    // [요청/필터 파라미터]
-    private String keyword;           // 검색어 (title)
-    private List<String> categories;  // 다중 장르
-    private List<String> regions;     // 다중 지역
-    private LocalDateTime filterStartDate; // 필터 시작일
-    private LocalDateTime filterEndDate;   // 필터 종료일
+    // --- 요청 파라미터 (검색/필터용) ---
+    private String keyword;
+    private List<String> categories;
+    private List<String> regions;
+    private LocalDateTime filterStartDate;
+    private LocalDateTime filterEndDate;
 
     public static ConcertListDto fromEntity(Concert concert) {
-        if (concert == null) return null;
+        String venueName = null;
+        String region = null;
+        
+        if (concert.getSeatMap() != null && concert.getSeatMap().getVenue() != null) {
+            venueName = concert.getSeatMap().getVenue().getName();
+            if (concert.getSeatMap().getVenue().getVenueAddress() != null) {
+                region = concert.getSeatMap().getVenue().getVenueAddress().getSido();
+            }
+        }
 
         return ConcertListDto.builder()
                 .id(concert.getId())
                 .title(concert.getTitle())
-                .name(concert.getTitle())
                 .category(concert.getCategory() != null ? concert.getCategory().name() : null)
-                .status(concert.getStatus() != null ? concert.getStatus().toString() : null)
-                .ageLimit(concert.getAgeLimit())
+                .status(concert.getStatus() != null ? concert.getStatus().name() : null)
                 .thumImgUrl(concert.getThumImgUrl())
+                .venueName(venueName)
+                .region(region)
                 .scheduleStartDate(concert.getScheduleStartDate())
                 .scheduleEndDate(concert.getScheduleEndDate())
-                .likeCount(concert.getLikeCount())
-                .reviewCount(concert.getReviewCount())
-                .bookingCount(concert.getBookingCount())
-                .concertMemberResDto(
-                        concert.getMember() == null ? null :
-                                ConcertMemberResDto.builder()
-                                        .id(concert.getMember().getId())
-                                        .name(concert.getMember().getName())
-                                        .build()
-                )
-                .concertSeatMapResDto(
-                        concert.getSeatMap() == null ? null :
-                                ConcertSeatMapResDto.builder()
-                                        .id(concert.getSeatMap().getId())
-                                        .version(concert.getSeatMap().getVersion())
-                                        .build()
-                )
+                .bookingCount(concert.getBookingCount() != null ? concert.getBookingCount() : 0L)
+                .reviewCount(concert.getReviewCount() != null ? concert.getReviewCount() : 0L)
+                .likeCount(concert.getLikeCount() != null ? concert.getLikeCount() : 0L)
+                .ageLimit(concert.getAgeLimit())
                 .build();
     }
 }
