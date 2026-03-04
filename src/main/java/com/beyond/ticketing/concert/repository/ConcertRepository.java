@@ -6,10 +6,14 @@ import com.beyond.ticketing.member.domain.Member;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import com.beyond.ticketing.concert.domain.ConcertCategory;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
@@ -31,5 +35,34 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
 
     // SeatMapService.updateStatus 검증 로직용 (추가됨)
     boolean existsBySeatMapId(Long seatMapId);
+
+    @Query("SELECT c, COUNT(od.id) as count " +
+           "FROM OrderDetail od " +
+           "JOIN od.order o " +
+           "JOIN od.seat s " +
+           "JOIN s.schedule cs " +
+           "JOIN cs.concert c " +
+           "WHERE o.created_time BETWEEN :start AND :end " +
+           "AND (:category IS NULL OR c.category = :category) " +
+           "AND c.status = com.beyond.ticketing.concert.domain.ConcertStatus.PUBLISHED " +
+           "GROUP BY c.id " +
+           "ORDER BY count DESC")
+    Page<Object[]> findRanking(@Param("start") LocalDateTime start,
+                                @Param("end") LocalDateTime end,
+                                @Param("category") ConcertCategory category,
+                                Pageable pageable);
+
+    @Query("SELECT COUNT(od.id) " +
+           "FROM OrderDetail od " +
+           "JOIN od.order o " +
+           "JOIN od.seat s " +
+           "JOIN s.schedule cs " +
+           "JOIN cs.concert c " +
+           "WHERE o.created_time BETWEEN :start AND :end " +
+           "AND (:category IS NULL OR c.category = :category) " +
+           "AND c.status = com.beyond.ticketing.concert.domain.ConcertStatus.PUBLISHED")
+    Long getTotalBookingCount(@Param("start") LocalDateTime start,
+                              @Param("end") LocalDateTime end,
+                              @Param("category") ConcertCategory category);
 
 }
