@@ -1,5 +1,7 @@
 package com.beyond.ticketing.seat.service;
 
+import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.seat.domain.SeatDefinition;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import com.beyond.ticketing.seat.domain.SeatMapStatus;
@@ -34,6 +36,7 @@ public class SeatMapService {
     private final SeatSectionService seatSectionService;
     private final SeatDefinitionRepository seatDefinitionRepository;
     private final SeatSectionRepository seatSectionRepository;
+    private final ConcertRepository concertRepository;
 
 
     @Autowired
@@ -42,12 +45,13 @@ public class SeatMapService {
             VenueRepository venueRepository,
             SeatSectionService seatSectionService,
             SeatDefinitionRepository seatDefinitionRepository,
-            SeatSectionRepository seatSectionRepository) {
+            SeatSectionRepository seatSectionRepository, ConcertRepository concertRepository) {
         this.seatMapRepository = seatMapRepository;
         this.venueRepository = venueRepository;
         this.seatSectionService = seatSectionService;
         this.seatDefinitionRepository = seatDefinitionRepository;
         this.seatSectionRepository = seatSectionRepository;
+        this.concertRepository = concertRepository;
     }
 
     /**
@@ -116,13 +120,19 @@ public class SeatMapService {
         SeatMap seatMap = seatMapRepository.findById(seatMapId)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 배치도 입니다."));
 
-        // 섹션 있어야만 PUBLISHED 가능
+        // 좌석배치도의 구역(섹션)이 있어야만 PUBLISHED 가능
         if (status == SeatMapStatus.PUBLISHED) {
             List<SeatSection> sections = seatSectionService.findSectionsBySeatMapId(seatMapId);
             if (sections.isEmpty()) {
                 throw new IllegalStateException("섹션이 없는 배치도는 PUBLISHED 상태로 변경할 수 없습니다.");
             }
         }
+
+        // 콘서트에 연결되어 있는지 확인 (콘서트 연결되어 있으면 배치도 상태 변경 불가)
+        if (concertRepository.existsBySeatMapId(seatMapId)) {
+            throw new IllegalStateException("이미 공연에 연결된 배치도는 상태를 변경할 수 없습니다.");
+        }
+
         seatMap.updateStatus(status);
     }
 
