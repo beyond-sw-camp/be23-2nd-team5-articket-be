@@ -7,9 +7,13 @@ import com.beyond.ticketing.concert.dtos.PromotionListDto;
 import com.beyond.ticketing.concert.dtos.PromotionUpdateDto;
 import com.beyond.ticketing.concert.repository.PromotionRepository;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -18,9 +22,9 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -34,15 +38,22 @@ public class PromotionService {
     private String bucket;
 
     @Transactional(readOnly = true)
-    public List<PromotionListDto> findAll() {
-        return promotionRepository.findAllByOrderByDisplayOrderAsc().stream()
-                .map(p -> PromotionListDto.builder()
-                        .id(p.getId())
-                        .mainBannerUrl(p.getMainBannerUrl())
-                        .detailImageUrl(p.getDetailImageUrl())
-                        .displayOrder(p.getDisplayOrder())
-                        .build())
-                .collect(Collectors.toList());
+    public Page<PromotionListDto> findAll(Pageable pageable, PromotionListDto dto) {
+        Specification<Promotion> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (dto != null && dto.getKeyword() != null && !dto.getKeyword().isBlank()) {
+                predicates.add(cb.like(root.get("title"), "%" + dto.getKeyword().trim() + "%"));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return promotionRepository.findAll(spec, pageable).map(p -> PromotionListDto.builder()
+                .id(p.getId())
+                .title(p.getTitle())
+                .mainBannerUrl(p.getMainBannerUrl())
+                .detailImageUrl(p.getDetailImageUrl())
+                .displayOrder(p.getDisplayOrder())
+                .build());
     }
 
     @Transactional(readOnly = true)

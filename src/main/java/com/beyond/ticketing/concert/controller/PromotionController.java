@@ -5,24 +5,33 @@ import com.beyond.ticketing.concert.dtos.PromotionDetailDto;
 import com.beyond.ticketing.concert.dtos.PromotionListDto;
 import com.beyond.ticketing.concert.dtos.PromotionUpdateDto;
 import com.beyond.ticketing.concert.service.PromotionService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/promotions")
-@RequiredArgsConstructor
 public class PromotionController {
     private final PromotionService promotionService;
 
+    @Autowired
+    public PromotionController(PromotionService promotionService) {
+        this.promotionService = promotionService;
+    }
+
     @GetMapping("")
-    public ResponseEntity<List<PromotionListDto>> findAll() {
-        return ResponseEntity.ok(promotionService.findAll());
+    public ResponseEntity<Page<PromotionListDto>> findAll(
+            @PageableDefault(size = 10, sort = "displayOrder", direction = Sort.Direction.ASC) Pageable pageable,
+            @ModelAttribute PromotionListDto dto
+    ) {
+        return ResponseEntity.ok(promotionService.findAll(pageable, dto));
     }
 
     @GetMapping("/{id}")
