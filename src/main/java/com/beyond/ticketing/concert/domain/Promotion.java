@@ -15,8 +15,10 @@ public class Promotion {
 
     private String title;
 
+    @Column(length = 2000)
     private String mainBannerUrl;
 
+    @Column(length = 2000)
     private String detailImageUrl;
 
     private Integer displayOrder;
