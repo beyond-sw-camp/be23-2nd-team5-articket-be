@@ -31,15 +31,24 @@ public class PromotionController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("")
-    public ResponseEntity<Long> create(@ModelAttribute PromotionCreateDto dto) {
-        Long id = promotionService.create(dto).getId();
+    public ResponseEntity<Long> create(
+            @RequestPart("promotion") PromotionCreateDto dto,
+            @RequestPart(value = "mainBannerImage", required = false) MultipartFile mainBannerImage,
+            @RequestPart(value = "detailImage", required = false) MultipartFile detailImage
+    ) {
+        Long id = promotionService.create(dto, mainBannerImage, detailImage).getId();
         return ResponseEntity.status(HttpStatus.CREATED).body(id);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
-    @PatchMapping("/{id}")
-    public ResponseEntity<Void> update(@PathVariable Long id, @ModelAttribute PromotionUpdateDto dto) {
-        promotionService.update(id, dto);
+    @PostMapping("/{id}/update") // PATCH 대신 POST 사용 권장 (Multipart 호환성)
+    public ResponseEntity<Void> update(
+            @PathVariable Long id,
+            @RequestPart("promotion") PromotionUpdateDto dto,
+            @RequestPart(value = "mainBannerImage", required = false) MultipartFile mainBannerImage,
+            @RequestPart(value = "detailImage", required = false) MultipartFile detailImage
+    ) {
+        promotionService.update(id, dto, mainBannerImage, detailImage);
         return ResponseEntity.ok().build();
     }
 

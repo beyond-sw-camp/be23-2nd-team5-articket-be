@@ -56,15 +56,15 @@ public class PromotionService {
                 .build();
     }
 
-    public Promotion create(PromotionCreateDto dto) {
+    public Promotion create(PromotionCreateDto dto, MultipartFile mainBannerImage, MultipartFile detailImage) {
         String mainBannerUrl = null;
         String detailImageUrl = null;
 
-        if (dto.getMainBannerImage() != null && !dto.getMainBannerImage().isEmpty()) {
-            mainBannerUrl = uploadS3Image(dto.getMainBannerImage(), "promotion/banner");
+        if (mainBannerImage != null && !mainBannerImage.isEmpty()) {
+            mainBannerUrl = uploadS3Image(mainBannerImage, "promotion/banner");
         }
-        if (dto.getDetailImage() != null && !dto.getDetailImage().isEmpty()) {
-            detailImageUrl = uploadS3Image(dto.getDetailImage(), "promotion/detail");
+        if (detailImage != null && !detailImage.isEmpty()) {
+            detailImageUrl = uploadS3Image(detailImage, "promotion/detail");
         }
 
         Promotion promotion = Promotion.builder()
@@ -76,18 +76,18 @@ public class PromotionService {
         return promotionRepository.save(promotion);
     }
 
-    public void update(Long id, PromotionUpdateDto dto) {
+    public void update(Long id, PromotionUpdateDto dto, MultipartFile mainBannerImage, MultipartFile detailImage) {
         Promotion promotion = promotionRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("프로모션을 찾을 수 없습니다."));
 
         String mainBannerUrl = promotion.getMainBannerUrl();
         String detailImageUrl = promotion.getDetailImageUrl();
 
-        if (dto.getMainBannerImage() != null && !dto.getMainBannerImage().isEmpty()) {
-            mainBannerUrl = uploadS3Image(dto.getMainBannerImage(), "promotion/banner");
+        if (mainBannerImage != null && !mainBannerImage.isEmpty()) {
+            mainBannerUrl = uploadS3Image(mainBannerImage, "promotion/banner");
         }
-        if (dto.getDetailImage() != null && !dto.getDetailImage().isEmpty()) {
-            detailImageUrl = uploadS3Image(dto.getDetailImage(), "promotion/detail");
+        if (detailImage != null && !detailImage.isEmpty()) {
+            detailImageUrl = uploadS3Image(detailImage, "promotion/detail");
         }
 
         promotion.updatePromotion(dto.getTitle(), mainBannerUrl, detailImageUrl, dto.getDisplayOrder());
