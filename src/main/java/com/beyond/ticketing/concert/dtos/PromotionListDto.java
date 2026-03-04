@@ -11,6 +11,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class PromotionListDto {
     private Long id;
+    private String title;
     private String mainBannerUrl;
+    private String detailImageUrl;
     private Integer displayOrder;
+
+    // 검색용 필드
+    private String keyword;
 }
