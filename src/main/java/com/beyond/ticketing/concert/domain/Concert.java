@@ -4,6 +4,9 @@ import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.Formula;
+
+import java.time.LocalDateTime;
 
 @Entity
 @AllArgsConstructor
@@ -35,6 +38,21 @@ public class Concert {
     private String thumImgUrl;
     
     private int ageLimit;
+
+    @Formula("(SELECT COUNT(*) FROM user_concert uc WHERE uc.concert_id = id AND uc.is_liked = true)")
+    private Long likeCount;
+
+    @Formula("(SELECT COUNT(*) FROM user_concert uc WHERE uc.concert_id = id AND uc.review_content IS NOT NULL)")
+    private Long reviewCount;
+
+    @Formula("(SELECT COUNT(*) FROM order_detail od JOIN seat s ON od.seat_id = s.id JOIN concert_schedule cs ON s.schedule_id = cs.id WHERE cs.concert_id = id)")
+    private Long bookingCount;
+
+    @Formula("(SELECT MIN(cs.play_time) FROM concert_schedule cs WHERE cs.concert_id = id)")
+    private LocalDateTime scheduleStartDate;
+
+    @Formula("(SELECT MAX(cs.play_time) FROM concert_schedule cs WHERE cs.concert_id = id)")
+    private LocalDateTime scheduleEndDate;
 
     public void publish() {
         if (this.status == ConcertStatus.PUBLISHED) {

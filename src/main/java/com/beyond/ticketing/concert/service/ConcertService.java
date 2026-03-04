@@ -95,7 +95,12 @@ public class ConcertService {
 
                 // status 필터 (정확일치) - status가 enum이면 타입 맞춰 변환 필요
                 if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
-                    predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
+                    if (dto.getStatus().equalsIgnoreCase("UPCOMING")) {
+                        // UPCOMING: 첫 공연일이 현재시간보다 이후인 것
+                        predicates.add(cb.greaterThan(root.get("scheduleStartDate"), LocalDateTime.now()));
+                    } else {
+                        predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
+                    }
                 }
 
                 if (dto.getRegions() != null && !dto.getRegions().isEmpty()) {

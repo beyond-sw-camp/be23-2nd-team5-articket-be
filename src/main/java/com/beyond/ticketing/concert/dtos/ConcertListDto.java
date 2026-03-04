@@ -27,6 +27,9 @@ public class ConcertListDto {
     private Integer scheduleCount; // 총 회차 수
     private LocalDateTime scheduleStartDate; // 첫 공연일
     private LocalDateTime scheduleEndDate;   // 마지막 공연일
+    private Long likeCount;
+    private Long reviewCount;
+    private Long bookingCount;
     private ConcertMemberResDto concertMemberResDto;
     private ConcertSeatMapResDto concertSeatMapResDto;
 
@@ -48,6 +51,11 @@ public class ConcertListDto {
                 .status(concert.getStatus() != null ? concert.getStatus().toString() : null)
                 .ageLimit(concert.getAgeLimit())
                 .thumImgUrl(concert.getThumImgUrl())
+                .scheduleStartDate(concert.getScheduleStartDate())
+                .scheduleEndDate(concert.getScheduleEndDate())
+                .likeCount(concert.getLikeCount())
+                .reviewCount(concert.getReviewCount())
+                .bookingCount(concert.getBookingCount())
                 .concertMemberResDto(
                         concert.getMember() == null ? null :
                                 ConcertMemberResDto.builder()

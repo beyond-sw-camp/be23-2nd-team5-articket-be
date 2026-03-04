@@ -110,4 +110,18 @@ public class UserConcertService {
                         .createdAt(uc.getCreated_time()) // BaseTimeEntity 필드명 확인됨
                         .build());
     }
+
+    @Transactional(readOnly = true)
+    public Page<BestReviewResDto> getBestReviews(Pageable pageable) {
+        return userConcertRepository.findBestReviews(pageable)
+                .map(uc -> BestReviewResDto.builder()
+                        .id(uc.getId())
+                        .concertId(uc.getConcert().getId())
+                        .concertTitle(uc.getConcert().getTitle())
+                        .concertThumbnailUrl(uc.getConcert().getThumImgUrl())
+                        .nickname(uc.getMember().getName())
+                        .rating(uc.getRating())
+                        .content(uc.getReviewContent())
+                        .build());
+    }
 }
