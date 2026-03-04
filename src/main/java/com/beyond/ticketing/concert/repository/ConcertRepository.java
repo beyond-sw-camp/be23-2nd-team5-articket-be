@@ -28,4 +28,8 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
     default Page<Concert> findPublishedByVenueId(Long venueId, Pageable pageable) {
         return findBySeatMapVenueIdAndStatus(venueId, ConcertStatus.PUBLISHED, pageable);
     }
+
+    // SeatMapService.updateStatus 검증 로직용 (추가됨)
+    boolean existsBySeatMapId(Long seatMapId);
+
 }
