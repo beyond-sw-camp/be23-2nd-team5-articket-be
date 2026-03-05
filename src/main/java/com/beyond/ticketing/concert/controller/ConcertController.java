@@ -33,6 +33,18 @@ public class ConcertController {
     }
 
     /* ******************* COMMON ******************* */
+    // 공연 랭킹 조회
+    @GetMapping("/ranking")
+    public ResponseEntity<ConcertRankingResDto> getRanking(
+            @RequestParam(required = true) String period,
+            @RequestParam(required = false) String baseDate,
+            @RequestParam(required = false) String category,
+            @PageableDefault(size = 30) Pageable pageable
+    ) {
+        ConcertRankingResDto result = concertService.getRanking(period, baseDate, category, pageable);
+        return ResponseEntity.ok(result);
+    }
+
     // 공연목록
     @GetMapping("")
     public ResponseEntity<?> findAll(Pageable pageable, ConcertListDto dto){

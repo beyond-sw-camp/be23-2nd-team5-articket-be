@@ -1,14 +1,12 @@
 package com.beyond.ticketing.member.service;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.OrganizerStatus;
-import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
 import com.beyond.ticketing.member.dtos.MemberDetailDto;
 import com.beyond.ticketing.member.dtos.MemberLoginDto;
 import com.beyond.ticketing.member.repository.MemberRepository;
-import com.beyond.ticketing.payment.domain.Ordering;
 import com.beyond.ticketing.payment.dtos.OrderDto;
 import com.beyond.ticketing.payment.dtos.OrderSearchDto;
 import com.beyond.ticketing.payment.repository.OrderRepository;
