@@ -10,6 +10,7 @@ import com.beyond.ticketing.member.repository.MemberRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,5 +110,23 @@ public class UserConcertService {
                         .reviewContent(uc.getReviewContent())
                         .createdAt(uc.getCreated_time()) // BaseTimeEntity 필드명 확인됨
                         .build());
+    }
+    @Transactional(readOnly = true)
+    public List<BestReviewResDto> getBestReviews(int size) {
+        int safeSize = Math.max(1, Math.min(size, 20));
+        Pageable pageable = PageRequest.of(0, safeSize);
+
+        return userConcertRepository.findBestReviews(pageable)
+                .stream()
+                .map(uc -> BestReviewResDto.builder()
+                        .id(uc.getId())
+                        .concertId(uc.getConcert().getId())
+                        .concertTitle(uc.getConcert().getTitle())
+                        .concertThumbnailUrl(uc.getConcert().getThumImgUrl())
+                        .nickname(uc.getMember().getName())
+                        .rating(uc.getRating())
+                        .content(uc.getReviewContent())
+                        .build())
+                .toList();
     }
 }

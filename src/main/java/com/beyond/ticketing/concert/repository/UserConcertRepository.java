@@ -5,6 +5,7 @@ import com.beyond.ticketing.concert.domain.UserConcert;
 import com.beyond.ticketing.member.domain.Member;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,4 +26,10 @@ public interface UserConcertRepository extends JpaRepository<UserConcert, Long> 
     // 공연별 최신 후기 목록 (평점이 있는 경우만)
     @Query("SELECT uc FROM UserConcert uc JOIN FETCH uc.member WHERE uc.concert.id = :concertId AND uc.rating IS NOT NULL")
     Page<UserConcert> findReviewsByConcertId(@Param("concertId") Long concertId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"member", "concert"})
+    @Query("SELECT uc FROM UserConcert uc " +
+            "WHERE uc.rating IS NOT NULL AND uc.reviewContent IS NOT NULL AND TRIM(uc.reviewContent) <> '' " +
+            "ORDER BY uc.rating DESC, uc.created_time DESC")
+    Page<UserConcert> findBestReviews(Pageable pageable);
 }

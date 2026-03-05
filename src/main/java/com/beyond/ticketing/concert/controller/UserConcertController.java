@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -65,6 +66,13 @@ public class UserConcertController {
             @PathVariable Long concertId,
             @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         Page<ReviewResDto> response = userConcertService.getReviews(concertId, pageable);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/reviews/best")
+    public ResponseEntity<List<BestReviewResDto>> getBestReviews(
+            @RequestParam(defaultValue = "4") int size) {
+        List<BestReviewResDto> response = userConcertService.getBestReviews(size);
         return ResponseEntity.ok(response);
     }
 }
