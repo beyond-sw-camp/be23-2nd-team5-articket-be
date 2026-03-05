@@ -13,6 +13,7 @@ import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import com.beyond.ticketing.payment.domain.Ordering;
+import com.beyond.ticketing.payment.domain.OrderStatus;
 import com.beyond.ticketing.payment.dtos.*;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,7 +23,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,10 +38,15 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -172,9 +180,23 @@ public class ConcertService {
                 // 다중 카테고리 필터링 (기존 지원 유지)
                 if (dto.getCategories() != null && !dto.getCategories().isEmpty()) {
                     List<ConcertCategory> catList = dto.getCategories().stream()
-                            .map(c -> ConcertCategory.valueOf(c.toUpperCase().trim()))
+                            .map(c -> {
+                                try {
+                                    return ConcertCategory.valueOf(c.toUpperCase().trim());
+                                } catch (IllegalArgumentException ignored) {
+                                    return null;
+                                }
+                            })
+                            .filter(java.util.Objects::nonNull)
                             .collect(Collectors.toList());
                     predicates.add(root.get("category").in(catList));
+                    if (!catList.isEmpty()) predicates.add(root.get("category").in(catList));
+                } else if (dto.getCategory() != null && !dto.getCategory().isBlank()) {
+                    try {
+                        predicates.add(cb.equal(root.get("category"), ConcertCategory.valueOf(dto.getCategory().toUpperCase().trim())));
+                    } catch (IllegalArgumentException ignored) {
+                        // ignore invalid category input
+                    }
                 }
 
                 // status 필터 처리 (회차 기준 필터링)
@@ -196,12 +218,16 @@ public class ConcertService {
                     } catch (IllegalArgumentException ignored) {
                         // 잘못된 status 값은 무시
                     }
+                    try {
+                        predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
+                    } catch (IllegalArgumentException ignored) {
+                        // ignore invalid status input
+                    }
                 }
 
-                // 지역(Venue/Address) 필터링
                 if (dto.getRegions() != null && !dto.getRegions().isEmpty()) {
                     List<Predicate> regionPredicates = new ArrayList<>();
-                    Join<Concert, Object> seatMapJoin = root.join("seatMap", JoinType.LEFT);
+                    Join<Object, Object> seatMapJoin = root.join("seatMap", JoinType.LEFT);
                     Join<Object, Object> venueJoin = seatMapJoin.join("venue", JoinType.LEFT);
                     Join<Object, Object> addressJoin = venueJoin.join("venueAddress", JoinType.LEFT);
 
@@ -338,6 +364,120 @@ public class ConcertService {
         Concert c = concertRepository.findById(id).orElseThrow();
         long total = c.getSeatMap().getSectionList().stream().mapToLong(SeatSection::getTotalSeats).sum();
         return ConcertStatsDto.builder().concertId(id).title(c.getTitle()).totalSeats(total).availableSeats(total).build();
+    }
+
+    // 주최자 대시보드 요약: KPI 카드 + TOP3 + 최근 7일 매출 그래프 데이터
+    private Pageable sanitizeConcertPageable(Pageable pageable) {
+        Set<String> allowedSortProperties = new HashSet<>();
+        allowedSortProperties.add("id");
+        allowedSortProperties.add("title");
+        allowedSortProperties.add("category");
+        allowedSortProperties.add("status");
+        allowedSortProperties.add("ageLimit");
+
+        List<Sort.Order> safeOrders = new ArrayList<>();
+        for (Sort.Order order : pageable.getSort()) {
+            if (allowedSortProperties.contains(order.getProperty())) {
+                safeOrders.add(order);
+            }
+        }
+
+        Sort safeSort = safeOrders.isEmpty()
+                ? Sort.by(Sort.Order.desc("id"))
+                : Sort.by(safeOrders);
+
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), safeSort);
+    }
+
+    @Transactional(readOnly = true)
+    public OrganizerDashboardOverviewDto getDashboardOverview(String principal) {
+        LocalDate today = LocalDate.now();
+        LocalDateTime startOfToday = today.atStartOfDay();
+        LocalDateTime startOfTomorrow = today.plusDays(1).atStartOfDay();
+        LocalDateTime startOfMonth = YearMonth.from(today).atDay(1).atStartOfDay();
+
+        Long todaySales = orderRepository.sumAmountByOrganizerAndStatusAndCreatedBetween(
+                principal, OrderStatus.PAID, startOfToday, startOfTomorrow
+        );
+        Long thisMonthSales = orderRepository.sumAmountByOrganizerAndStatusAndCreatedBetween(
+                principal, OrderStatus.PAID, startOfMonth, startOfTomorrow
+        );
+        Long totalSales = orderRepository.sumAmountByOrganizerAndStatus(principal, OrderStatus.PAID);
+        Long todayOrderCount = orderRepository.countByOrganizerAndStatusAndCreatedBetween(
+                principal, OrderStatus.PAID, startOfToday, startOfTomorrow
+        );
+
+        List<OrganizerTopConcertDto> topConcerts = seatRepository
+                .findConcertSalesSummaryByOrganizer(principal, PageRequest.of(0, 3))
+                .stream()
+                .map(row -> {
+                    Long concertId = ((Number) row[0]).longValue();
+                    String title = (String) row[1];
+                    ConcertStatus status = (ConcertStatus) row[2];
+                    long revenue = ((Number) row[3]).longValue();
+                    long totalSeats = ((Number) row[4]).longValue();
+                    long remainingSeats = ((Number) row[5]).longValue();
+                    long soldSeats = totalSeats - remainingSeats;
+                    double bookingRate = totalSeats > 0 ? (soldSeats * 100.0 / totalSeats) : 0.0;
+
+                    return OrganizerTopConcertDto.builder()
+                            .concertId(concertId)
+                            .title(title)
+                            .status(status)
+                            .revenue(revenue)
+                            .remainingSeats(remainingSeats)
+                            .totalSeats(totalSeats)
+                            .bookingRate(bookingRate)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        LocalDate fromDate = today.minusDays(6);
+        LocalDateTime fromDateTime = fromDate.atStartOfDay();
+        Map<LocalDate, Long> dailySalesMap = new LinkedHashMap<>();
+        for (int i = 0; i < 7; i++) {
+            dailySalesMap.put(fromDate.plusDays(i), 0L);
+        }
+
+        // 쿼리에 없는 날짜는 0으로 유지해서 FE 차트 포맷을 고정
+        for (Object[] row : orderRepository.findDailySalesByOrganizer(principal, OrderStatus.PAID, fromDateTime, startOfTomorrow)) {
+            LocalDate date = toLocalDate(row[0]);
+            Long amount = ((Number) row[1]).longValue();
+            dailySalesMap.put(date, amount);
+        }
+
+        List<OrganizerDailySalesDto> dailySales = dailySalesMap.entrySet().stream()
+                .map(e -> OrganizerDailySalesDto.builder()
+                        .date(e.getKey())
+                        .salesAmount(e.getValue())
+                        .build())
+                .collect(Collectors.toList());
+
+        return OrganizerDashboardOverviewDto.builder()
+                .todaySalesAmount(todaySales != null ? todaySales : 0L)
+                .thisMonthSalesAmount(thisMonthSales != null ? thisMonthSales : 0L)
+                .totalSalesAmount(totalSales != null ? totalSales : 0L)
+                .todayOrderCount(todayOrderCount != null ? todayOrderCount : 0L)
+                .topConcerts(topConcerts)
+                .dailySalesLast7Days(dailySales)
+                .build();
+    }
+
+    // DB/JPA 구현체별 날짜 타입 차이를 흡수하기 위한 변환 유틸
+    private LocalDate toLocalDate(Object value) {
+        if (value instanceof LocalDate localDate) {
+            return localDate;
+        }
+        if (value instanceof java.sql.Date date) {
+            return date.toLocalDate();
+        }
+        if (value instanceof java.sql.Timestamp timestamp) {
+            return timestamp.toLocalDateTime().toLocalDate();
+        }
+        if (value instanceof java.util.Date date) {
+            return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        }
+        throw new IllegalArgumentException("Unsupported date type: " + value);
     }
 
     // concertId에 따른 회차 생성
