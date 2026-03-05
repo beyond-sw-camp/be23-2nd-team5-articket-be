@@ -23,6 +23,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("")
 public class MemberController {
@@ -161,5 +163,21 @@ public class MemberController {
     @GetMapping("/users/me/orders")
     public Page<OrderDto> myOrders(@PageableDefault(size=10, sort="id", direction = Sort.Direction.DESC) Pageable pageable, @RequestParam Integer period, @AuthenticationPrincipal String email){
         return memberService.orders(pageable,period,email);
+    }
+
+    @PatchMapping("/users/me")
+    public ResponseEntity<Void> updateMyInfo(@RequestBody MemberUpdateDto dto) {
+        memberService.updateMyInfo(dto);
+        return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/users/me/preferences/genres")
+    public ResponseEntity<List<GenreStatDto>> getGenreStats() {
+        return ResponseEntity.ok(memberService.getGenreStats());
+    }
+
+    @GetMapping("/users/me/activities/recent")
+    public ResponseEntity<Page<ActivityDto>> getRecentActivities(@PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(memberService.getRecentActivities(pageable));
     }
 }

@@ -38,4 +38,15 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
             "LEFT JOIN FETCH sm.venue v " +
             "WHERE o.id = :id")
     Optional<Ordering> findByIdWithDetail(@Param("id") Long id);
+
+    @Query("SELECT c.category, COUNT(o) FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE o.member = :member " +
+            "GROUP BY c.category")
+    List<Object[]> countOrdersByCategory(@Param("member") Member member);
+
+    Long countByMember(Member member);
 }

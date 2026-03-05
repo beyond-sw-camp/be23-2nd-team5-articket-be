@@ -3,6 +3,10 @@ import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.OrganizerStatus;
 import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.domain.SocialType;
+import com.beyond.ticketing.concert.domain.ConcertCategory;
+import com.beyond.ticketing.concert.domain.UserConcert;
+import com.beyond.ticketing.concert.repository.UserConcertRepository;
+import com.beyond.ticketing.member.dtos.*;
 import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
 import com.beyond.ticketing.member.dtos.MemberDetailDto;
@@ -20,6 +24,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -37,12 +42,14 @@ public class MemberService {
     private final PasswordEncoder passwordEncoder;
     private final OrderRepository orderRepository;
     private final PaymentService paymentService;
+    private final UserConcertRepository userConcertRepository;
 
-    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService) {
+    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService, UserConcertRepository userConcertRepository) {
         this.memberRepository = memberRepository;
         this.passwordEncoder = passwordEncoder;
         this.orderRepository = orderRepository;
         this.paymentService = paymentService;
+        this.userConcertRepository = userConcertRepository;
     }
     public Long save(@Valid MemberCreateDto dto) {
         Optional<Member> optMember = memberRepository.findByEmail(dto.getEmail());
@@ -142,7 +149,10 @@ public class MemberService {
     }
 
     public MemberDetailDto findByEmail(String email) {
-        return MemberDetailDto.fromEntity(memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("사용자가 없습니다.")));
+        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        MemberDetailDto dto = MemberDetailDto.fromEntity(member);
+        dto.setViewingCount(orderRepository.countByMember(member));
+        return dto;
     }
 
     public void approveOrganizer(Long userId) {
@@ -177,5 +187,89 @@ public class MemberService {
                 .memberId(member.getId())
                 .build();
         return paymentService.findAll(pageable, searchDto);
+    }
+
+    public void updateMyInfo(MemberUpdateDto dto) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        member.updateInfo(dto.getName(), dto.getPhoneNumber());
+    }
+
+    @Transactional(readOnly = true)
+    public List<GenreStatDto> getGenreStats() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        List<Object[]> results = orderRepository.countOrdersByCategory(member);
+
+        long totalOrders = results.stream().mapToLong(r -> (Long) r[1]).sum();
+
+        return results.stream().map(r -> {
+            ConcertCategory category = (ConcertCategory) r[0];
+            Long count = (Long) r[1];
+            double percentage = totalOrders > 0 ? (double) count / totalOrders * 100 : 0;
+            return GenreStatDto.builder()
+                    .category(category)
+                    .categoryLabel(category.getDescription())
+                    .count(count)
+                    .percentage(Math.round(percentage * 10.0) / 10.0)
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ActivityDto> getRecentActivities(Pageable pageable) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+
+        List<ActivityDto> activities = new ArrayList<>();
+
+        // 1. Bookings (Orders)
+        List<Ordering> orders = orderRepository.findByMember(member);
+        for (Ordering order : orders) {
+            activities.add(ActivityDto.builder()
+                    .type("BOOKING")
+                    .typeLabel("예매 완료")
+                    .concertId(order.getConcertId())
+                    .concertTitle(order.getConcertName())
+                    .createdAt(order.getCreated_time())
+                    .build());
+        }
+
+        // 2. Likes
+        List<UserConcert> likes = userConcertRepository.findByMemberAndIsLikedTrue(member);
+        for (UserConcert like : likes) {
+            activities.add(ActivityDto.builder()
+                    .type("LIKE")
+                    .typeLabel("관심 등록")
+                    .concertId(like.getConcert().getId())
+                    .concertTitle(like.getConcert().getTitle())
+                    .createdAt(like.getCreated_time())
+                    .build());
+        }
+
+        // 3. Reviews
+        List<UserConcert> reviews = userConcertRepository.findByMemberAndReviewContentIsNotNull(member);
+        for (UserConcert review : reviews) {
+            activities.add(ActivityDto.builder()
+                    .type("REVIEW")
+                    .typeLabel("리뷰 작성")
+                    .concertId(review.getConcert().getId())
+                    .concertTitle(review.getConcert().getTitle())
+                    .createdAt(review.getCreated_time())
+                    .build());
+        }
+
+        // Sort by createdAt DESC
+        activities.sort((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()));
+
+        // Manual Pagination
+        int start = (int) pageable.getOffset();
+        int end = Math.min((start + pageable.getPageSize()), activities.size());
+        
+        if (start > activities.size()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, activities.size());
+        }
+
+        return new PageImpl<>(activities.subList(start, end), pageable, activities.size());
     }
 }

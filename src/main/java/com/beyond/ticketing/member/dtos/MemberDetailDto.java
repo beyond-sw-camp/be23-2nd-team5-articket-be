@@ -28,6 +28,8 @@ public class MemberDetailDto {
     private LocalDate ageVerifiedAt;
     private OrganizerStatus organizerStatus;
     private SocialType socialType;
+    private LocalDateTime createdTime;
+    private Long viewingCount;
 
     public static MemberDetailDto fromEntity(Member member) {
         return MemberDetailDto.builder().id(member.getId())
@@ -38,6 +40,7 @@ public class MemberDetailDto {
                 .ageVerifiedAt(member.getAgeVerifiedAt())
                 .organizerStatus(member.getOrganizerStatus())
                 .socialType(member.getSocialType())
+                .createdTime(member.getCreated_time())
                 .build();
     }
 

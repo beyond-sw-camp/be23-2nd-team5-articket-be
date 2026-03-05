@@ -8,7 +8,7 @@ import com.beyond.ticketing.concert.repository.UserConcertRepository;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import jakarta.persistence.EntityNotFoundException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -19,12 +19,18 @@ import java.util.Map;
 import java.util.Optional;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class UserConcertService {
     private final UserConcertRepository userConcertRepository;
     private final ConcertRepository concertRepository;
     private final MemberRepository memberRepository;
+
+    @Autowired
+    public UserConcertService(UserConcertRepository userConcertRepository, ConcertRepository concertRepository, MemberRepository memberRepository) {
+        this.userConcertRepository = userConcertRepository;
+        this.concertRepository = concertRepository;
+        this.memberRepository = memberRepository;
+    }
 
     public boolean toggleLike(String email, Long concertId) {
         Member member = memberRepository.findByEmail(email)
@@ -108,6 +114,20 @@ public class UserConcertService {
                         .rating(uc.getRating())
                         .reviewContent(uc.getReviewContent())
                         .createdAt(uc.getCreated_time()) // BaseTimeEntity 필드명 확인됨
+                        .build());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BestReviewResDto> getBestReviews(Pageable pageable) {
+        return userConcertRepository.findBestReviews(pageable)
+                .map(uc -> BestReviewResDto.builder()
+                        .id(uc.getId())
+                        .concertId(uc.getConcert().getId())
+                        .concertTitle(uc.getConcert().getTitle())
+                        .concertThumbnailUrl(uc.getConcert().getThumImgUrl())
+                        .nickname(uc.getMember().getName())
+                        .rating(uc.getRating())
+                        .content(uc.getReviewContent())
                         .build());
     }
 }

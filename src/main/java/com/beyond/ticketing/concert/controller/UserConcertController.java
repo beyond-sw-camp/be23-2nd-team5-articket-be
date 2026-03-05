@@ -59,12 +59,20 @@ public class UserConcertController {
         return ResponseEntity.ok(response);
     }
 
-    // 5. 공연 최신 후기 목록 (10개)
+    // 5. 공연별 최신 후기 목록 (10개)
     @GetMapping("/{concertId}/reviews")
     public ResponseEntity<Page<ReviewResDto>> getReviews(
             @PathVariable Long concertId,
             @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         Page<ReviewResDto> response = userConcertService.getReviews(concertId, pageable);
+        return ResponseEntity.ok(response);
+    }
+
+    // 6. 전체 베스트 후기 목록
+    @GetMapping("/reviews/best")
+    public ResponseEntity<Page<BestReviewResDto>> getBestReviews(
+            @PageableDefault(size = 4, sort = "rating", direction = Sort.Direction.DESC) Pageable pageable) {
+        Page<BestReviewResDto> response = userConcertService.getBestReviews(pageable);
         return ResponseEntity.ok(response);
     }
 }
