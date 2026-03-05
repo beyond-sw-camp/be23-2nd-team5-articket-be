@@ -1,6 +1,5 @@
 package com.beyond.ticketing.concert.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.beyond.ticketing.concert.domain.*;
 import com.beyond.ticketing.concert.dtos.*;
 import com.beyond.ticketing.concert.repository.ConcertPolicyRepository;
@@ -15,6 +14,7 @@ import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import com.beyond.ticketing.payment.domain.Ordering;
 import com.beyond.ticketing.payment.dtos.*;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.*;
@@ -32,8 +32,10 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -73,7 +75,82 @@ public class ConcertService {
     }
 
     /* ******************* COMMON ******************* */
-    // 공연목록
+    @Transactional(readOnly = true)
+    public ConcertRankingResDto getRanking(String periodStr, String baseDateStr, String categoryStr, Pageable pageable) {
+        RankingPeriod period;
+        try {
+            period = RankingPeriod.valueOf(periodStr.toUpperCase());
+        } catch (Exception e) {
+            period = RankingPeriod.DAY;
+        }
+
+        LocalDateTime baseDate;
+        if (baseDateStr == null || baseDateStr.isBlank()) {
+            baseDate = LocalDateTime.now();
+        } else {
+            try {
+                baseDate = LocalDate.parse(baseDateStr).atStartOfDay();
+            } catch (DateTimeParseException e) {
+                baseDate = LocalDateTime.now();
+            }
+        }
+
+        LocalDateTime start;
+        LocalDateTime end = baseDate.with(LocalTime.MAX);
+
+        switch (period) {
+            case DAY:
+                start = baseDate.with(LocalTime.MIN);
+                break;
+            case WEEK:
+                start = baseDate.minusDays(6).with(LocalTime.MIN);
+                break;
+            case MONTH:
+                start = baseDate.minusDays(29).with(LocalTime.MIN);
+                break;
+            default:
+                start = baseDate.with(LocalTime.MIN);
+        }
+
+        ConcertCategory category = null;
+        if (categoryStr != null && !categoryStr.isBlank()) {
+            try {
+                category = ConcertCategory.valueOf(categoryStr.toUpperCase());
+            } catch (IllegalArgumentException ignored) {}
+        }
+
+        Page<Object[]> rankingData = concertRepository.findRanking(start, end, category, pageable);
+        Long totalBookings = concertRepository.getTotalBookingCount(start, end, category);
+        if (totalBookings == null) totalBookings = 0L;
+
+        final long finalTotalBookings = totalBookings;
+        List<ConcertRankingItemDto> items = new ArrayList<>();
+        int rank = (int) pageable.getOffset() + 1;
+
+        for (Object[] row : rankingData.getContent()) {
+            Concert concert = (Concert) row[0];
+            Long count = (Long) row[1];
+
+            items.add(ConcertRankingItemDto.builder()
+                    .rank(rank++)
+                    .concertId(concert.getId())
+                    .title(concert.getTitle())
+                    .category(concert.getCategory() != null ? concert.getCategory().name() : null)
+                    .venueName(concert.getSeatMap() != null && concert.getSeatMap().getVenue() != null ? concert.getSeatMap().getVenue().getName() : null)
+                    .scheduleStartDate(concert.getScheduleStartDate())
+                    .scheduleEndDate(concert.getScheduleEndDate())
+                    .posterUrl(concert.getThumImgUrl())
+                    .bookingCount(count)
+                    .bookingRate(finalTotalBookings > 0 ? (double) count / finalTotalBookings * 100 : 0.0)
+                    .build());
+        }
+
+        return ConcertRankingResDto.builder()
+                .baseDate(baseDate.toLocalDate().toString())
+                .period(period.name())
+                .items(items)
+                .build();
+    }
     @Transactional(readOnly = true)
     public Page<ConcertListDto> findAll(Pageable pageable, ConcertListDto dto) {
         Specification<Concert> spec = (root, query, cb) -> {
