@@ -52,4 +52,13 @@ public class Member extends BaseTimeEntity {
     public void setPendingOrganizer() {
         this.organizerStatus = OrganizerStatus.PENDING;
     }
+
+    public void updateInfo(String name, String phoneNumber) {
+        if (name != null && !name.isEmpty()) {
+            this.name = name;
+        }
+        if (phoneNumber != null && !phoneNumber.isEmpty()) {
+            this.phoneNumber = phoneNumber;
+        }
+    }
 }

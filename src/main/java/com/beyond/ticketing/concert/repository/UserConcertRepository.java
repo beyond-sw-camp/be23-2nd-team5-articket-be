@@ -29,4 +29,10 @@ public interface UserConcertRepository extends JpaRepository<UserConcert, Long> 
     // 전체 중 베스트 후기 목록 (평점이 있는 경우만)
     @Query("SELECT uc FROM UserConcert uc JOIN FETCH uc.member JOIN FETCH uc.concert WHERE uc.rating IS NOT NULL")
     Page<UserConcert> findBestReviews(Pageable pageable);
+
+    @Query("SELECT uc FROM UserConcert uc JOIN FETCH uc.concert WHERE uc.member = :member AND uc.isLiked = true")
+    List<UserConcert> findByMemberAndIsLikedTrue(@Param("member") Member member);
+
+    @Query("SELECT uc FROM UserConcert uc JOIN FETCH uc.concert WHERE uc.member = :member AND uc.reviewContent IS NOT NULL")
+    List<UserConcert> findByMemberAndReviewContentIsNotNull(@Param("member") Member member);
 }

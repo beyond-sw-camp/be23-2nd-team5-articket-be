@@ -41,6 +41,17 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
             "WHERE o.id = :id")
     Optional<Ordering> findByIdWithDetail(@Param("id") Long id);
 
+    @Query("SELECT c.category, COUNT(o) FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE o.member = :member " +
+            "GROUP BY c.category")
+    List<Object[]> countOrdersByCategory(@Param("member") Member member);
+
+    Long countByMember(Member member);
+
     // Organizer 전체 기간 매출 합계(PAID 기준)
     @Query("SELECT COALESCE(SUM(o.amount), 0) FROM Ordering o " +
             "WHERE o.status = :status " +
