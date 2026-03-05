@@ -1,6 +1,7 @@
 package com.beyond.ticketing.payment.repository;
 
 import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.payment.domain.OrderStatus;
 import com.beyond.ticketing.payment.domain.Ordering;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,4 +40,75 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
             "LEFT JOIN FETCH sm.venue v " +
             "WHERE o.id = :id")
     Optional<Ordering> findByIdWithDetail(@Param("id") Long id);
+
+    // Organizer 전체 기간 매출 합계(PAID 기준)
+    @Query("SELECT COALESCE(SUM(o.amount), 0) FROM Ordering o " +
+            "WHERE o.status = :status " +
+            "AND EXISTS (" +
+            "   SELECT 1 FROM OrderDetail od " +
+            "   JOIN od.seat s " +
+            "   JOIN s.schedule sc " +
+            "   JOIN sc.concert c " +
+            "   WHERE od.order = o AND c.member.email = :email" +
+            ")")
+    Long sumAmountByOrganizerAndStatus(@Param("email") String email, @Param("status") OrderStatus status);
+
+    // Organizer 기간 매출 합계(PAID 기준)
+    @Query("SELECT COALESCE(SUM(o.amount), 0) FROM Ordering o " +
+            "WHERE o.status = :status " +
+            "AND o.created_time >= :from " +
+            "AND o.created_time < :to " +
+            "AND EXISTS (" +
+            "   SELECT 1 FROM OrderDetail od " +
+            "   JOIN od.seat s " +
+            "   JOIN s.schedule sc " +
+            "   JOIN sc.concert c " +
+            "   WHERE od.order = o AND c.member.email = :email" +
+            ")")
+    Long sumAmountByOrganizerAndStatusAndCreatedBetween(
+            @Param("email") String email,
+            @Param("status") OrderStatus status,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to
+    );
+
+    // Organizer 기간 주문 건수(PAID 기준)
+    @Query("SELECT COUNT(o) FROM Ordering o " +
+            "WHERE o.status = :status " +
+            "AND o.created_time >= :from " +
+            "AND o.created_time < :to " +
+            "AND EXISTS (" +
+            "   SELECT 1 FROM OrderDetail od " +
+            "   JOIN od.seat s " +
+            "   JOIN s.schedule sc " +
+            "   JOIN sc.concert c " +
+            "   WHERE od.order = o AND c.member.email = :email" +
+            ")")
+    Long countByOrganizerAndStatusAndCreatedBetween(
+            @Param("email") String email,
+            @Param("status") OrderStatus status,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to
+    );
+
+    // Organizer 일자별 매출 합계(그래프용)
+    @Query("SELECT FUNCTION('DATE', o.created_time), COALESCE(SUM(o.amount), 0) FROM Ordering o " +
+            "WHERE o.status = :status " +
+            "AND o.created_time >= :from " +
+            "AND o.created_time < :to " +
+            "AND EXISTS (" +
+            "   SELECT 1 FROM OrderDetail od " +
+            "   JOIN od.seat s " +
+            "   JOIN s.schedule sc " +
+            "   JOIN sc.concert c " +
+            "   WHERE od.order = o AND c.member.email = :email" +
+            ") " +
+            "GROUP BY FUNCTION('DATE', o.created_time) " +
+            "ORDER BY FUNCTION('DATE', o.created_time) ASC")
+    List<Object[]> findDailySalesByOrganizer(
+            @Param("email") String email,
+            @Param("status") OrderStatus status,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to
+    );
 }
