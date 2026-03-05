@@ -1,8 +1,8 @@
 package com.beyond.ticketing.concert.controller;
 
 import com.beyond.ticketing.concert.dtos.*;
-import com.beyond.ticketing.payment.dtos.OrderDto;
 import com.beyond.ticketing.concert.service.ConcertService;
+import com.beyond.ticketing.payment.dtos.OrderDto;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -128,6 +128,15 @@ public class ConcertController {
     ) {
         ConcertStatsDto stats = concertService.getStats(principal, concertId);
         return ResponseEntity.ok(stats);
+    }
+
+    // 주최자 대시보드 데이터(카드/테이블/그래프)
+    @GetMapping("/organizer/dashboard/overview")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<OrganizerDashboardOverviewDto> getDashboardOverview(
+            @AuthenticationPrincipal String principal
+    ) {
+        return ResponseEntity.ok(concertService.getDashboardOverview(principal));
     }
 
     // concertId에 따른 회차 생성
