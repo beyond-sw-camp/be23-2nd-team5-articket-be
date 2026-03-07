@@ -10,6 +10,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
 import java.util.List;
 
 @AllArgsConstructor
@@ -23,8 +24,6 @@ public class SeatSectionCreateDto {
     @NotBlank(message = "섹션 이름은 필수입니다")
     private String name;  // 구역 이름 (예: A구역, VIP, 1층 중앙)
 
-    @Pattern(regexp = "^#[0-9A-Fa-f]{6}$", message = "색상은 #RRGGBB 형식이어야 합니다")
-    private String displayColor;  // UI 표시용 색상 (예: #FF5733)
 
     @NotNull(message = "열 개수는 필수입니다")
     @Min(value = 1, message = "열 개수는 1 이상이어야 합니다")
@@ -42,10 +41,6 @@ public class SeatSectionCreateDto {
 
     @Builder.Default
     private Double rotation = 0.0;
-
-    @Builder.Default
-    private String shape = "RECTANGLE";
-
     @Builder.Default
     private String rowLabelType = "left";  // 열 번호 표시 방향 (left, right, none)
 
@@ -84,17 +79,13 @@ public class SeatSectionCreateDto {
     public SeatSection toEntity(SeatMap seatMap) {
         return SeatSection.builder()
                 .name(this.name)
-                .displayColor(this.displayColor)
                 .totalRow(this.totalRow)
                 .seatsPerRow(this.seatsPerRow)
                 .seatMap(seatMap)
                 .xPos(this.xPos != null ? this.xPos : 0.0)
                 .yPos(this.yPos != null ? this.yPos : 0.0)
                 .rotation(this.rotation != null ? this.rotation : 0.0)
-                .shape(this.shape != null ? this.shape : "RECTANGLE")
                 .rowLabelType(this.rowLabelType != null ? this.rowLabelType : "left")
                 .build();
     }
-
 }
-

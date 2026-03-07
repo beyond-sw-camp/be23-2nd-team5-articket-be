@@ -92,7 +92,7 @@ public class SeatSectionService {
         seatDefinitionRepository.deleteBySeatSectionId(sectionId);
 
         // 3. 섹션 정보 업데이트
-        section.update(sectionDto.getName(), sectionDto.getDisplayColor(), sectionDto.getTotalRow(), sectionDto.getSeatsPerRow());
+        section.update(sectionDto.getName(), sectionDto.getTotalRow(), sectionDto.getSeatsPerRow());
 
         // 4. Factory를 통한 좌석 정의 재생성
         List<SeatDefinition> seatDefinitions = seatDefinitionFactory.createSeatDefinitions(

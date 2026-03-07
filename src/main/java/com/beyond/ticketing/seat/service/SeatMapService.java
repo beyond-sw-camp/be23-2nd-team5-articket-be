@@ -159,8 +159,7 @@ public class SeatMapService {
                         ", rotation=" + sec.getRotation() +
                         ", totalRow=" + sec.getTotalRow() +
                         ", seatsPerRow=" + sec.getSeatsPerRow() +
-                        ", initialGrade=" + sec.getInitialGrade() +
-                        ", displayColor=" + sec.getDisplayColor());
+                        ", initialGrade=" + sec.getInitialGrade());
             }
         }
 
@@ -222,14 +221,12 @@ public class SeatMapService {
 
                 SeatSectionCreateDto createDto = SeatSectionCreateDto.builder()
                         .name(secDto.getName())
-                        .displayColor(secDto.getDisplayColor() != null ? secDto.getDisplayColor() : "#CCCCCC")
                         .totalRow(secDto.getTotalRow() != null ? secDto.getTotalRow() : 5)
                         .seatsPerRow(secDto.getSeatsPerRow() != null ? secDto.getSeatsPerRow() : 5)
                         .initialGrade(secDto.getInitialGrade() != null ? secDto.getInitialGrade() : "R")
                         .xPos(secDto.getXPos() != null ? secDto.getXPos() : 0.0)
                         .yPos(secDto.getYPos() != null ? secDto.getYPos() : 0.0)
                         .rotation(secDto.getRotation() != null ? secDto.getRotation() : 0.0)
-                        .shape(secDto.getShape() != null ? secDto.getShape() : "RECTANGLE")
                         .rowLabelType(secDto.getRowLabelType() != null ? secDto.getRowLabelType() : "left")
                         .rules(seatRules)
                         .build();
@@ -255,11 +252,6 @@ public class SeatMapService {
             if (secDto.getName() != null && !secDto.getName().isBlank()) {
                 section.updateName(secDto.getName());
             }
-
-            if (secDto.getShape() != null) {
-                section.updateShape(secDto.getShape());
-            }
-
             if (secDto.getRowLabelType() != null) {
                 section.updateRowLabelType(secDto.getRowLabelType());
             }

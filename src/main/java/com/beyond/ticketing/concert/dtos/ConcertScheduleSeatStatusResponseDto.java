@@ -1,7 +1,10 @@
 package com.beyond.ticketing.concert.dtos;
 
 import com.beyond.ticketing.seat.domain.SeatStatus;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
 @Builder
@@ -14,5 +17,4 @@ public class ConcertScheduleSeatStatusResponseDto {
     private String number;
     private SeatStatus seatStatus;
     private Long price;
-    private String displayColor;
 }
