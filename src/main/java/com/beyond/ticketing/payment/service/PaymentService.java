@@ -277,7 +277,7 @@ public class PaymentService {
                     Join<Seat, Object> scheduleJoin = seatJoin.join("schedule", JoinType.INNER);
                     predicateList.add(criteriaBuilder.equal(scheduleJoin.get("id"), dto.getSchedule()));
                 }
-                if (dto.getPeriod() != null) {
+                if (dto.getPeriod() != null && dto.getPeriod() > 0) {
                     LocalDateTime from = LocalDateTime.now().minusMonths(dto.getPeriod());
                     predicateList.add(criteriaBuilder.greaterThanOrEqualTo(root.get("created_time"), from));
                 }

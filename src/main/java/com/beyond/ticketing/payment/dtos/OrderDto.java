@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @Builder
 public class OrderDto {
+    private Long concertId;
     private Long amount;
     private List<OrderSeatDetailDto> seatDetails;
     private String scheduleDate;

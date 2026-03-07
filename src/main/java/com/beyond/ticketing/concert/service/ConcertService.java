@@ -635,7 +635,7 @@ public class ConcertService {
 
     private OrderDto toOrderDto(Ordering o) {
         List<OrderSeatDetailDto> sd = o.getOrderList().stream().map(od -> OrderSeatDetailDto.builder().id(od.getSeat().getId()).price(od.getSeat().getPrice()).seatDefName(od.getSeat().getSeatDefinition().getSeatSection().getName() + od.getSeat().getSeatDefinition().getRowNo() + od.getSeat().getSeatDefinition().getSeatNo()).version(od.getSeat().getVersion()).build()).collect(Collectors.toList());
-        return OrderDto.builder().scheduleDate(o.getScheduleDate()).concertName(o.getConcertName()).amount(o.getAmount()).seatDetails(sd).status(o.getStatus()).venueName(o.getVenueName()).concertUrl(o.getConcertUrl()).build();
+        return OrderDto.builder().concertId(o.getConcertId()).scheduleDate(o.getScheduleDate()).concertName(o.getConcertName()).amount(o.getAmount()).seatDetails(sd).status(o.getStatus()).venueName(o.getVenueName()).concertUrl(o.getConcertUrl()).build();
     }
 
     // 정책 수정

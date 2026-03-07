@@ -1,5 +1,6 @@
 package com.beyond.ticketing.member.controller;
 import com.beyond.ticketing.common.auth.JwtTokenProvider;
+import com.beyond.ticketing.concert.service.UserConcertService;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.*;
@@ -33,13 +34,15 @@ public class MemberController {
     private final GoogleService googleService;
     private final KakaoService kakaoService;
     private final InicisService inicisService;
+    private final UserConcertService userConcertService;
     @Autowired
-    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService, KakaoService kakaoService, InicisService inicisService) {
+    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService, KakaoService kakaoService, InicisService inicisService, UserConcertService userConcertService) {
         this.memberService = memberService;
         this.jwtTokenProvider = jwtTokenProvider;
         this.googleService = googleService;
         this.kakaoService = kakaoService;
         this.inicisService = inicisService;
+        this.userConcertService = userConcertService;
     }
     //name, email, password, phonenumber를 json으로 받아와서 멤버생성후 id를 return
     @PostMapping("/member/create")
@@ -159,7 +162,7 @@ public class MemberController {
         return memberService.findByEmail(email);
     }
     @GetMapping("/users/me/orders")
-    public Page<OrderDto> myOrders(@PageableDefault(size=10, sort="id", direction = Sort.Direction.DESC) Pageable pageable, @RequestParam Integer period, @AuthenticationPrincipal String email){
+    public Page<OrderDto> myOrders(@PageableDefault(size=10, sort="id", direction = Sort.Direction.DESC) Pageable pageable, @RequestParam(required = false, defaultValue = "0") Integer period, @AuthenticationPrincipal String email){
         return memberService.orders(pageable,period,email);
     }
 
@@ -177,5 +180,12 @@ public class MemberController {
     @GetMapping("/users/me/activities/recent")
     public ResponseEntity<Page<ActivityDto>> getRecentActivities(@PageableDefault(size = 10) Pageable pageable) {
         return ResponseEntity.ok(memberService.getRecentActivities(pageable));
+    }
+
+    @GetMapping("/users/me/orders/reviewable")
+    public ResponseEntity<Page<OrderDto>> getReviewableOrders(
+            @AuthenticationPrincipal String email,
+            @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(userConcertService.getReviewableOrders(email, pageable));
     }
 }
