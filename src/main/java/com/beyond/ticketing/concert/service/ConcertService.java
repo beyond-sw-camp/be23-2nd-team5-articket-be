@@ -40,6 +40,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -408,22 +409,31 @@ public class ConcertService {
         );
 
         List<OrganizerTopConcertDto> topConcerts = seatRepository
-                .findConcertSalesSummaryByOrganizer(principal, PageRequest.of(0, 3))
+                .findScheduleSalesSummaryByOrganizer(principal, PageRequest.of(0, 3))
                 .stream()
                 .map(row -> {
-                    Long concertId = ((Number) row[0]).longValue();
-                    String title = (String) row[1];
-                    ConcertStatus status = (ConcertStatus) row[2];
-                    long revenue = ((Number) row[3]).longValue();
-                    long totalSeats = ((Number) row[4]).longValue();
-                    long remainingSeats = ((Number) row[5]).longValue();
+                    Long scheduleId = ((Number) row[0]).longValue();
+                    Long concertId = ((Number) row[1]).longValue();
+                    String title = (String) row[2];
+                    ConcertStatus status = (ConcertStatus) row[3];
+                    LocalDateTime playTime = (LocalDateTime) row[4];
+                    ConcertScheduleStatus scheduleStatus = (ConcertScheduleStatus) row[5];
+                    String titleWithSchedule = playTime != null
+                            ? title + " (" + playTime.format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")) + ")"
+                            : title;
+                    long revenue = ((Number) row[6]).longValue();
+                    long totalSeats = ((Number) row[7]).longValue();
+                    long remainingSeats = ((Number) row[8]).longValue();
                     long soldSeats = totalSeats - remainingSeats;
                     double bookingRate = totalSeats > 0 ? (soldSeats * 100.0 / totalSeats) : 0.0;
 
                     return OrganizerTopConcertDto.builder()
+                            .scheduleId(scheduleId)
                             .concertId(concertId)
-                            .title(title)
+                            .title(titleWithSchedule)
+                            .playTime(playTime)
                             .status(status)
+                            .scheduleStatus(scheduleStatus)
                             .revenue(revenue)
                             .remainingSeats(remainingSeats)
                             .totalSeats(totalSeats)
