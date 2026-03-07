@@ -28,10 +28,13 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
 
     @EntityGraph(attributePaths = {"seatMap", "seatMap.venue"})
     Page<Concert> findBySeatMapVenueIdAndStatus(Long venueId, ConcertStatus status, Pageable pageable);
-    // venue의 공개 공연 (PUBLISHED만)
+    // venue의 공개 공연 (UPCOMING, AVAILABLE 등)
     default Page<Concert> findPublishedByVenueId(Long venueId, Pageable pageable) {
-        return findBySeatMapVenueIdAndStatus(venueId, ConcertStatus.PUBLISHED, pageable);
+        return findBySeatMapVenueIdAndStatus(venueId, ConcertStatus.AVAILABLE, pageable);
     }
+
+    @EntityGraph(attributePaths = {"seatMap", "seatMap.venue"})
+    Page<Concert> findByStatus(ConcertStatus status, Pageable pageable);
 
     // SeatMapService.updateStatus 검증 로직용 (추가됨)
     boolean existsBySeatMapId(Long seatMapId);
@@ -44,7 +47,7 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
            "JOIN cs.concert c " +
            "WHERE o.created_time BETWEEN :start AND :end " +
            "AND (:category IS NULL OR c.category = :category) " +
-           "AND c.status = com.beyond.ticketing.concert.domain.ConcertStatus.PUBLISHED " +
+           "AND c.status = com.beyond.ticketing.concert.domain.ConcertStatus.AVAILABLE " +
            "GROUP BY c.id " +
            "ORDER BY count DESC")
     Page<Object[]> findRanking(@Param("start") LocalDateTime start,
@@ -60,7 +63,7 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
            "JOIN cs.concert c " +
            "WHERE o.created_time BETWEEN :start AND :end " +
            "AND (:category IS NULL OR c.category = :category) " +
-           "AND c.status = com.beyond.ticketing.concert.domain.ConcertStatus.PUBLISHED")
+           "AND c.status = com.beyond.ticketing.concert.domain.ConcertStatus.AVAILABLE")
     Long getTotalBookingCount(@Param("start") LocalDateTime start,
                               @Param("end") LocalDateTime end,
                               @Param("category") ConcertCategory category);
