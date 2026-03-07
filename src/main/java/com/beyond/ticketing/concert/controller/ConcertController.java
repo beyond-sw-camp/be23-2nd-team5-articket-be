@@ -54,8 +54,11 @@ public class ConcertController {
 
     // 오픈 예정 공연 목록
     @GetMapping("/upcoming")
-    public ResponseEntity<Page<ConcertUpcomingResDto>> getUpcomingConcerts(@PageableDefault(size = 20) Pageable pageable) {
-        Page<ConcertUpcomingResDto> result = concertService.getUpcomingConcerts(pageable);
+    public ResponseEntity<Page<ConcertUpcomingResDto>> getUpcomingConcerts(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) List<String> regions,
+            @PageableDefault(size = 20, sort = "ticketingOpenAt", direction = Sort.Direction.ASC) Pageable pageable) {
+        Page<ConcertUpcomingResDto> result = concertService.getUpcomingConcerts(category, regions, pageable);
         return ResponseEntity.ok(result);
     }
 

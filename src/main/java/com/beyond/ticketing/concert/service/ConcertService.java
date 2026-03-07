@@ -161,8 +161,49 @@ public class ConcertService {
                 .build();
     }
     @Transactional(readOnly = true)
-    public Page<ConcertUpcomingResDto> getUpcomingConcerts(Pageable pageable) {
-        return concertRepository.findByStatus(ConcertStatus.UPCOMING, pageable)
+    public Page<ConcertUpcomingResDto> getUpcomingConcerts(String categoryStr, List<String> regions, Pageable pageable) {
+        Specification<Concert> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            // 1. 기본 상태 필터 (UPCOMING 또는 AVAILABLE 이면서 ticketingOpenAt이 미래인 것)
+            // 프론트 요청에 따라 '오픈 예정'인 것만 조회. 보통 status가 UPCOMING이면 ticketingOpenAt이 미래임.
+            predicates.add(cb.equal(root.get("status"), ConcertStatus.UPCOMING));
+
+            // 2. ticketingOpenAt 범위 (오늘 ~ 1년 이내)
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime oneYearLater = now.plusYears(1);
+            predicates.add(cb.greaterThanOrEqualTo(root.get("ticketingOpenAt"), now));
+            predicates.add(cb.lessThanOrEqualTo(root.get("ticketingOpenAt"), oneYearLater));
+
+            // 3. 카테고리 필터
+            if (categoryStr != null && !categoryStr.isBlank()) {
+                try {
+                    ConcertCategory category = ConcertCategory.valueOf(categoryStr.toUpperCase().trim());
+                    predicates.add(cb.equal(root.get("category"), category));
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            // 4. 지역 필터
+            if (regions != null && !regions.isEmpty()) {
+                List<Predicate> regionPredicates = new ArrayList<>();
+                Join<Object, Object> seatMapJoin = root.join("seatMap", JoinType.LEFT);
+                Join<Object, Object> venueJoin = seatMapJoin.join("venue", JoinType.LEFT);
+                Join<Object, Object> addressJoin = venueJoin.join("venueAddress", JoinType.LEFT);
+
+                for (String region : regions) {
+                    if (region == null || region.isBlank()) continue;
+                    regionPredicates.add(cb.like(venueJoin.get("name"), "%" + region.trim() + "%"));
+                    regionPredicates.add(cb.like(addressJoin.get("formattedAddress"), "%" + region.trim() + "%"));
+                }
+                if (!regionPredicates.isEmpty()) {
+                    predicates.add(cb.or(regionPredicates.toArray(new Predicate[0])));
+                }
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return concertRepository.findAll(spec, pageable)
                 .map(ConcertUpcomingResDto::fromEntity);
     }
 
