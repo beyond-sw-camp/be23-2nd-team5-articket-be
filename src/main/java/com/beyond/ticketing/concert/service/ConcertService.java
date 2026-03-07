@@ -161,9 +161,18 @@ public class ConcertService {
                 .build();
     }
     @Transactional(readOnly = true)
+    public Page<ConcertUpcomingResDto> getUpcomingConcerts(Pageable pageable) {
+        return concertRepository.findByStatus(ConcertStatus.UPCOMING, pageable)
+                .map(ConcertUpcomingResDto::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
     public Page<ConcertListDto> findAll(Pageable pageable, ConcertListDto dto) {
         Specification<Concert> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+
+            // 기본적으로 DRAFT가 아닌 공연만 노출 (사용자용)
+            predicates.add(cb.notEqual(root.get("status"), ConcertStatus.DRAFT));
 
             if (dto != null) {
                 // 키워드 검색 (제목)
@@ -200,25 +209,11 @@ public class ConcertService {
                     }
                 }
 
-                // status 필터 처리 (회차 기준 필터링)
+                // status 필터 처리 (ConcertStatus 기준)
                 if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
-                    String statusStr = dto.getStatus().toUpperCase().trim();
                     try {
-                        // 입력받은 status 문자열이 ConcertScheduleStatus에 존재하는지 확인
-                        ConcertScheduleStatus targetStatus = ConcertScheduleStatus.valueOf(statusStr);
-
-                        // EXISTS 서브쿼리 사용: 해당 상태를 가진 회차가 하나라도 존재하는 공연 필터링
-                        Subquery<Long> subquery = query.subquery(Long.class);
-                        Root<ConcertSchedule> scheduleRoot = subquery.from(ConcertSchedule.class);
-                        subquery.select(scheduleRoot.get("concert").get("id"))
-                                .where(cb.and(
-                                        cb.equal(scheduleRoot.get("concert").get("id"), root.get("id")),
-                                        cb.equal(scheduleRoot.get("status"), targetStatus)
-                                ));
-                        predicates.add(cb.exists(subquery));
-                    } catch (IllegalArgumentException ignored) {
-                        // 잘못된 status 값은 무시
-                    }
+                        predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
+                    } catch (IllegalArgumentException ignored) {}
                     try {
                         predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
                     } catch (IllegalArgumentException ignored) {
@@ -261,7 +256,7 @@ public class ConcertService {
     @Transactional(readOnly = true)
     public ConcertDetailDto getDetail(String principal, Long concertId) {
         Concert concert = concertRepository.findById(concertId).orElseThrow(() -> new EntityNotFoundException("공연 없음"));
-        if (principal == null && concert.getStatus() != ConcertStatus.PUBLISHED)
+        if (principal == null && concert.getStatus() == ConcertStatus.DRAFT)
             throw new EntityNotFoundException("조회 권한 없음");
 
         List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concertId);

@@ -54,11 +54,18 @@ public class Concert {
     @Formula("(SELECT MAX(cs.play_time) FROM concert_schedule cs WHERE cs.concert_id = id)")
     private LocalDateTime scheduleEndDate;
 
+    @Formula("(SELECT MIN(cs.booking_start) FROM concert_schedule cs WHERE cs.concert_id = id)")
+    private LocalDateTime ticketingOpenAt;
+
     public void publish() {
-        if (this.status == ConcertStatus.PUBLISHED) {
+        if (this.status == ConcertStatus.UPCOMING || this.status == ConcertStatus.AVAILABLE) {
             throw new IllegalStateException("이미 게시된 공연입니다.");
         }
-        this.status = ConcertStatus.PUBLISHED;
+        this.status = ConcertStatus.UPCOMING;
+    }
+
+    public void updateStatus(ConcertStatus status) {
+        this.status = status;
     }
 
     public void updateThumImgUrl(String thumImgUrl) {

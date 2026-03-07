@@ -118,7 +118,7 @@ public class VenueService {
      */
     @Transactional(readOnly = true)
     public Page<VenueConcertListDto> getConcertsByVenue(Long id, Pageable p) { 
-        return concertRepository.findBySeatMapVenueIdAndStatus(id, ConcertStatus.PUBLISHED, p)
+        return concertRepository.findBySeatMapVenueIdAndStatus(id, ConcertStatus.AVAILABLE, p)
                 .map(VenueConcertListDto::fromEntity); 
     }
 
