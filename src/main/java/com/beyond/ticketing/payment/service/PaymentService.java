@@ -145,8 +145,26 @@ public class PaymentService {
         //결제완료 업데이트
         order.updateStatus(OrderStatus.PAID);//ordering상태 PAID로 변경
         List<OrderDetail> list = order.getOrderList();
+        Long orderMemberId = order.getMember().getId();
         for (OrderDetail od : list) {
-            od.getSeat().updateStatus(SeatStatus.SOLD);//seat상태 SOLD로 변경
+            Seat seat = od.getSeat();
+            seat.updateStatus(SeatStatus.SOLD);//seat상태 SOLD로 변경
+
+            // 결제 성공 직후 선점 Redis 키 즉시 정리 (TTL 만료 대기 제거)
+            Long seatId = seat.getId();
+            Long scheduleId = seat.getSchedule().getId();
+            String holdKey = "seat:hold:" + seatId + ":" + orderMemberId;
+            String takenKey = "seat:taken:" + seatId;
+            String memberSetKey = "member:" + orderMemberId + ":holds:" + scheduleId;
+
+            stringRedisTemplate.delete(holdKey);
+            stringRedisTemplate.delete(takenKey);
+            stringRedisTemplate.opsForSet().remove(memberSetKey, seatId.toString());
+
+            Long remain = stringRedisTemplate.opsForSet().size(memberSetKey);
+            if (remain != null && remain == 0) {
+                stringRedisTemplate.delete(memberSetKey);
+            }
         }
         //결제정보 저장
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();

@@ -4,9 +4,6 @@ import com.beyond.ticketing.common.domain.BaseTimeEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.util.ArrayList;
-import java.util.List;
-
 @Entity
 @AllArgsConstructor
 @NoArgsConstructor
@@ -22,8 +19,6 @@ public class SeatSection extends BaseTimeEntity {
     @Column(nullable = false)
     private String name;  // 구역 이름 (예: A구역, VIP, 1층 중앙)
 
-    @Column(length = 7)
-    private String displayColor;  // UI 표시용 색상 (예: #FF5733)
 
     @Column(nullable = false)
     private Integer totalRow;  // 이 섹션의 열 개수
@@ -43,20 +38,14 @@ public class SeatSection extends BaseTimeEntity {
     @Builder.Default
     private Double rotation = 0.0; // 회전 각도 (0 ~ 360)
 
-    // 구역 모양 (RECTANGLE, CIRCLE 등)
-    @Column(length = 20)
-    @Builder.Default
-    private String shape = "RECTANGLE";
-
     // 열 번호 표시 방향 (left, right, none)
     @Column(length = 10)
     @Builder.Default
     private String rowLabelType = "left";
 
-    public void updateShape(String shape) {
-        this.shape = shape;
-    }
-
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "seat_map_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
+    private SeatMap seatMap;
     public void updateRowLabelType(String rowLabelType) {
         if (rowLabelType != null) this.rowLabelType = rowLabelType;
     }
@@ -73,18 +62,11 @@ public class SeatSection extends BaseTimeEntity {
         this.name = name;
     }
 
-    // 등급(grade)은 구역이 아니라 좌석(SeatDefinition) 단위로 관리
-    // → 같은 구역(A구역) 안에도 VIP, R, S 등 여러 등급이 공존 가능
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "seat_map_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT), nullable = false)
-    private SeatMap seatMap;
-
     /**
      * 섹션 정보 업데이트 (이름, 색상, 행/열 수만 - 등급은 좌석 단위)
      */
-    public void update(String name, String displayColor, Integer totalRow, Integer seatsPerRow) {
+    public void update(String name, Integer totalRow, Integer seatsPerRow) {
         this.name = name;
-        this.displayColor = displayColor;
         this.totalRow = totalRow;
         this.seatsPerRow = seatsPerRow;
     }

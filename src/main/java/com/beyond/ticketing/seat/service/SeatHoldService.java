@@ -9,14 +9,13 @@ import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import java.util.Arrays;
-
 
 @Service
 @Transactional
@@ -30,29 +29,34 @@ public class SeatHoldService {
     private long seatHoldTtl;
 
     @Autowired
-    public SeatHoldService(SeatRepository seatRepository, MemberRepository memberRepository,
-                           StringRedisTemplate stringRedisTemplate, SimpMessagingTemplate simpMessagingTemplate) {
+    public SeatHoldService(
+            SeatRepository seatRepository,
+            MemberRepository memberRepository,
+            StringRedisTemplate stringRedisTemplate,
+            SimpMessagingTemplate simpMessagingTemplate
+    ) {
         this.seatRepository = seatRepository;
         this.memberRepository = memberRepository;
         this.stringRedisTemplate = stringRedisTemplate;
         this.simpMessagingTemplate = simpMessagingTemplate;
     }
 
-    // 좌석 선점
     public void holdSeat(Long seatId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new EntityNotFoundException("등록되지 않은 이메일입니다."));
         Seat seat = seatRepository.findById(seatId)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 좌석입니다."));
+        Long scheduleId = seat.getSchedule().getId();
+
 
         /**
          * KEYS[1] seatKey      : "seat:hold:{seatId}:{memberId}"  - 리스너에서 만료 시 memberId 추출용
-         * KEYS[2] memberSetKey : "member:{memberId}:holds"         - 회원이 선점한 좌석 목록
+         * KEYS[2] memberSetKey : "member:{memberId}:holds:{schduleId}"     - 공연회차별 회원이 선점한 좌석 목록
          * KEYS[3] takenKey     : "seat:taken:{seatId}"             - 좌석 점유 뮤텍스 키 (사용자 무관)
          */
         String seatKey = "seat:hold:" + seatId + ":" + member.getId();
-        String memberSetKey = "member:" + member.getId() + ":holds";
+        String memberSetKey = "member:" + member.getId() + ":holds:" + scheduleId;
         String takenKey = "seat:taken:" + seatId;
 
         String luaScript =
@@ -63,34 +67,21 @@ public class SeatHoldService {
                 "local seatId = ARGV[2] " +
                 "local ttl = tonumber(ARGV[3]) " +
 
-                // 내가 이미 선점한 좌석인지 확인
-                "if redis.call('exists', seatKey) == 1 then " +
-                "   return -2 " +
-                "end " +
-
-                // 다른 사용자가 선점했는지 확인 (핵심 뮤텍스 체크)
-                "if redis.call('exists', takenKey) == 1 then " +
-                "   return 0 " +
-                "end " +
-
-                // 최대 선점 개수 확인 (2좌석 제한)
+                        // 내가 이미 선점한 좌석인지 확인
+                "if redis.call('exists', seatKey) == 1 then return -2 end " +
+                        // 다른 사용자가 선점했는지 확인 (핵심 뮤텍스 체크)
+                "if redis.call('exists', takenKey) == 1 then return 0 end " +
+                        // 최대 선점 개수 확인 (2좌석 제한)
                 "local holdCount = redis.call('scard', memberSetKey) " +
-                "if holdCount >= 2 then " +
-                "   return -1 " +
-                "end " +
-
-                // 좌석 선점 key 설정 (리스너가 만료 시 memberId 추출)
+                "if holdCount >= 2 then return -1 end " +
+                        // 좌석 선점 key 설정 (리스너가 만료 시 memberId 추출)
                 "redis.call('set', seatKey, memberId, 'EX', ttl) " +
-
-                // 좌석 점유 뮤텍스 key 설정 (다른 사용자의 중복 선점 차단)
+                        // 좌석 점유 뮤텍스 key 설정 (다른 사용자의 중복 선점 차단)
                 "redis.call('set', takenKey, memberId, 'EX', ttl) " +
-
-                // 회원 보유 좌석 목록에 추가
+                        // 회원 보유 좌석 목록에 추가
                 "redis.call('sadd', memberSetKey, seatId) " +
-
-                // 고아 키 방지용 TTL 설정 (Listener 실패 시에도 자동 만료)
+                        // 고아 키 방지용 TTL 설정 (Listener 실패 시에도 자동 만료)
                 "redis.call('expire', memberSetKey, 3600) " +
-
                 "return 1";
 
         DefaultRedisScript<Long> script = new DefaultRedisScript<>();
@@ -132,10 +123,14 @@ public class SeatHoldService {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new EntityNotFoundException("등록되지 않은 이메일입니다."));
+        Seat seat = seatRepository.findById(seatId)
+                .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 좌석입니다."));
+        Long scheduleId = seat.getSchedule().getId();
 
         String seatKey = "seat:hold:" + seatId + ":" + member.getId();
-        String memberSetKey = "member:" + member.getId() + ":holds";
+        String memberSetKey = "member:" + member.getId() + ":holds:" + scheduleId;
         String takenKey = "seat:taken:" + seatId;
+
 
         /**
          * 원자적 해제: 소유자 확인 → seatKey/takenKey 삭제 → memberSetKey 정리
@@ -147,22 +142,15 @@ public class SeatHoldService {
                 "local takenKey = KEYS[3] " +
                 "local memberId = ARGV[1] " +
                 "local seatId = ARGV[2] " +
-
-                // 내가 선점한 좌석인지 재확인 (다중탭 / Race Condition 방지)
+                        // 내가 선점한 좌석인지 재확인 (다중탭 / Race Condition 방지)
                 "local holder = redis.call('get', seatKey) " +
-                "if holder == false or holder ~= memberId then " +
-                "   return 0 " +
-                "end " +
+                "if holder == false or holder ~= memberId then return 0 end " +
 
                 "redis.call('del', seatKey) " +
                 "redis.call('del', takenKey) " +
                 "redis.call('srem', memberSetKey, seatId) " +
-
                 "local remaining = redis.call('scard', memberSetKey) " +
-                "if remaining == 0 then " +
-                "   redis.call('del', memberSetKey) " +
-                "end " +
-
+                "if remaining == 0 then redis.call('del', memberSetKey) end " +
                 "return 1";
 
         DefaultRedisScript<Long> script = new DefaultRedisScript<>();
