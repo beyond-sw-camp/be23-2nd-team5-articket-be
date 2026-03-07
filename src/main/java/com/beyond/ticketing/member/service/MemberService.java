@@ -1,7 +1,6 @@
 package com.beyond.ticketing.member.service;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.OrganizerStatus;
-import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.concert.domain.ConcertCategory;
 import com.beyond.ticketing.concert.domain.UserConcert;
