@@ -52,6 +52,19 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
 
     Long countByMember(Member member);
 
+    @Query("SELECT COUNT(o) FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "JOIN s.schedule sc " +
+            "WHERE o.member = :member AND o.status = :status " +
+            "AND sc.concert.id = :concertId AND sc.playTime <= :now")
+    long countByMemberAndConcertIdAndStatusAndPlayTimeBefore(
+            @Param("member") Member member,
+            @Param("concertId") Long concertId,
+            @Param("status") OrderStatus status,
+            @Param("now") LocalDateTime now
+    );
+
     // Organizer 전체 기간 매출 합계(PAID 기준)
     @Query("SELECT COALESCE(SUM(o.amount), 0) FROM Ordering o " +
             "WHERE o.status = :status " +
