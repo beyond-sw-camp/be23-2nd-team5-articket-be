@@ -92,21 +92,22 @@ public class MemberService {
     @Transactional(readOnly=true)
     public Page<MemberDetailDto> findAll(Pageable pageable, MemberDetailDto searchDto) {
         Specification<Member> specification = new Specification<Member>() {
-            @Override
+            @Override//역할, 이메일 기준 검색 어드민 제외
             public Predicate toPredicate(Root<Member> root, CriteriaQuery<?> query, CriteriaBuilder criteriaBuilder) {
                 List<Predicate> predicateList = new ArrayList<>();
+                predicateList.add(criteriaBuilder.notEqual(root.get("role"),"ADMIN"));
                 if (searchDto.getRole() != null) {
                     predicateList.add(criteriaBuilder.equal(root.get("role"), searchDto.getRole()));
                 }
-                if (searchDto.getAgeVerifiedAt() != null) {
-                    predicateList.add(criteriaBuilder.like(root.get("ageVerifiedAt"), "%"+searchDto.getAgeVerifiedAt()+"%"));
-                }
-                if (searchDto.getPhoneNumber() != null) {
-                    predicateList.add(criteriaBuilder.equal(root.get("phoneNumber"),searchDto.getPhoneNumber()));
-                }
-                if (searchDto.getName() != null) {
-                    predicateList.add(criteriaBuilder.like(root.get("name"), "%" + searchDto.getName() + "%"));
-                }
+//                if (searchDto.getAgeVerifiedAt() != null) {
+//                    predicateList.add(criteriaBuilder.like(root.get("ageVerifiedAt"), "%"+searchDto.getAgeVerifiedAt()+"%"));
+//                }
+//                if (searchDto.getPhoneNumber() != null) {
+//                    predicateList.add(criteriaBuilder.equal(root.get("phoneNumber"),searchDto.getPhoneNumber()));
+//                }
+//                if (searchDto.getName() != null) {
+//                    predicateList.add(criteriaBuilder.like(root.get("name"), "%" + searchDto.getName() + "%"));
+//                }
                 if (searchDto.getEmail() != null) {
                     predicateList.add(criteriaBuilder.like(root.get("email"), "%" + searchDto.getEmail() + "%"));
                 }
