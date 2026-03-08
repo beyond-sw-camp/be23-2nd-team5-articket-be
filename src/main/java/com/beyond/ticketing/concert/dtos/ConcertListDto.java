@@ -24,6 +24,7 @@ public class ConcertListDto {
     private String region;              // 지역 (서울, 부산 등)
     private LocalDateTime scheduleStartDate;
     private LocalDateTime scheduleEndDate;
+    private LocalDateTime ticketingOpenAt;
     private Integer scheduleCount;      // 총 회차 수
     private Long bookingCount;          // 예매수 (인기순 정렬용)
     private Long reviewCount;           // 리뷰수
@@ -34,6 +35,7 @@ public class ConcertListDto {
     private String keyword;
     private List<String> categories;
     private List<String> regions;
+    private String statusFilter; // 필드 중복 방지를 위해 검색용 status 필드명 변경 고려 (여기서는 status 그대로 사용)
     private LocalDateTime filterStartDate;
     private LocalDateTime filterEndDate;
 
@@ -58,6 +60,7 @@ public class ConcertListDto {
                 .region(region)
                 .scheduleStartDate(concert.getScheduleStartDate())
                 .scheduleEndDate(concert.getScheduleEndDate())
+                .ticketingOpenAt(concert.getTicketingOpenAt())
                 .bookingCount(concert.getBookingCount() != null ? concert.getBookingCount() : 0L)
                 .reviewCount(concert.getReviewCount() != null ? concert.getReviewCount() : 0L)
                 .likeCount(concert.getLikeCount() != null ? concert.getLikeCount() : 0L)

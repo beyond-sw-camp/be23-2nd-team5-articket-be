@@ -52,6 +52,16 @@ public class ConcertController {
         return ResponseEntity.status(HttpStatus.OK).body(concertResDtoList);
     }
 
+    // 오픈 예정 공연 목록
+    @GetMapping("/upcoming")
+    public ResponseEntity<Page<ConcertUpcomingResDto>> getUpcomingConcerts(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) List<String> regions,
+            @PageableDefault(size = 20, sort = "ticketingOpenAt", direction = Sort.Direction.ASC) Pageable pageable) {
+        Page<ConcertUpcomingResDto> result = concertService.getUpcomingConcerts(category, regions, pageable);
+        return ResponseEntity.ok(result);
+    }
+
     // 공연 상세조회
     @GetMapping("/{concertId}")
     public ResponseEntity<ConcertDetailDto> getDetail(

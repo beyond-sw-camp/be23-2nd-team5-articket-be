@@ -17,7 +17,6 @@ import lombok.NoArgsConstructor;
 public class SeatSectionResDto {
     private Long id;
     private String name;
-    private String displayColor;
     private Integer rows;
     private Integer seatsPerRow;
     private Long seatMapId;
@@ -25,14 +24,12 @@ public class SeatSectionResDto {
     private Double xPos;
     private Double yPos;
     private Double rotation;
-    private String shape;
     private String rowLabelType;
 
     public static SeatSectionResDto fromEntity(SeatSection section) {
         return SeatSectionResDto.builder()
                 .id(section.getId())
                 .name(section.getName())
-                .displayColor(section.getDisplayColor())
                 .rows(section.getTotalRow())
                 .seatsPerRow(section.getSeatsPerRow())
                 .seatMapId(section.getSeatMap().getId())
@@ -40,7 +37,6 @@ public class SeatSectionResDto {
                 .xPos(section.getXPos())
                 .yPos(section.getYPos())
                 .rotation(section.getRotation())
-                .shape(section.getShape())
                 .rowLabelType(section.getRowLabelType())
                 .build();
     }

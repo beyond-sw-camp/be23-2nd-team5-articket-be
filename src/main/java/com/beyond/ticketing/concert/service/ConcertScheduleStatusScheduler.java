@@ -32,6 +32,15 @@ public class ConcertScheduleStatusScheduler {
         updateReady(now);
         updateOpen(now);
         updateClosed(now);
+
+        // 콘서트 전체 상태 동기화
+        syncConcertStatuses();
+    }
+
+    private void syncConcertStatuses() {
+        scheduleRepository.updateConcertStatusToAvailable();
+        scheduleRepository.updateConcertStatusToUpcoming();
+        scheduleRepository.updateConcertStatusToClosed();
     }
 
     // 1. 예매 오픈 30일 전이 된 공연을 READY(오픈 예정) 상태로 전환

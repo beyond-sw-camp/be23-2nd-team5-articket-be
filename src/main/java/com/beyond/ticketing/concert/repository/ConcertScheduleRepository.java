@@ -48,10 +48,20 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
 
     // 3. [OPEN -> CLOSED] : 현재 시간이 예매 종료 시간(bookingEnd)을 지나면 CLOSED로 변경
     @Modifying(clearAutomatically = true)
-    @Query("UPDATE ConcertSchedule cs SET cs.status = 'CLOSED' " +
-            "WHERE cs.status = 'OPEN' AND cs.bookingEnd <= :now")
+    @Query("UPDATE ConcertSchedule cs SET cs.status = 'CLOSED' WHERE cs.status = 'OPEN' AND cs.bookingEnd <= :now")
     int updateStatusToClosed(@Param("now") LocalDateTime now);
 
+    @Modifying
+    @Query("UPDATE Concert c SET c.status = 'AVAILABLE' WHERE EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status = 'OPEN')")
+    int updateConcertStatusToAvailable();
+
+    @Modifying
+    @Query("UPDATE Concert c SET c.status = 'UPCOMING' WHERE c.status != 'AVAILABLE' AND EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status = 'READY')")
+    int updateConcertStatusToUpcoming();
+
+    @Modifying
+    @Query("UPDATE Concert c SET c.status = 'CLOSED' WHERE NOT EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status != 'CLOSED') AND EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c)")
+    int updateConcertStatusToClosed();
 
     @Query("SELECT cs FROM ConcertSchedule cs " +
             "JOIN FETCH cs.concert c " +

@@ -188,7 +188,6 @@ public class ConcertScheduleService {
         return SeatSectionDto.builder()
                 .sectionId(section.getId())
                 .sectionName(section.getName())
-                .displayColor(section.getDisplayColor())
                 .totalSeats(section.getTotalSeats())
                 .rowCount(section.getTotalRow())
                 .seatsPerRow(section.getSeatsPerRow())
@@ -235,7 +234,6 @@ public class ConcertScheduleService {
                 .number(String.valueOf(definition.getSeatNo()))
                 .seatStatus(seat.getSeatStatus())
                 .price(seat.getPrice())
-                .displayColor(section.getDisplayColor())
                 .build();
     }
 

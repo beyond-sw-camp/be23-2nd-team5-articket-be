@@ -52,7 +52,9 @@ public class JwtTokenProvider {
 //        sub : abc@naver.com 형태
         Claims claims = Jwts.claims().setSubject(member.getEmail());
 //        주된 키값을 제외한 나머지 정보는 put을 사용하여 key:value세팅
-        claims.put("role", member.getRole().toString());
+        String roleName = "ROLE_" + member.getRole().toString();
+        claims.put("role", roleName);
+        claims.put("roles", java.util.List.of(roleName));
 //        ex)claims.put("age", member.getAge()); 형태가능
 
         Date now = new Date();
@@ -70,7 +72,9 @@ public class JwtTokenProvider {
     public String createTokenRt(Member member) {
 //        유효기간이 긴 rt토큰생성
         Claims claims = Jwts.claims().setSubject(member.getEmail());
-        claims.put("role", member.getRole().toString());
+        String roleName = "ROLE_" + member.getRole().toString();
+        claims.put("role", roleName);
+        claims.put("roles", java.util.List.of(roleName));
         Date now = new Date();
         String token = Jwts.builder()
                 .setClaims(claims)
@@ -91,7 +95,7 @@ public class JwtTokenProvider {
         try {
             claims = Jwts.parserBuilder()
                     //1.키값넣으면
-                    .setSigningKey(st_secret_keyRt)
+                    .setSigningKey(secret_keyRt)
                     .build()
                     //2.파싱을해서 재암호화해서 비교해서 검증후
                     .parseClaimsJws(refreshToken).getBody();
