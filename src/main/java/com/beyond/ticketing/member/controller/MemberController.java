@@ -152,6 +152,7 @@ public class MemberController {
         ProfileDto profileDto = inicisService.getProfile(inicisResDto.getIdentityVerificationId());
         memberService.updateProfile(profileDto);
     }
+    //인증된 사용자인지 조회
     @GetMapping("/member/isVerified")
     public void isVerified(){
         memberService.isVerified();
@@ -161,6 +162,7 @@ public class MemberController {
     public MemberDetailDto myInfo(@AuthenticationPrincipal String email){
         return memberService.findByEmail(email);
     }
+    //내주문조회
     @GetMapping("/users/me/orders")
     public Page<OrderDto> myOrders(@PageableDefault(size=10, sort="id", direction = Sort.Direction.DESC) Pageable pageable, @RequestParam(required = false, defaultValue = "0") Integer period, @AuthenticationPrincipal String email){
         return memberService.orders(pageable,period,email);
