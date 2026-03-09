@@ -266,11 +266,30 @@ public class ConcertController {
 
     /**
      * 주최자 좌석 인사이트 화면용 집계 API
+     * - concertId, scheduleId 모두 없으면 전체 공연 합산
+     * - concertId만 있으면 특정 공연 전체 회차 합산
+     * - scheduleId가 있으면 특정 회차 기준 집계
      */
     @GetMapping("/organizer/dashboard/seat-insights")
     @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<OrganizerSeatInsightOverviewDto> getSeatInsightOverview(@AuthenticationPrincipal String principal) {
-        return ResponseEntity.ok(concertService.getSeatInsightOverview(principal));
+    public ResponseEntity<OrganizerSeatInsightOverviewDto> getSeatInsightOverview(
+            @AuthenticationPrincipal String principal,
+            @RequestParam(required = false) Long concertId,
+            @RequestParam(required = false) Long scheduleId
+    ) {
+        return ResponseEntity.ok(concertService.getSeatInsightOverview(principal, concertId, scheduleId));
+    }
+
+    /**
+     * 주최자 좌석 인사이트 화면에서 사용할 공연/회차 선택 옵션 API
+     * 프론트의 공연 셀렉트, 회차 셀렉트에 표시할 목록을 내려줌
+     */
+    @GetMapping("/organizer/dashboard/seat-insights/options")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<OrganizerScheduleOptionDto>> getSeatInsightScheduleOptions(
+            @AuthenticationPrincipal String principal
+    ) {
+        return ResponseEntity.ok(concertService.getSeatInsightScheduleOptions(principal));
     }
 
     /**
@@ -278,7 +297,10 @@ public class ConcertController {
      */
     @GetMapping("/organizer/dashboard/reports")
     @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<OrganizerSettlementReportDto> getSettlementReport(@AuthenticationPrincipal String principal) {
-        return ResponseEntity.ok(concertService.getSettlementReport(principal));
+    public ResponseEntity<OrganizerSettlementReportDto> getSettlementReport(
+            @AuthenticationPrincipal String principal,
+            @RequestParam(defaultValue = "14") int days
+    ) {
+        return ResponseEntity.ok(concertService.getSettlementReport(principal, days));
     }
 }
