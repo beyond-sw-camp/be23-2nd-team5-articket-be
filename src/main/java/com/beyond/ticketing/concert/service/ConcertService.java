@@ -125,7 +125,9 @@ public class ConcertService {
         if (categoryStr != null && !categoryStr.isBlank()) {
             try {
                 category = ConcertCategory.valueOf(categoryStr.toUpperCase());
-            } catch (IllegalArgumentException ignored) {}
+            } catch (IllegalArgumentException e) {
+                log.warn("Invalid category input for ranking: {}", categoryStr);
+            }
         }
 
         Page<Object[]> rankingData = concertRepository.findRanking(start, end, category, pageable);
@@ -160,6 +162,7 @@ public class ConcertService {
                 .items(items)
                 .build();
     }
+
     @Transactional(readOnly = true)
     public Page<ConcertUpcomingResDto> getUpcomingConcerts(String categoryStr, List<String> regions, Pageable pageable) {
         Specification<Concert> spec = (root, query, cb) -> {
@@ -180,7 +183,9 @@ public class ConcertService {
                 try {
                     ConcertCategory category = ConcertCategory.valueOf(categoryStr.toUpperCase().trim());
                     predicates.add(cb.equal(root.get("category"), category));
-                } catch (IllegalArgumentException ignored) {}
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid category input for upcoming concerts: {}", categoryStr);
+                }
             }
 
             // 4. 지역 필터
@@ -225,7 +230,9 @@ public class ConcertService {
                 if (dto.getCategory() != null && !dto.getCategory().isBlank()) {
                     try {
                         predicates.add(cb.equal(root.get("category"), ConcertCategory.valueOf(dto.getCategory().toUpperCase().trim())));
-                    } catch (IllegalArgumentException ignored) {}
+                    } catch (IllegalArgumentException e) {
+                        log.warn("Invalid category input for findAll: {}", dto.getCategory());
+                    }
                 }
 
                 // 다중 카테고리 필터링 (기존 지원 유지)
@@ -234,31 +241,22 @@ public class ConcertService {
                             .map(c -> {
                                 try {
                                     return ConcertCategory.valueOf(c.toUpperCase().trim());
-                                } catch (IllegalArgumentException ignored) {
+                                } catch (IllegalArgumentException e) {
+                                    log.warn("Invalid category in list: {}", c);
                                     return null;
                                 }
                             })
                             .filter(java.util.Objects::nonNull)
                             .collect(Collectors.toList());
-                    predicates.add(root.get("category").in(catList));
                     if (!catList.isEmpty()) predicates.add(root.get("category").in(catList));
-                } else if (dto.getCategory() != null && !dto.getCategory().isBlank()) {
-                    try {
-                        predicates.add(cb.equal(root.get("category"), ConcertCategory.valueOf(dto.getCategory().toUpperCase().trim())));
-                    } catch (IllegalArgumentException ignored) {
-                        // ignore invalid category input
-                    }
                 }
 
                 // status 필터 처리 (ConcertStatus 기준)
                 if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
                     try {
                         predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
-                    } catch (IllegalArgumentException ignored) {}
-                    try {
-                        predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
-                    } catch (IllegalArgumentException ignored) {
-                        // ignore invalid status input
+                    } catch (IllegalArgumentException e) {
+                        log.warn("Invalid status input for findAll: {}", dto.getStatus());
                     }
                 }
 
@@ -312,14 +310,17 @@ public class ConcertService {
 
         if (basePricePolicy != null) {
             try {
-                Map<String, Long> prices = objectMapper.readValue(basePricePolicy.getConfig(), new TypeReference<Map<String, Long>>() {});
+                Map<String, Long> prices = objectMapper.readValue(basePricePolicy.getConfig(), new TypeReference<Map<String, Long>>() {
+                });
                 if (!prices.isEmpty()) {
                     long min = prices.values().stream().mapToLong(v -> v).min().orElse(0);
                     long max = prices.values().stream().mapToLong(v -> v).max().orElse(0);
                     if (min == max) priceRange = String.format("%,d원", min);
                     else priceRange = String.format("%,d원 ~ %,d원", min, max);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                log.warn("Failed to parse price policy for concertId {}: {}", concertId, e.getMessage());
+            }
         }
 
         ConcertDetailDto.VenueDto venueDto = null;
@@ -537,7 +538,7 @@ public class ConcertService {
             pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {
             });
         } catch (Exception e) {
-            throw new RuntimeException("가격 정책 파싱 실패");
+            throw new RuntimeException("가격 정책 데이터 파싱 실패: " + e.getMessage());
         }
 
         createSeats(s, seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId()), pm);
@@ -560,7 +561,7 @@ public class ConcertService {
             pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {
             });
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("가격 정책 데이터 파싱 실패: " + e.getMessage());
         }
 
         List<SeatDefinition> defs = seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId());
@@ -584,7 +585,8 @@ public class ConcertService {
 
     // 회차 삭제
     public void deleteSchedule(Long id) {
-        if (seatRepository.existsByScheduleIdAndSeatStatus(id, SeatStatus.SOLD)) throw new RuntimeException("판매됨");
+        if (seatRepository.existsByScheduleIdAndSeatStatus(id, SeatStatus.SOLD)) 
+            throw new RuntimeException("이미 판매된 좌석이 있어 삭제할 수 없습니다.");
         scheduleRepository.deleteById(id);
     }
 
@@ -660,7 +662,7 @@ public class ConcertService {
         try {
             s3Client.putObject(PutObjectRequest.builder().bucket(bucket).key(fn).contentType(img.getContentType()).build(), RequestBody.fromBytes(img.getBytes()));
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("이미지 업로드 중 오류가 발생했습니다. (Schedule ID: " + id + ")", e);
         }
         return s3Client.utilities().getUrl(b -> b.bucket(bucket).key(fn)).toExternalForm();
     }
@@ -670,7 +672,7 @@ public class ConcertService {
         try {
             s3Client.putObject(PutObjectRequest.builder().bucket(bucket).key(fn).contentType(img.getContentType()).build(), RequestBody.fromBytes(img.getBytes()));
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("이미지 업로드 중 오류가 발생했습니다. (Concert ID: " + id + ")", e);
         }
         return s3Client.utilities().getUrl(b -> b.bucket(bucket).key(fn)).toExternalForm();
     }
@@ -704,6 +706,6 @@ public class ConcertService {
     // 스케줄 중복 확인 메서드
     private void validateScheduleOverlap(Long mid, LocalDateTime pt, Long ex) {
         if (scheduleRepository.existsSchedules(mid, pt.toLocalDate().atStartOfDay(), pt.toLocalDate().atTime(LocalTime.MAX), ex))
-            throw new RuntimeException("중복");
+            throw new RuntimeException("이미 동일한 시간대에 공연 일정이 존재합니다.");
     }
 }
