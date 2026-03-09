@@ -262,4 +262,13 @@ public class ConcertController {
     public ResponseEntity<List<ConcertPolicyResDto>> getPriceHistory(@PathVariable Long concertId) {
         return ResponseEntity.ok(concertService.getPolicyHistory(concertId));
     }
+
+    /**
+     * 주최자 좌석 인사이트 화면용 집계 API
+     */
+    @GetMapping("/organizer/dashboard/seat-insights")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<OrganizerSeatInsightOverviewDto> getSeatInsightOverview(@AuthenticationPrincipal String principal) {
+        return ResponseEntity.ok(concertService.getSeatInsightOverview(principal));
+    }
 }
