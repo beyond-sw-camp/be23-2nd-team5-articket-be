@@ -61,4 +61,8 @@ public class Member extends BaseTimeEntity {
             this.phoneNumber = phoneNumber;
         }
     }
+
+    public void updateSocialType(SocialType socialType){
+        this.socialType = socialType;
+    }
 }

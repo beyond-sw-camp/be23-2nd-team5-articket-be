@@ -11,4 +11,5 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class RedirectDto {
     private String code;
+    private boolean merge;
 }

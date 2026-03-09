@@ -77,8 +77,11 @@ public class MemberController {
 //        사용자정보 얻기 sub(id), email값
         GoogleProfileDto googleProfileDto = googleService.getGoogleProfile(accessTokenDto.getAccess_token());
         Member member = memberService.getMemberBySocialId(googleProfileDto.getSub());
-//        회원가입이 되어있지 않다면 회원가입
-        if(member==null){
+//        회원가입이 되어있지 않다면 회원가입하거나 통합 혹은 다른 서비스 로그인회원이라면
+        if(redirectDto.isMerge()){//다른 서비스 로그인 회원
+            member = memberService.mergeSocial(googleProfileDto.getEmail());
+        }
+        else if(member==null){
             member = memberService.createOauth(googleProfileDto.getSub(),googleProfileDto.getEmail(), SocialType.GOOGLE);
         }
 //        회원가입이 되어있는 회원이라면 토큰발급(우리서버 로그인)
@@ -93,9 +96,12 @@ public class MemberController {
         AccessTokenDto accessTokenDto = kakaoService.getAccessToken(redirectDto.getCode());
         KakaoProfileDto kakaoProfileDto = kakaoService.getKakaoProfile(accessTokenDto.getAccess_token());
         Member member = memberService.getMemberBySocialId(kakaoProfileDto.getId());
-        if(member==null){
+        if(redirectDto.isMerge()){
+            member = memberService.mergeSocial(kakaoProfileDto.getKakao_account().getEmail());
+        }
+        else if(member==null){
             member = memberService.createOauth(kakaoProfileDto.getId(),
-                    kakaoProfileDto.getKakao_account().getEmail(), SocialType.KAKAO);
+                        kakaoProfileDto.getKakao_account().getEmail(), SocialType.KAKAO);
         }
         String accessToken = jwtTokenProvider.createToken(member);
         String refreshToken = jwtTokenProvider.createTokenRt(member);
@@ -103,6 +109,12 @@ public class MemberController {
                 .access_token(accessToken)
                 .refresh_token(refreshToken).build();
     }
+    @PostMapping("/member/merge-social")
+    public ResponseEntity<?> mergeSocial(@AuthenticationPrincipal String email){
+        memberService.mergeSocial(email);
+        return ResponseEntity.status(HttpStatus.OK).body(null);
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/member/{id}")//회원상세조회
     public MemberDetailDto findById(@PathVariable Long id){
