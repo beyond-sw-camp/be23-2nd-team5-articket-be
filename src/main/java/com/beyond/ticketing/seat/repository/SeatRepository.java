@@ -46,6 +46,8 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
             "GROUP BY s.seatDefinition.gradeDefault")
     List<Object[]> countAvailableSeatsByGrade(@Param("scheduleId") Long scheduleId);
 
+    //=========================== 전체 공연 기준 별 ================================
+    
     /**
      * 주최자 기준 구역별 전체 좌석 수 / 판매 좌석 수 집계
      */
@@ -95,4 +97,142 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
             "WHERE c.member.email = :email " +
             "AND s.seatStatus = :seatStatus")
     Long countSeatsByOrganizerAndStatus(@Param("email") String email, @Param("seatStatus") SeatStatus seatStatus);
+
+    //=========================== 특정 공연 기준별 ================================
+
+    /**
+     * 특정 공연 기준 구역별 전체 좌석 수 / 판매 좌석 수 집계
+     */
+    @Query("SELECT ss.name, COUNT(s), " +
+            "SUM(CASE WHEN s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.SOLD THEN 1 ELSE 0 END) " +
+            "FROM Seat s " +
+            "JOIN s.seatDefinition sd " +
+            "JOIN sd.seatSection ss " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND c.id = :concertId " +
+            "GROUP BY ss.name " +
+            "ORDER BY SUM(CASE WHEN s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.SOLD THEN 1 ELSE 0 END) DESC")
+    List<Object[]> findSectionSalesSummaryByConcertIdAndOrganizer(
+            @Param("email") String email,
+            @Param("concertId") Long concertId
+    );
+
+    /**
+     * 특정 공연 기준 등급별 전체 좌석 수 / 판매 좌석 수 집계
+     */
+    @Query("SELECT sd.gradeDefault, COUNT(s), " +
+            "SUM(CASE WHEN s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.SOLD THEN 1 ELSE 0 END) " +
+            "FROM Seat s " +
+            "JOIN s.seatDefinition sd " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND c.id = :concertId " +
+            "GROUP BY sd.gradeDefault " +
+            "ORDER BY SUM(CASE WHEN s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.SOLD THEN 1 ELSE 0 END) DESC")
+    List<Object[]> findGradeSalesSummaryByConcertIdAndOrganizer(
+            @Param("email") String email,
+            @Param("concertId") Long concertId
+    );
+
+    /**
+     * 특정 공연 기준 전체 좌석 수
+     */
+    @Query("SELECT COUNT(s) " +
+            "FROM Seat s " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND c.id = :concertId")
+    Long countAllSeatsByConcertIdAndOrganizer(
+            @Param("email") String email,
+            @Param("concertId") Long concertId
+    );
+
+    /**
+     * 특정 공연 기준 상태별 좌석 수
+     */
+    @Query("SELECT COUNT(s) " +
+            "FROM Seat s " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND c.id = :concertId " +
+            "AND s.seatStatus = :seatStatus")
+    Long countSeatsByConcertIdAndOrganizerAndStatus(
+            @Param("email") String email,
+            @Param("concertId") Long concertId,
+            @Param("seatStatus") SeatStatus seatStatus
+    );
+
+    //=========================== 특정 회차 기준별 ================================
+
+    /**
+     * 특정 회차 기준 구역별 전체 좌석 수 / 판매 좌석 수 집계
+     */
+    @Query("SELECT ss.name, COUNT(s), " +
+            "SUM(CASE WHEN s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.SOLD THEN 1 ELSE 0 END) " +
+            "FROM Seat s " +
+            "JOIN s.seatDefinition sd " +
+            "JOIN sd.seatSection ss " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND sc.id = :scheduleId " +
+            "GROUP BY ss.name " +
+            "ORDER BY SUM(CASE WHEN s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.SOLD THEN 1 ELSE 0 END) DESC")
+    List<Object[]> findSectionSalesSummaryByScheduleIdAndOrganizer(
+            @Param("email") String email,
+            @Param("scheduleId") Long scheduleId
+    );
+
+    /**
+     * 특정 회차 기준 등급별 전체 좌석 수 / 판매 좌석 수 집계
+     */
+    @Query("SELECT sd.gradeDefault, COUNT(s), " +
+            "SUM(CASE WHEN s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.SOLD THEN 1 ELSE 0 END) " +
+            "FROM Seat s " +
+            "JOIN s.seatDefinition sd " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND sc.id = :scheduleId " +
+            "GROUP BY sd.gradeDefault " +
+            "ORDER BY SUM(CASE WHEN s.seatStatus = com.beyond.ticketing.seat.domain.SeatStatus.SOLD THEN 1 ELSE 0 END) DESC")
+    List<Object[]> findGradeSalesSummaryByScheduleIdAndOrganizer(
+            @Param("email") String email,
+            @Param("scheduleId") Long scheduleId
+    );
+
+    /**
+     * 특정 회차 기준 전체 좌석 수
+     */
+    @Query("SELECT COUNT(s) " +
+            "FROM Seat s " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND sc.id = :scheduleId")
+    Long countAllSeatsByScheduleIdAndOrganizer(
+            @Param("email") String email,
+            @Param("scheduleId") Long scheduleId
+    );
+
+    /**
+     * 특정 회차 기준 상태별 좌석 수
+     */
+    @Query("SELECT COUNT(s) " +
+            "FROM Seat s " +
+            "JOIN s.schedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND sc.id = :scheduleId " +
+            "AND s.seatStatus = :seatStatus")
+    Long countSeatsByScheduleIdAndOrganizerAndStatus(
+            @Param("email") String email,
+            @Param("scheduleId") Long scheduleId,
+            @Param("seatStatus") SeatStatus seatStatus
+    );
 }
