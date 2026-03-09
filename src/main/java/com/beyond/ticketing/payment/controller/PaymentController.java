@@ -43,6 +43,12 @@ public class PaymentController {
         paymentService.verificateAndUpdate(paymentDetailDto, paymentResDto.getPaymentId(), paymentResDto.getOrderId());
     }
 
+    //실제 취소를 실행하지 않고, 취소 수수료와 환불 예정 금액만 미리 계산
+    @PostMapping("/payment/cancel/preview")
+    public CancelPreviewDto cancelPreview(@RequestBody CancelDto dto) {
+        return paymentService.previewCancel(dto);
+    }
+
     //취소정보를 받아와 취소승인 처리하기
     @PostMapping("/payment/cancel")
     public void cancel(@RequestBody CancelDto dto) {

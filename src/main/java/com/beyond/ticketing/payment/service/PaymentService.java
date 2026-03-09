@@ -7,6 +7,7 @@ import com.beyond.ticketing.payment.dtos.*;
 import com.beyond.ticketing.payment.repository.CancellationRepository;
 import com.beyond.ticketing.payment.repository.OrderRepository;
 import com.beyond.ticketing.payment.repository.PaymentRepository;
+import com.beyond.ticketing.payment.repository.PaymentTransactionRepository;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatStatus;
 import com.beyond.ticketing.seat.repository.SeatRepository;
@@ -27,6 +28,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,16 +43,18 @@ public class PaymentService {
     private final SeatRepository seatRepository;
     private final RestClient restClient;
     private final CancellationRepository cancellationRepository;
+    private final PaymentTransactionRepository paymentTransactionRepository;
     private final StringRedisTemplate stringRedisTemplate;
 
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, StringRedisTemplate stringRedisTemplate) {
+    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, PaymentTransactionRepository paymentTransactionRepository, StringRedisTemplate stringRedisTemplate) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
         this.orderRepository = orderRepository;
         this.seatRepository = seatRepository;
         this.restClient = restClient;
         this.cancellationRepository = cancellationRepository;
+        this.paymentTransactionRepository = paymentTransactionRepository;
         this.stringRedisTemplate = stringRedisTemplate;
     }
 
@@ -110,6 +114,7 @@ public class PaymentService {
         Payment payment = paymentRepository.findByOrder(order).orElse(null);
         System.out.println(payment);
         return OrderDto.builder()
+                .id(order.getId())
                 .scheduleDate(order.getScheduleDate())
                 .concertName(order.getConcertName())
                 .venueName(order.getVenueName())
@@ -139,9 +144,13 @@ public class PaymentService {
             throw new RuntimeException("결제가 완료되지 않은 상태입니다.");
         }
         Ordering order = orderRepository.findById(orderId).orElseThrow(() -> new EntityNotFoundException("주문이 없습니다."));
-        if (Long.parseLong(dto.getAmount().getTotal()) != order.getAmount() + order.getOrderList().size() * 2000) {//예매수수료
+
+        long bookingFeeAmount = order.getOrderList().size() * 2000L;
+        long totalPaidAmount = order.getAmount() + bookingFeeAmount;
+        if (Long.parseLong(dto.getAmount().getTotal()) != totalPaidAmount) {
             throw new RuntimeException("금액 변조가능성이 있습니다.");
         }
+
         //결제완료 업데이트
         order.updateStatus(OrderStatus.PAID);//ordering상태 PAID로 변경
         List<OrderDetail> list = order.getOrderList();
@@ -169,95 +178,280 @@ public class PaymentService {
         //결제정보 저장
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("회원이 없습니다"));
-        paymentRepository.save(Payment.builder().order(order)
-                .paymentId(paymentId).member(member).amount(order.getAmount()).build());
+
+        Payment payment = paymentRepository.save(Payment.builder().order(order)
+                .paymentId(paymentId).member(member).amount(totalPaidAmount).bookingFeeAmount(bookingFeeAmount).build());
+
+        if (!paymentTransactionRepository.existsByPayment_IdAndTransactionType(
+                payment.getId(), PaymentTransactionType.PAYMENT_CONFIRMED
+        )) {
+            paymentTransactionRepository.save(PaymentTransaction.builder()
+                    .payment(payment)
+                    .transactionType(PaymentTransactionType.PAYMENT_CONFIRMED)
+                    .amount(totalPaidAmount)
+                    .pgTransactionId(paymentId)
+                    .reason("결제 승인 완료")
+                    .build());
+        }
     }
 
+    /**
+     * 실제 취소를 실행하지 않고, 취소 수수료와 환불 예정 금액만 미리 계산
+     * 프론트에서 “예상 수수료 / 환불 예정 금액”을 보여줄 때 쓰는 메서드
+     *
+     * 현재 정책:
+     * - 예매 수수료(bookingFeeAmount)는 환불 대상에 포함하지 않음
+     * - 취소 수수료는 취소 대상 좌석 원금 기준으로 계산
+     */
+    public CancelPreviewDto previewCancel(CancelDto dto) {
+        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId())
+                .orElseThrow(() -> new EntityNotFoundException("주문한 이력을 찾을 수 없습니다."));
+        // 결제에 연결된 주문 조회
+        Ordering order = payment.getOrder();
+
+        //요청한 좌석들이 실제 취소 가능한 좌석인지 검증
+        validateCancelableSeats(order, dto.getSeatList());
+
+        //취소 대상 좌석 금액 합계 계산
+        long originalAmount = calculateCancelTargetAmount(order, dto.getSeatList());
+        LocalDateTime scheduleDateTime = LocalDateTime.parse(order.getScheduleDate());
+
+        //공연일까지 남은 일수 계산
+        long daysUntilSchedule = ChronoUnit.DAYS.between(
+                LocalDateTime.now().toLocalDate(),
+                scheduleDateTime.toLocalDate()
+        );
+
+        if (daysUntilSchedule <= 0) {
+            throw new IllegalArgumentException("관람 당일 취소는 불가합니다.");
+        }
+
+        // 취소 수수료는 좌석 원금 기준으로 계산
+        long cancellationFee = calculateCancellationFee(originalAmount, daysUntilSchedule);
+
+        // 예매 수수료는 비환불로 보고, 환불 금액은 좌석 원금에서 취소 수수료만 차감
+        long refundAmount = Math.max(originalAmount - cancellationFee, 0L);
+
+        return CancelPreviewDto.builder()
+                .paymentId(dto.getPaymentId())
+                .originalAmount(originalAmount)
+                .cancellationFee(cancellationFee)
+                .refundAmount(refundAmount)
+                .daysUntilSchedule(daysUntilSchedule)
+                .cancelable(true)
+                .build();
+    }
+
+    /**
+     * 실제 취소 요청을 포트원에 전달하기 전에
+     * 취소 요청 접수 이벤트를 원장에 먼저 기록
+     * 취소 수수료 계산 결과를 반영해,
+     * 실제 환불 예정 금액(refundAmount)만 포트원에 부분 취소 요청
+     *
+     */
     public CancelResDto cancel(CancelDto dto) {
-        //취소 가능한 상태라면
+        // 취소 가능한 상태인지 먼저 검증
         if (isPosssible(dto)) {
+            Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId())
+                    .orElseThrow(() -> new EntityNotFoundException("주문 내역이 없습니다."));
+
+            // 취소 미리보기 계산 재사용
+            CancelPreviewDto previewDto = previewCancel(dto);
+            Long refundAmount = previewDto.getRefundAmount();
+
+            // 취소 요청이 들어온 시점을 원장에 기록
+            paymentTransactionRepository.save(PaymentTransaction.builder()
+                    .payment(payment)
+                    .transactionType(PaymentTransactionType.CANCEL_REQUESTED)
+                    .amount(0L)
+                    .pgTransactionId(null)
+                    .reason(dto.getReason())
+                    .build());
+
+
+            // 클라이언트 금액이 아니라 서버 계산 환불 금액으로 취소 요청
+            CancelDto cancelRequestDto = CancelDto.builder()
+                    .paymentId(dto.getPaymentId())
+                    .amount(refundAmount)
+                    .seatList(dto.getSeatList())
+                    .reason(dto.getReason())
+                    .build();
+
             //주문 취소
             ResponseEntity<CancelResDto> response = restClient.post()
                     .uri("https://api.portone.io/payments/{paymentId}/cancel", dto.getPaymentId())
                     .header("Authorization", "PortOne " + portoneApiSecret)
                     .header("Content-Type", "application/json")
-                    .body(dto)
+                    .body(cancelRequestDto)
                     .retrieve()
                     .toEntity(CancelResDto.class);
             return response.getBody();
+
         } else {
             throw new IllegalArgumentException("취소 불가능합니다");
         }
     }
 
+    /**
+     * 포트원 취소 성공 이후 좌석/주문 상태를 갱신하고,
+     * 환불 완료 금액을 PaymentTransaction 원장에 기록
+     */
     public void verificateCancellationAndUpdate(CancelResDto resDto, CancelDto dto) {
         //취소에 대한 검증 후 db에 저장
         if (!"SUCCEEDED".equals(resDto.getCancellation().getStatus())) {
             throw new RuntimeException("취소가 완료되지 않은 상태입니다.");
         }
-        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId()).orElseThrow(() -> new EntityNotFoundException("주문이 없습니다."));
+        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId()).orElseThrow(() -> new EntityNotFoundException("주문 내역이 없습니다."));
         Ordering order = payment.getOrder();
-        //취소완료 업데이트
+
+        // 좌석 상태를 바꾸기 전에 환불 예정 금액을 먼저 계산
+        CancelPreviewDto previewDto = previewCancel(dto);
+        Long refundAmount = previewDto.getRefundAmount();
+
+        //취소완료 업데이트(취소된 좌석을 다시 AVAILABLE로 변경)
         for (Long seatId : dto.getSeatList()) {
-            Seat seat = seatRepository.findById(seatId).orElseThrow(() -> new EntityNotFoundException("좌석이 존재하지 않습니다."));
+            Seat seat = seatRepository.findById(seatId).orElseThrow(() -> new EntityNotFoundException("결제된 좌석이 존재하지 않습니다."));
             seat.updateStatus(SeatStatus.AVAILABLE);
         }
+
         List<OrderDetail> orderList = order.getOrderList();
-        boolean isRefunded = false;
+        boolean hasRemainingSoldSeat = false;
+
+        //아직 SOLD 좌석이 남아 있는지
         for (OrderDetail od : orderList) {
-            if (!od.getSeat().getSeatStatus().equals(SeatStatus.AVAILABLE)) {
-                isRefunded = true;
+            if (od.getSeat().getSeatStatus().equals(SeatStatus.SOLD)) {
+                hasRemainingSoldSeat = true;
                 break;
             }
         }
-        if (isRefunded) {//부분환불이라면
-            order.updateStatus(OrderStatus.REFUNDED);//ordering상태 REFUNDED로 변경
-        } else {//전체환불이라면
-            order.updateStatus(OrderStatus.CANCELED);//ordering상태 CANCELED로 변경
+
+        // 남아 있는 SOLD 좌석이 있으면 부분 환불, 없으면 전체 환불
+        PaymentTransactionType refundType;
+        if (hasRemainingSoldSeat) {
+            // 일부 좌석만 환불된 경우
+            order.updateStatus(OrderStatus.REFUNDED);
+            refundType = PaymentTransactionType.PARTIAL_REFUNDED;
+        } else {
+            // 모든 좌석이 환불된 경우
+            order.updateStatus(OrderStatus.CANCELED);
+            refundType = PaymentTransactionType.REFUND_COMPLETED;
         }
-        //취소정보 저장
-        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("회원이 없습니다"));
+
         cancellationRepository.save(Cancellation.builder()
-                .payment(payment).amount(dto.getAmount()).pgCancellationId(resDto.getCancellation().getPgCancellationId()).build());
+                .payment(payment)
+                .amount(refundAmount)
+                .pgCancellationId(resDto.getCancellation().getPgCancellationId())
+                .build());
+
+        // 실제 환불된 금액만 원장에 음수로 기록
+        paymentTransactionRepository.save(PaymentTransaction.builder()
+                .payment(payment)
+                .transactionType(refundType)
+                .amount(-refundAmount)
+                .pgTransactionId(resDto.getCancellation().getPgCancellationId())
+                .reason(dto.getReason())
+                .build());
     }
 
     //취소가능한 상태인지여부확인
     public boolean isPosssible(CancelDto dto) {
-        boolean isPossible = true;
-        //주문취소 가능날짜인지 확인
-
-        //해당 주문의 좌석인지 확인
-        Long amount = 0L;
-        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId()).orElseThrow(() -> new EntityNotFoundException("주문이 없습니다."));
+        Payment payment = paymentRepository.findByPaymentId(dto.getPaymentId()).orElseThrow(() -> new EntityNotFoundException("주문한 내역이 없습니다."));
         Ordering order = payment.getOrder();
-        if (!order.getStatus().equals(OrderStatus.CANCELED)) {
-            List<OrderDetail> orderList = order.getOrderList();
-            List<Long> cancelSeatList = dto.getSeatList();
-            for (Long seatId : cancelSeatList) {
-                boolean isIn = false;
-                for (OrderDetail od : orderList) {
-                    //취소하려는 좌석 주문의 좌석인지 확인
-                    Seat seat = od.getSeat();
-                    if (seatId.equals(seat.getId()) && seat.getSeatStatus().equals(SeatStatus.SOLD)) {
-                        amount += seat.getPrice();
-                        isIn = true;
-                        break;
-                    }
-                }
-                if (isIn == false) {
-                    throw new RuntimeException("주문의 좌석이 아닙니다.");
-                }
-            }
-        } else {
+
+        if (order.getStatus().equals(OrderStatus.CANCELED)) {
             throw new RuntimeException("이미 취소된 주문입니다.");
         }
-        //취소금액과 일치하는지 확인
-        if (!amount.equals(dto.getAmount())) {
-            throw new RuntimeException("금액변조 가능성이 있습니다.");
+
+        List<OrderDetail> orderList = order.getOrderList();
+        List<Long> cancelSeatList = dto.getSeatList();
+
+        for (Long seatId : cancelSeatList) {
+            boolean isIn = false;
+            for (OrderDetail od : orderList) {
+                Seat seat = od.getSeat();
+                if (seatId.equals(seat.getId()) && seat.getSeatStatus().equals(SeatStatus.SOLD)) {
+                    isIn = true;
+                    break;
+                }
+            }
+            if (!isIn) {
+                throw new RuntimeException("예매한 좌석이 아닙니다.");
+            }
         }
-        return isPossible;
+        return true;
     }
+
+    /**
+     * 사용자가 취소하려는 좌석들의 금액 합계를 계산
+     * 이 값이 “원래 취소 대상 금액(originalAmount)”
+     *
+     * 각 좌석이 실제 주문에 포함되어 있는지,
+     * 그리고 현재 SOLD 상태인지 함께 검증
+     * 조건에 맞지 않는 좌석이 있으면 예외를 발생
+     */
+    private long calculateCancelTargetAmount(Ordering order, List<Long> cancelSeatList) {
+        long amount = 0L;
+        for (Long seatId : cancelSeatList) {
+            boolean included = false;
+            for (OrderDetail od : order.getOrderList()) {
+                Seat seat = od.getSeat();
+                if (seatId.equals(seat.getId()) && seat.getSeatStatus().equals(SeatStatus.SOLD)) {
+                    amount += seat.getPrice();
+                    included = true;
+                    break;
+                }
+            }
+            if (!included) {
+                throw new RuntimeException("결제한 좌석이 아닙니다.");
+            }
+        }
+        return amount;
+    }
+
+    /**
+     * 이미 취소된 주문인지 확인하고,
+     * 요청한 좌석이 실제 주문에 포함되어 취소 가능한 좌석인지 검증
+     *
+     * calculateCancelTargetAmount()는 금액 합산뿐 아니라
+     * 주문 좌석 여부와 SOLD 상태까지 함께 검증하므로 여기서 재사용
+     */
+    private void validateCancelableSeats(Ordering order, List<Long> cancelSeatList) {
+        if (order.getStatus().equals(OrderStatus.CANCELED)) {
+            throw new RuntimeException("이미 취소된 예매건 입니다.");
+        }
+        //취소 대상 원금 계산
+        calculateCancelTargetAmount(order, cancelSeatList);
+    }
+
+    /**
+     * 정책에 따라 취소 수수료를 계산
+     * 7일 이상 남음: 0원
+     * 3~6일 남음: 10%
+     * 1~2일 남음: 20%
+     * 당일: 예외 발생
+     */
+    private long calculateCancellationFee(long amount, long daysUntilSchedule) {
+        if (daysUntilSchedule >= 7) {
+            return 0L;
+        }
+        if (daysUntilSchedule >= 3) {
+            return floorToTen(amount * 0.1d);
+        }
+        if (daysUntilSchedule >= 1) {
+            return floorToTen(amount * 0.2d);
+        }
+        throw new IllegalArgumentException("관람 당일 취소는 불가합니다.");
+    }
+
+    /**
+     *수수료 계산 결과를 10원 단위 절사 처리
+     * 1234원 → 1230원
+     * 1999원 → 1990원
+     */
+    private long floorToTen(double amount) {
+        return ((long) Math.floor(amount / 10.0d)) * 10L;
+    }
+
 
     public Page<OrderDto> findAll(Pageable pageable, OrderSearchDto dto) {
         Specification<Ordering> specification = new Specification<Ordering>() {

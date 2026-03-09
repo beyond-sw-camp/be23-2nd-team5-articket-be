@@ -18,7 +18,20 @@ public class Payment extends BaseTimeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String paymentId;
+
+    /**
+     * 실제 총 결제 금액
+     * = 좌석 원금 합계 + 예매 수수료 합계
+     */
     private Long amount;
+
+    /**
+     * 예매 시 부과된 총 수수료
+     * 예: 좌석 2건 * 2000원 = 4000원
+     */
+    private Long bookingFeeAmount;
+
+
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "Ordering_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
