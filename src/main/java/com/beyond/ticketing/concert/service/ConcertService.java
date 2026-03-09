@@ -7,6 +7,7 @@ import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
+import com.beyond.ticketing.payment.repository.PaymentTransactionRepository;
 import com.beyond.ticketing.seat.domain.*;
 import com.beyond.ticketing.venue.domain.Venue;
 import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
@@ -33,6 +34,9 @@ import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import com.beyond.ticketing.concert.dtos.OrganizerGradeSalesDto;
+import com.beyond.ticketing.concert.dtos.OrganizerSectionSalesDto;
+import com.beyond.ticketing.concert.dtos.OrganizerSeatInsightOverviewDto;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -68,9 +72,10 @@ public class ConcertService {
     private final SeatDefinitionRepository seatDefinitionRepository;
     private final ObjectMapper objectMapper;
     private final com.beyond.ticketing.payment.repository.OrderRepository orderRepository;
+    private final PaymentTransactionRepository paymentTransactionRepository;
 
     @Autowired
-    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository) {
+    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository, PaymentTransactionRepository paymentTransactionRepository) {
         this.concertRepository = concertRepository;
         this.memberRepository = memberRepository;
         this.seatMapRepository = seatMapRepository;
@@ -81,6 +86,7 @@ public class ConcertService {
         this.seatDefinitionRepository = seatDefinitionRepository;
         this.objectMapper = objectMapper;
         this.orderRepository = orderRepository;
+        this.paymentTransactionRepository = paymentTransactionRepository;
     }
 
     /* ******************* COMMON ******************* */
@@ -433,20 +439,14 @@ public class ConcertService {
         LocalDateTime startOfTomorrow = today.plusDays(1).atStartOfDay();
         LocalDateTime startOfMonth = YearMonth.from(today).atDay(1).atStartOfDay();
 
-        Long todaySales = orderRepository.sumAmountByOrganizerAndStatusAndCreatedBetween(
-                principal, OrderStatus.PAID, startOfToday, startOfTomorrow
-        );
-        Long thisMonthSales = orderRepository.sumAmountByOrganizerAndStatusAndCreatedBetween(
-                principal, OrderStatus.PAID, startOfMonth, startOfTomorrow
-        );
-        Long totalSales = orderRepository.sumAmountByOrganizerAndStatus(principal, OrderStatus.PAID);
-        Long todayOrderCount = orderRepository.countByOrganizerAndStatusAndCreatedBetween(
-                principal, OrderStatus.PAID, startOfToday, startOfTomorrow
-        );
+        Long todaySales = paymentTransactionRepository.sumNetSalesByOrganizerAndCreatedBetween(principal, startOfToday, startOfTomorrow);
+        Long thisMonthSales = paymentTransactionRepository.sumNetSalesByOrganizerAndCreatedBetween(principal, startOfMonth, startOfTomorrow);
+        Long totalSales = paymentTransactionRepository.sumNetSalesByOrganizer(principal);
 
-        List<OrganizerTopConcertDto> topConcerts = seatRepository
-                .findScheduleSalesSummaryByOrganizer(principal, PageRequest.of(0, 3))
-                .stream()
+        Long todayOrderCount = orderRepository.countByOrganizerAndStatusAndCreatedBetween(principal, OrderStatus.PAID, startOfToday, startOfTomorrow);
+        List<Object[]> topRows = paymentTransactionRepository.findTopScheduleNetSalesByOrganizer(principal, PageRequest.of(0, 3));
+
+        List<OrganizerTopConcertDto> topConcerts = topRows.stream()
                 .map(row -> {
                     Long scheduleId = ((Number) row[0]).longValue();
                     Long concertId = ((Number) row[1]).longValue();
@@ -454,14 +454,19 @@ public class ConcertService {
                     ConcertStatus status = (ConcertStatus) row[3];
                     LocalDateTime playTime = (LocalDateTime) row[4];
                     ConcertScheduleStatus scheduleStatus = (ConcertScheduleStatus) row[5];
+                    long revenue = ((Number) row[6]).longValue();
+
+                    Long totalSeats = seatRepository.countByScheduleId(scheduleId);
+                    Long remainingSeats = seatRepository.countByScheduleIdAndSeatStatus(scheduleId, SeatStatus.AVAILABLE);
+
+                    long totalSeatCount = totalSeats != null ? totalSeats : 0L;
+                    long remainingSeatCount = remainingSeats != null ? remainingSeats : 0L;
+                    long soldSeats = totalSeatCount - remainingSeatCount;
+                    double bookingRate = totalSeatCount > 0 ? (soldSeats * 100.0 / totalSeatCount) : 0.0;
+
                     String titleWithSchedule = playTime != null
                             ? title + " (" + playTime.format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")) + ")"
                             : title;
-                    long revenue = ((Number) row[6]).longValue();
-                    long totalSeats = ((Number) row[7]).longValue();
-                    long remainingSeats = ((Number) row[8]).longValue();
-                    long soldSeats = totalSeats - remainingSeats;
-                    double bookingRate = totalSeats > 0 ? (soldSeats * 100.0 / totalSeats) : 0.0;
 
                     return OrganizerTopConcertDto.builder()
                             .scheduleId(scheduleId)
@@ -471,8 +476,8 @@ public class ConcertService {
                             .status(status)
                             .scheduleStatus(scheduleStatus)
                             .revenue(revenue)
-                            .remainingSeats(remainingSeats)
-                            .totalSeats(totalSeats)
+                            .remainingSeats(remainingSeatCount)
+                            .totalSeats(totalSeatCount)
                             .bookingRate(bookingRate)
                             .build();
                 })
@@ -480,13 +485,14 @@ public class ConcertService {
 
         LocalDate fromDate = today.minusDays(6);
         LocalDateTime fromDateTime = fromDate.atStartOfDay();
+
         Map<LocalDate, Long> dailySalesMap = new LinkedHashMap<>();
         for (int i = 0; i < 7; i++) {
             dailySalesMap.put(fromDate.plusDays(i), 0L);
         }
 
         // 쿼리에 없는 날짜는 0으로 유지해서 FE 차트 포맷을 고정
-        for (Object[] row : orderRepository.findDailySalesByOrganizer(principal, OrderStatus.PAID, fromDateTime, startOfTomorrow)) {
+        for (Object[] row : paymentTransactionRepository.findDailyNetSalesByOrganizer(principal, fromDateTime, startOfTomorrow)) {
             LocalDate date = toLocalDate(row[0]);
             Long amount = ((Number) row[1]).longValue();
             dailySalesMap.put(date, amount);
@@ -508,6 +514,73 @@ public class ConcertService {
                 .dailySalesLast7Days(dailySales)
                 .build();
     }
+
+    /**
+     * 주최자 좌석 인사이트 화면에 필요한 좌석 판매 현황을 집계한다.
+     *
+     * 현재 기준:
+     * - 구역별 판매 동향
+     * - 등급별 판매율
+     * - 전체 잔여석 현황
+     */
+    @Transactional(readOnly = true)
+    public OrganizerSeatInsightOverviewDto getSeatInsightOverview(String principal) {
+        // 구역별 판매 현황 집계
+        List<OrganizerSectionSalesDto> sectionSales = seatRepository.findSectionSalesSummaryByOrganizer(principal)
+                .stream()
+                .map(row -> {
+                    String sectionName = (String) row[0];
+                    long totalSeats = ((Number) row[1]).longValue();
+                    long soldSeats = ((Number) row[2]).longValue();
+                    double soldRate = totalSeats > 0 ? (soldSeats * 100.0 / totalSeats) : 0.0;
+
+                    return OrganizerSectionSalesDto.builder()
+                            .sectionName(sectionName)
+                            .totalSeats(totalSeats)
+                            .soldSeats(soldSeats)
+                            .soldRate(soldRate)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        // 등급별 판매 현황 집계
+        List<OrganizerGradeSalesDto> gradeSales = seatRepository.findGradeSalesSummaryByOrganizer(principal)
+                .stream()
+                .map(row -> {
+                    String grade = (String) row[0];
+                    long totalSeats = ((Number) row[1]).longValue();
+                    long soldSeats = ((Number) row[2]).longValue();
+                    double soldRate = totalSeats > 0 ? (soldSeats * 100.0 / totalSeats) : 0.0;
+
+                    return OrganizerGradeSalesDto.builder()
+                            .grade(grade)
+                            .totalSeats(totalSeats)
+                            .soldSeats(soldSeats)
+                            .soldRate(soldRate)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        // 전체 좌석 현황 집계
+        Long totalSeats = seatRepository.countAllSeatsByOrganizer(principal);
+        Long soldSeats = seatRepository.countSeatsByOrganizerAndStatus(principal, SeatStatus.SOLD);
+        Long remainingSeats = seatRepository.countSeatsByOrganizerAndStatus(principal, SeatStatus.AVAILABLE);
+
+        long totalSeatCount = totalSeats != null ? totalSeats : 0L;
+        long soldSeatCount = soldSeats != null ? soldSeats : 0L;
+        long remainingSeatCount = remainingSeats != null ? remainingSeats : 0L;
+        double soldRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
+
+        return OrganizerSeatInsightOverviewDto.builder()
+                .sectionSales(sectionSales)
+                .gradeSales(gradeSales)
+                .totalSeats(totalSeatCount)
+                .soldSeats(soldSeatCount)
+                .remainingSeats(remainingSeatCount)
+                .soldRate(soldRate)
+                .build();
+    }
+
 
     // DB/JPA 구현체별 날짜 타입 차이를 흡수하기 위한 변환 유틸
     private LocalDate toLocalDate(Object value) {
