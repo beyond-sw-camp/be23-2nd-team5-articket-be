@@ -8,6 +8,7 @@ import com.beyond.ticketing.payment.repository.CancellationRepository;
 import com.beyond.ticketing.payment.repository.OrderRepository;
 import com.beyond.ticketing.payment.repository.PaymentRepository;
 import com.beyond.ticketing.payment.repository.PaymentTransactionRepository;
+import com.beyond.ticketing.common.service.SseAlarmService;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatStatus;
 import com.beyond.ticketing.seat.repository.SeatRepository;
@@ -45,9 +46,10 @@ public class PaymentService {
     private final CancellationRepository cancellationRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final StringRedisTemplate stringRedisTemplate;
+    private final SseAlarmService sseAlarmService;
 
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, PaymentTransactionRepository paymentTransactionRepository, StringRedisTemplate stringRedisTemplate) {
+    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, PaymentTransactionRepository paymentTransactionRepository, StringRedisTemplate stringRedisTemplate, SseAlarmService sseAlarmService) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
         this.orderRepository = orderRepository;
@@ -56,6 +58,7 @@ public class PaymentService {
         this.cancellationRepository = cancellationRepository;
         this.paymentTransactionRepository = paymentTransactionRepository;
         this.stringRedisTemplate = stringRedisTemplate;
+        this.sseAlarmService = sseAlarmService;
     }
 
     public Long create(OrderCreateDto dto) {
@@ -192,6 +195,40 @@ public class PaymentService {
                     .pgTransactionId(paymentId)
                     .reason("결제 승인 완료")
                     .build());
+        }
+
+        // SSE 알림 발송
+        try {
+            // 1. 사용자(구매자)에게 알림
+            sseAlarmService.sendPaymentNotification(
+                    member.getId(),
+                    "PAYMENT_SUCCESS",
+                    String.format("'%s' 공연 예매가 완료되었습니다. (주문번호: %d)", order.getConcertName(), order.getId()),
+                    "/mypage/orders/" + order.getId()
+            );
+
+            // 2. 주최자(Organizer)에게 알림
+            if (!order.getOrderList().isEmpty()) {
+                Member organizer = order.getOrderList().get(0).getSeat().getSchedule().getConcert().getMember();
+                String organizerMsg = String.format("새로운 주문이 발생했습니다: '%s' (금액: %,d원)", order.getConcertName(), totalPaidAmount);
+                String organizerType = "NEW_ORDER";
+
+                // 고액 결제 알림 (예: 100만원 이상)
+                if (totalPaidAmount >= 1000000L) {
+                    organizerMsg = "[고액주문] " + organizerMsg;
+                    organizerType = "HIGH_VALUE_ORDER";
+                }
+
+                sseAlarmService.sendPaymentNotification(
+                        organizer.getId(),
+                        organizerType,
+                        organizerMsg,
+                        "/organizer/orders/" + order.getId()
+                );
+            }
+        } catch (Exception e) {
+            // 알림 발송 실패가 비즈니스 로직(결제)에 영향을 주지 않도록 예외 처리
+            log.error("Failed to send payment success SSE notification", e);
         }
     }
 
@@ -351,6 +388,31 @@ public class PaymentService {
                 .pgTransactionId(resDto.getCancellation().getPgCancellationId())
                 .reason(dto.getReason())
                 .build());
+
+        // SSE 알림 발송
+        try {
+            Member member = order.getMember();
+            // 1. 사용자(구매자)에게 환불 알림
+            sseAlarmService.sendPaymentNotification(
+                    member.getId(),
+                    "REFUND_SUCCESS",
+                    String.format("'%s' 공연 예매 취소 및 환불이 완료되었습니다. (환불금액: %,d원)", order.getConcertName(), refundAmount),
+                    "/mypage/orders/" + order.getId()
+            );
+
+            // 2. 주최자(Organizer)에게 환불 알림
+            if (!order.getOrderList().isEmpty()) {
+                Member organizer = order.getOrderList().get(0).getSeat().getSchedule().getConcert().getMember();
+                sseAlarmService.sendPaymentNotification(
+                        organizer.getId(),
+                        "ORDER_REFUNDED",
+                        String.format("주문이 취소/환불되었습니다: 주문번호 %d (환불금액: %,d원)", order.getId(), refundAmount),
+                        "/organizer/orders/" + order.getId()
+                );
+            }
+        } catch (Exception e) {
+            log.error("Failed to send refund success SSE notification", e);
+        }
     }
 
     //취소가능한 상태인지여부확인
