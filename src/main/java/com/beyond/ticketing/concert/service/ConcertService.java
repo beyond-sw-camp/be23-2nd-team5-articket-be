@@ -161,9 +161,59 @@ public class ConcertService {
                 .build();
     }
     @Transactional(readOnly = true)
+    public Page<ConcertUpcomingResDto> getUpcomingConcerts(String categoryStr, List<String> regions, Pageable pageable) {
+        Specification<Concert> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            // 1. 기본 상태 필터 (UPCOMING 또는 AVAILABLE 이면서 ticketingOpenAt이 미래인 것)
+            // 프론트 요청에 따라 '오픈 예정'인 것만 조회. 보통 status가 UPCOMING이면 ticketingOpenAt이 미래임.
+            predicates.add(cb.equal(root.get("status"), ConcertStatus.UPCOMING));
+
+            // 2. ticketingOpenAt 범위 (오늘 ~ 1년 이내)
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime oneYearLater = now.plusYears(1);
+            predicates.add(cb.greaterThanOrEqualTo(root.get("ticketingOpenAt"), now));
+            predicates.add(cb.lessThanOrEqualTo(root.get("ticketingOpenAt"), oneYearLater));
+
+            // 3. 카테고리 필터
+            if (categoryStr != null && !categoryStr.isBlank()) {
+                try {
+                    ConcertCategory category = ConcertCategory.valueOf(categoryStr.toUpperCase().trim());
+                    predicates.add(cb.equal(root.get("category"), category));
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            // 4. 지역 필터
+            if (regions != null && !regions.isEmpty()) {
+                List<Predicate> regionPredicates = new ArrayList<>();
+                Join<Object, Object> seatMapJoin = root.join("seatMap", JoinType.LEFT);
+                Join<Object, Object> venueJoin = seatMapJoin.join("venue", JoinType.LEFT);
+                Join<Object, Object> addressJoin = venueJoin.join("venueAddress", JoinType.LEFT);
+
+                for (String region : regions) {
+                    if (region == null || region.isBlank()) continue;
+                    regionPredicates.add(cb.like(venueJoin.get("name"), "%" + region.trim() + "%"));
+                    regionPredicates.add(cb.like(addressJoin.get("formattedAddress"), "%" + region.trim() + "%"));
+                }
+                if (!regionPredicates.isEmpty()) {
+                    predicates.add(cb.or(regionPredicates.toArray(new Predicate[0])));
+                }
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return concertRepository.findAll(spec, pageable)
+                .map(ConcertUpcomingResDto::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
     public Page<ConcertListDto> findAll(Pageable pageable, ConcertListDto dto) {
         Specification<Concert> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+
+            // 기본적으로 DRAFT가 아닌 공연만 노출 (사용자용)
+            predicates.add(cb.notEqual(root.get("status"), ConcertStatus.DRAFT));
 
             if (dto != null) {
                 // 키워드 검색 (제목)
@@ -200,25 +250,11 @@ public class ConcertService {
                     }
                 }
 
-                // status 필터 처리 (회차 기준 필터링)
+                // status 필터 처리 (ConcertStatus 기준)
                 if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
-                    String statusStr = dto.getStatus().toUpperCase().trim();
                     try {
-                        // 입력받은 status 문자열이 ConcertScheduleStatus에 존재하는지 확인
-                        ConcertScheduleStatus targetStatus = ConcertScheduleStatus.valueOf(statusStr);
-
-                        // EXISTS 서브쿼리 사용: 해당 상태를 가진 회차가 하나라도 존재하는 공연 필터링
-                        Subquery<Long> subquery = query.subquery(Long.class);
-                        Root<ConcertSchedule> scheduleRoot = subquery.from(ConcertSchedule.class);
-                        subquery.select(scheduleRoot.get("concert").get("id"))
-                                .where(cb.and(
-                                        cb.equal(scheduleRoot.get("concert").get("id"), root.get("id")),
-                                        cb.equal(scheduleRoot.get("status"), targetStatus)
-                                ));
-                        predicates.add(cb.exists(subquery));
-                    } catch (IllegalArgumentException ignored) {
-                        // 잘못된 status 값은 무시
-                    }
+                        predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
+                    } catch (IllegalArgumentException ignored) {}
                     try {
                         predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
                     } catch (IllegalArgumentException ignored) {
@@ -261,7 +297,7 @@ public class ConcertService {
     @Transactional(readOnly = true)
     public ConcertDetailDto getDetail(String principal, Long concertId) {
         Concert concert = concertRepository.findById(concertId).orElseThrow(() -> new EntityNotFoundException("공연 없음"));
-        if (principal == null && concert.getStatus() != ConcertStatus.PUBLISHED)
+        if (principal == null && concert.getStatus() == ConcertStatus.DRAFT)
             throw new EntityNotFoundException("조회 권한 없음");
 
         List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concertId);
@@ -599,7 +635,7 @@ public class ConcertService {
 
     private OrderDto toOrderDto(Ordering o) {
         List<OrderSeatDetailDto> sd = o.getOrderList().stream().map(od -> OrderSeatDetailDto.builder().id(od.getSeat().getId()).price(od.getSeat().getPrice()).seatDefName(od.getSeat().getSeatDefinition().getSeatSection().getName() + od.getSeat().getSeatDefinition().getRowNo() + od.getSeat().getSeatDefinition().getSeatNo()).version(od.getSeat().getVersion()).build()).collect(Collectors.toList());
-        return OrderDto.builder().scheduleDate(o.getScheduleDate()).concertName(o.getConcertName()).amount(o.getAmount()).seatDetails(sd).status(o.getStatus()).venueName(o.getVenueName()).concertUrl(o.getConcertUrl()).build();
+        return OrderDto.builder().concertId(o.getConcertId()).scheduleDate(o.getScheduleDate()).concertName(o.getConcertName()).amount(o.getAmount()).seatDetails(sd).status(o.getStatus()).venueName(o.getVenueName()).concertUrl(o.getConcertUrl()).build();
     }
 
     // 정책 수정

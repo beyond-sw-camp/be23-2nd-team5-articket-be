@@ -14,6 +14,7 @@ import java.util.List;
 @Builder
 public class OrderDto {
     private Long id;
+    private Long concertId;
     private Long amount;
     private List<OrderSeatDetailDto> seatDetails;
     private String scheduleDate;
