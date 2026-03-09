@@ -10,6 +10,7 @@ import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.MemberCreateDto;
 import com.beyond.ticketing.member.dtos.MemberDetailDto;
 import com.beyond.ticketing.member.dtos.MemberLoginDto;
+import com.beyond.ticketing.concert.dtos.ConcertOrganizerListDto;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.payment.domain.Ordering;
 import com.beyond.ticketing.payment.dtos.OrderDto;
@@ -42,13 +43,15 @@ public class MemberService {
     private final OrderRepository orderRepository;
     private final PaymentService paymentService;
     private final UserConcertRepository userConcertRepository;
+    private final com.beyond.ticketing.concert.repository.ConcertRepository concertRepository;
 
-    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService, UserConcertRepository userConcertRepository) {
+    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService, UserConcertRepository userConcertRepository, com.beyond.ticketing.concert.repository.ConcertRepository concertRepository) {
         this.memberRepository = memberRepository;
         this.passwordEncoder = passwordEncoder;
         this.orderRepository = orderRepository;
         this.paymentService = paymentService;
         this.userConcertRepository = userConcertRepository;
+        this.concertRepository = concertRepository;
     }
     public Long save(@Valid MemberCreateDto dto) {
         Optional<Member> optMember = memberRepository.findByEmail(dto.getEmail());
@@ -270,5 +273,13 @@ public class MemberService {
         }
 
         return new PageImpl<>(activities.subList(start, end), pageable, activities.size());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ConcertOrganizerListDto> getConcertsByMember(Long memberId, Pageable pageable) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        return concertRepository.findByMember(member, pageable)
+                .map(ConcertOrganizerListDto::from);
     }
 }
