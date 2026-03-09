@@ -16,5 +16,6 @@ public class OrganizerSectionSalesDto {
     private String sectionName;
     private Long totalSeats;
     private Long soldSeats;
+    private Long remainingSeats;
     private Double soldRate;
 }

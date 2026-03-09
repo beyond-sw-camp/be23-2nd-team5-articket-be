@@ -16,5 +16,6 @@ public class OrganizerGradeSalesDto {
     private String grade;
     private Long totalSeats;
     private Long soldSeats;
+    private Long remainingSeats;
     private Double soldRate;
 }
