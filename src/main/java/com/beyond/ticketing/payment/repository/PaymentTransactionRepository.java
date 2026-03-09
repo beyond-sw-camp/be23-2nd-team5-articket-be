@@ -100,5 +100,23 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             "GROUP BY sc.id, c.id, c.title, c.status, sc.playTime, sc.status " +
             "ORDER BY COALESCE(SUM(pt.amount), 0) DESC")
     List<Object[]> findTopScheduleNetSalesByOrganizer(@Param("email") String email, Pageable pageable);
+
+    /**
+     * 주최자 기준 월별 순매출 합계
+     * 월별 정산 내역 화면에서 사용
+     */
+    @Query("SELECT FUNCTION('DATE_FORMAT', pt.created_time, '%Y-%m'), COALESCE(SUM(pt.amount), 0) " +
+            "FROM PaymentTransaction pt " +
+            "WHERE EXISTS (" +
+            "   SELECT 1 FROM OrderDetail od " +
+            "   JOIN od.seat s " +
+            "   JOIN s.schedule sc " +
+            "   JOIN sc.concert c " +
+            "   WHERE od.order = pt.payment.order " +
+            "   AND c.member.email = :email" +
+            ") " +
+            "GROUP BY FUNCTION('DATE_FORMAT', pt.created_time, '%Y-%m') " +
+            "ORDER BY FUNCTION('DATE_FORMAT', pt.created_time, '%Y-%m') DESC")
+    List<Object[]> findMonthlyNetSalesByOrganizer(@Param("email") String email);
 }
 
