@@ -17,6 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import com.beyond.ticketing.concert.dtos.OrganizerSettlementReportDto;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -270,5 +271,14 @@ public class ConcertController {
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<OrganizerSeatInsightOverviewDto> getSeatInsightOverview(@AuthenticationPrincipal String principal) {
         return ResponseEntity.ok(concertService.getSeatInsightOverview(principal));
+    }
+
+    /**
+     * 주최자 정산/리포트 화면용 집계 API
+     */
+    @GetMapping("/organizer/dashboard/reports")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<OrganizerSettlementReportDto> getSettlementReport(@AuthenticationPrincipal String principal) {
+        return ResponseEntity.ok(concertService.getSettlementReport(principal));
     }
 }
