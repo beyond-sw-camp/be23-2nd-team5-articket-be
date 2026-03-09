@@ -1,6 +1,8 @@
 package com.beyond.ticketing.member.service;
+import com.beyond.ticketing.common.service.SseAlarmService;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.OrganizerStatus;
+import com.beyond.ticketing.member.domain.Role;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.concert.domain.ConcertCategory;
 import com.beyond.ticketing.concert.domain.UserConcert;
@@ -31,10 +33,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @Transactional
 public class MemberService {
@@ -44,14 +48,16 @@ public class MemberService {
     private final PaymentService paymentService;
     private final UserConcertRepository userConcertRepository;
     private final com.beyond.ticketing.concert.repository.ConcertRepository concertRepository;
+    private final SseAlarmService sseAlarmService;
 
-    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService, UserConcertRepository userConcertRepository, com.beyond.ticketing.concert.repository.ConcertRepository concertRepository) {
+    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService, UserConcertRepository userConcertRepository, com.beyond.ticketing.concert.repository.ConcertRepository concertRepository, SseAlarmService sseAlarmService) {
         this.memberRepository = memberRepository;
         this.passwordEncoder = passwordEncoder;
         this.orderRepository = orderRepository;
         this.paymentService = paymentService;
         this.userConcertRepository = userConcertRepository;
         this.concertRepository = concertRepository;
+        this.sseAlarmService = sseAlarmService;
     }
     public Long save(@Valid MemberCreateDto dto) {
         Optional<Member> optMember = memberRepository.findByEmail(dto.getEmail());
@@ -161,12 +167,36 @@ public class MemberService {
         Member member = memberRepository.findById(userId)
                 .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         member.approveOrganizer();
+
+        // 사용자에게 승인 알림
+        try {
+            sseAlarmService.sendAdminNotification(
+                    member.getId(),
+                    "ORGANIZER_APPROVED",
+                    "주최자 권한 신청이 승인되었습니다. 이제 공연을 등록하실 수 있습니다.",
+                    "/organizer/dashboard"
+            );
+        } catch (Exception e) {
+            log.error("Failed to send organizer approval SSE", e);
+        }
     }
 
     public void rejectOrganizer(Long userId) {
         Member member = memberRepository.findById(userId)
                 .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         member.rejectOrganizer();
+
+        // 사용자에게 반려 알림
+        try {
+            sseAlarmService.sendAdminNotification(
+                    member.getId(),
+                    "ORGANIZER_REJECTED",
+                    "주최자 권한 신청이 반려되었습니다. 사유는 고객센터로 문의해 주세요.",
+                    "/mypage"
+            );
+        } catch (Exception e) {
+            log.error("Failed to send organizer rejection SSE", e);
+        }
     }
 
     public void requestOrganizer() {
@@ -174,6 +204,21 @@ public class MemberService {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         member.setPendingOrganizer();
+
+        // 관리자들에게 신청 알림
+        try {
+            List<Member> admins = memberRepository.findByRole(Role.ADMIN);
+            for (Member admin : admins) {
+                sseAlarmService.sendAdminNotification(
+                        admin.getId(),
+                        "ORGANIZER_REQUEST",
+                        String.format("새로운 주최자 권한 신청이 도착했습니다. (이메일: %s)", member.getEmail()),
+                        "/admin/users" // 관리자 페이지 사용자 관리로 이동
+                );
+            }
+        } catch (Exception e) {
+            log.error("Failed to send organizer request SSE to admins", e);
+        }
     }
 
     @Transactional(readOnly = true)

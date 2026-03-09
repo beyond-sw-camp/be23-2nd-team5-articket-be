@@ -32,6 +32,24 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
     Page<Ordering> findByConcertId(@Param("concertId") Long concertId, Pageable pageable);
 
     @Query("SELECT DISTINCT o FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "WHERE s.schedule.concert.id = :concertId")
+    List<Ordering> findByConcertId(@Param("concertId") Long concertId);
+
+    @Query("SELECT DISTINCT o FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "WHERE s.schedule.id = :scheduleId")
+    List<Ordering> findByScheduleId(@Param("scheduleId") Long scheduleId);
+
+    @Query("SELECT DISTINCT o FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "WHERE s.schedule.id = :scheduleId")
+    Page<Ordering> findByScheduleId(@Param("scheduleId") Long scheduleId, Pageable pageable);
+
+    @Query("SELECT DISTINCT o FROM Ordering o " +
             "LEFT JOIN FETCH o.orderList od " +
             "LEFT JOIN FETCH od.seat s " +
             "LEFT JOIN FETCH s.schedule sc " +

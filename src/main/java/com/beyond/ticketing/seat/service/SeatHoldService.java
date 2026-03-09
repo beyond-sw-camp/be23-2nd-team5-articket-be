@@ -2,6 +2,7 @@ package com.beyond.ticketing.seat.service;
 
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
+import com.beyond.ticketing.common.service.SseAlarmService;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.dto.SeatStatusMessageDto;
 import com.beyond.ticketing.seat.repository.SeatRepository;
@@ -14,9 +15,11 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.Arrays;
 
+@Slf4j
 @Service
 @Transactional
 public class SeatHoldService {
@@ -24,6 +27,7 @@ public class SeatHoldService {
     private final MemberRepository memberRepository;
     private final StringRedisTemplate stringRedisTemplate;
     private final SimpMessagingTemplate simpMessagingTemplate;
+    private final SseAlarmService sseAlarmService;
 
     @Value("${seat.hold.ttl:300}")
     private long seatHoldTtl;
@@ -33,12 +37,14 @@ public class SeatHoldService {
             SeatRepository seatRepository,
             MemberRepository memberRepository,
             StringRedisTemplate stringRedisTemplate,
-            SimpMessagingTemplate simpMessagingTemplate
+            SimpMessagingTemplate simpMessagingTemplate,
+            SseAlarmService sseAlarmService
     ) {
         this.seatRepository = seatRepository;
         this.memberRepository = memberRepository;
         this.stringRedisTemplate = stringRedisTemplate;
         this.simpMessagingTemplate = simpMessagingTemplate;
+        this.sseAlarmService = sseAlarmService;
     }
 
     public void holdSeat(Long seatId) {
@@ -116,6 +122,26 @@ public class SeatHoldService {
                         .status("HOLD")
                         .build()
         );
+
+        // SSE 알림 발송 및 만료 경고 설정
+        try {
+            // 1. 선점 완료 알림
+            sseAlarmService.sendConcertNotification(
+                    member.getId(),
+                    "HOLD_SUCCESS",
+                    String.format("좌석이 선점되었습니다. 5분 내에 결제를 완료해 주세요. (좌석: %s)", 
+                            seat.getSeatDefinition().getSeatSection().getName() + " " + seat.getSeatDefinition().getSeatNo()),
+                    null
+            );
+
+            // 2. 만료 경고를 위한 별도 키 설정 (3분 후 만료 -> 리스너에서 감지하여 알림 발송)
+            // seat:hold:warn:{seatId}:{memberId}
+            String warnKey = "seat:hold:warn:" + seatId + ":" + member.getId();
+            stringRedisTemplate.opsForValue().set(warnKey, "warning", seatHoldTtl - 120, java.util.concurrent.TimeUnit.SECONDS);
+            
+        } catch (Exception e) {
+            log.error("Failed to send seat hold SSE notification", e);
+        }
     }
 
     // 좌석 선점 해제 (프론트에서 명시적으로 해제 시 호출)

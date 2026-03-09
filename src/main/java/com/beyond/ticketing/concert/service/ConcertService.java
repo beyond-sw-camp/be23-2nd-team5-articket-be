@@ -1,5 +1,6 @@
 package com.beyond.ticketing.concert.service;
 
+import com.beyond.ticketing.common.service.SseAlarmService;
 import com.beyond.ticketing.concert.domain.*;
 import com.beyond.ticketing.concert.dtos.*;
 import com.beyond.ticketing.concert.repository.ConcertPolicyRepository;
@@ -68,9 +69,10 @@ public class ConcertService {
     private final SeatDefinitionRepository seatDefinitionRepository;
     private final ObjectMapper objectMapper;
     private final com.beyond.ticketing.payment.repository.OrderRepository orderRepository;
+    private final SseAlarmService sseAlarmService;
 
     @Autowired
-    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository) {
+    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository, SseAlarmService sseAlarmService) {
         this.concertRepository = concertRepository;
         this.memberRepository = memberRepository;
         this.seatMapRepository = seatMapRepository;
@@ -81,6 +83,7 @@ public class ConcertService {
         this.seatDefinitionRepository = seatDefinitionRepository;
         this.objectMapper = objectMapper;
         this.orderRepository = orderRepository;
+        this.sseAlarmService = sseAlarmService;
     }
 
     /* ******************* COMMON ******************* */
@@ -380,6 +383,26 @@ public class ConcertService {
             dto.setThumImgUrl(uploadS3ImageForConcert(id, dto.getNewThumImg(), "thumb"));
         }
         concertRepository.save(dto.toEntity(concert, seatMap));
+
+        // 예매자들에게 공연 정보 변경 알림 발송
+        try {
+            List<Ordering> orders = orderRepository.findByConcertId(id);
+            Set<Long> memberIds = orders.stream()
+                    .filter(o -> o.getStatus() == OrderStatus.PAID)
+                    .map(o -> o.getMember().getId())
+                    .collect(Collectors.toSet());
+
+            for (Long memberId : memberIds) {
+                sseAlarmService.sendConcertNotification(
+                        memberId,
+                        "CONCERT_UPDATED",
+                        String.format("예매하신 공연 '%s'의 상세 정보가 변경되었습니다. 내용을 확인해 주세요.", concert.getTitle()),
+                        "/concerts/" + id
+                );
+            }
+        } catch (Exception e) {
+            log.error("Failed to send concert update SSE notification", e);
+        }
     }
 
     // 내 공연 목록 조회
@@ -580,6 +603,27 @@ public class ConcertService {
             }
             s.replaceDetailImages(urls);
         }
+
+        // 예매자들에게 회차 정보 변경 알림 발송
+        try {
+            List<Ordering> orders = orderRepository.findByScheduleId(id);
+            Set<Long> memberIds = orders.stream()
+                    .filter(o -> o.getStatus() == OrderStatus.PAID)
+                    .map(o -> o.getMember().getId())
+                    .collect(Collectors.toSet());
+
+            for (Long memberId : memberIds) {
+                sseAlarmService.sendConcertNotification(
+                        memberId,
+                        "SCHEDULE_UPDATED",
+                        String.format("예매하신 공연 '%s'의 회차 정보(일시 등)가 변경되었습니다.", s.getConcert().getTitle()),
+                        "/mypage/orders" // 주문 목록으로 이동
+                );
+            }
+        } catch (Exception e) {
+            log.error("Failed to send schedule update SSE notification", e);
+        }
+        
         return toResponseDto(s);
     }
 
@@ -587,7 +631,39 @@ public class ConcertService {
     public void deleteSchedule(Long id) {
         if (seatRepository.existsByScheduleIdAndSeatStatus(id, SeatStatus.SOLD)) 
             throw new RuntimeException("이미 판매된 좌석이 있어 삭제할 수 없습니다.");
+        
+        ConcertSchedule s = scheduleRepository.findById(id).orElse(null);
+        if (s == null) return;
+
+        // 삭제 전 예매자 정보 수집
+        List<Long> memberIds = new ArrayList<>();
+        try {
+            List<Ordering> orders = orderRepository.findByScheduleId(id);
+            memberIds = orders.stream()
+                    .filter(o -> o.getStatus() == OrderStatus.PAID)
+                    .map(o -> o.getMember().getId())
+                    .distinct()
+                    .collect(Collectors.toList());
+        } catch (Exception e) {
+            log.error("Failed to collect member ids for schedule deletion notification", e);
+        }
+
+        String concertTitle = s.getConcert().getTitle();
         scheduleRepository.deleteById(id);
+
+        // 예매자들에게 회차 취소 알림 발송
+        for (Long memberId : memberIds) {
+            try {
+                sseAlarmService.sendConcertNotification(
+                        memberId,
+                        "SCHEDULE_CANCELED",
+                        String.format("예매하신 공연 '%s'의 특정 회차가 취소되었습니다. 환불 절차를 확인해 주세요.", concertTitle),
+                        "/mypage/orders"
+                );
+            } catch (Exception e) {
+                log.error("Failed to send schedule cancellation SSE", e);
+            }
+        }
     }
 
     // 회차별 통계
