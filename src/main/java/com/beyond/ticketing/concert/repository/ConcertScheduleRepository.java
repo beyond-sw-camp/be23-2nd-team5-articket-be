@@ -75,4 +75,36 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
     @Query("SELECT cs FROM ConcertSchedule cs WHERE cs.concert.id = :concertId ORDER BY cs.playTime ASC")
     List<ConcertSchedule> findByConcertId(@Param("concertId") Long concertId);
 
+    /**
+     * 주최자 소유 공연의 회차 선택 옵션 조회
+     */
+    @Query("SELECT sc.id, c.id, c.title, sc.playTime " +
+            "FROM ConcertSchedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "ORDER BY c.title ASC, sc.playTime ASC")
+    List<Object[]> findScheduleOptionsByOrganizer(@Param("email") String email);
+
+    /**
+     * 주최자 기준 오픈 예정 회차 조회
+     */
+    @Query("SELECT sc.id, c.id, c.title, sc.playTime, sc.status " +
+            "FROM ConcertSchedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND sc.status = com.beyond.ticketing.concert.domain.ConcertScheduleStatus.READY " +
+            "ORDER BY sc.playTime ASC")
+    List<Object[]> findUpcomingSchedulesByOrganizer(@Param("email") String email, Pageable pageable);
+
+    /**
+     * 주최자 기준 마감 임박 회차 조회
+     * 현재는 OPEN 상태 회차를 공연일시 오름차순으로 보여준다.
+     */
+    @Query("SELECT sc.id, c.id, c.title, sc.playTime, sc.status " +
+            "FROM ConcertSchedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND sc.status = com.beyond.ticketing.concert.domain.ConcertScheduleStatus.OPEN " +
+            "ORDER BY sc.playTime ASC")
+    List<Object[]> findClosingSoonSchedulesByOrganizer(@Param("email") String email, Pageable pageable);
 }
