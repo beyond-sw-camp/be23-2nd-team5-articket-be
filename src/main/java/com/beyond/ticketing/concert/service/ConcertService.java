@@ -37,6 +37,8 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import com.beyond.ticketing.concert.dtos.OrganizerGradeSalesDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSectionSalesDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSeatInsightOverviewDto;
+import com.beyond.ticketing.concert.dtos.OrganizerSettlementReportDto;
+import com.beyond.ticketing.concert.dtos.OrganizerSettlementRowDto;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -581,6 +583,39 @@ public class ConcertService {
                 .build();
     }
 
+    /**
+     * 주최자 정산/리포트 화면용 월별 정산 내역을 조회
+     * 현재 기준:
+     * - 월별 순매출 = 월별 PaymentTransaction.amount 합계
+     * - 정산 금액은 우선 순매출과 동일하게 사용
+     * - 현재 월은 집계 중, 이전 월은 정산 완료로 표시
+     */
+    @Transactional(readOnly = true)
+    public OrganizerSettlementReportDto getSettlementReport(String principal) {
+        String currentMonth = YearMonth.now().toString();
+
+        List<OrganizerSettlementRowDto> rows = paymentTransactionRepository.findMonthlyNetSalesByOrganizer(principal)
+                .stream()
+                .map(row -> {
+                    String settlementMonth = (String) row[0];
+                    long totalRevenue = ((Number) row[1]).longValue();
+
+                    String payoutStatus = settlementMonth.equals(currentMonth) ? "집계 중" : "정산 완료";
+                    long settlementAmount = settlementMonth.equals(currentMonth) ? 0L : totalRevenue;
+
+                    return OrganizerSettlementRowDto.builder()
+                            .settlementMonth(settlementMonth)
+                            .totalRevenue(totalRevenue)
+                            .settlementAmount(settlementAmount)
+                            .payoutStatus(payoutStatus)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        return OrganizerSettlementReportDto.builder()
+                .monthlySettlements(rows)
+                .build();
+    }
 
     // DB/JPA 구현체별 날짜 타입 차이를 흡수하기 위한 변환 유틸
     private LocalDate toLocalDate(Object value) {
