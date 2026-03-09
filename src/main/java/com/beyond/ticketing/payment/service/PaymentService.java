@@ -14,6 +14,7 @@ import com.beyond.ticketing.seat.domain.SeatStatus;
 import com.beyond.ticketing.seat.repository.SeatRepository;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -35,6 +36,7 @@ import java.util.List;
 
 @Service
 @Transactional
+@Slf4j
 public class PaymentService {
     @Value("${portone.secret}")
     String portoneApiSecret;
