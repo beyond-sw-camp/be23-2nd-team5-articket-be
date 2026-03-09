@@ -10,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -95,23 +96,23 @@ public class ConcertController {
 
     /* ******************* ORGANIZER ******************* */
     // 공연 등록
-    @PostMapping("/organizer/create")
+    @PostMapping(value = "/organizer/create", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Void> create(
             @AuthenticationPrincipal String principal,
-            @Valid @RequestBody ConcertOrganizerCreateDto dto
+            @Valid @ModelAttribute ConcertOrganizerCreateDto dto
     ) {
         concertService.save(principal, dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(null);
     }
 
     // 공연 수정
-    @PutMapping("/organizer/{concertId}")
+    @PostMapping(value = "/organizer/{concertId}/update", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Void> update(
             @AuthenticationPrincipal String principal,
             @PathVariable Long concertId,
-            @Valid @RequestBody ConcertOrganizerUpdateDto dto
+            @Valid @ModelAttribute ConcertOrganizerUpdateDto dto
     ) {
         concertService.update(principal, concertId, dto);
         return ResponseEntity.status(HttpStatus.OK).body(null);
