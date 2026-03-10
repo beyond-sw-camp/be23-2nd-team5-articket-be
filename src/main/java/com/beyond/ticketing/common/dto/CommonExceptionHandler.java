@@ -1,5 +1,6 @@
 package com.beyond.ticketing.common.dto;
 
+import com.beyond.ticketing.member.domain.DuplicateSocialEmailException;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +40,19 @@ public class CommonExceptionHandler {
                 .build();
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponseDto.fail(dto));
+    }
+
+    @ExceptionHandler(DuplicateSocialEmailException.class)
+    public ResponseEntity<ApiResponseDto<Void>> duplicateSocialEmailException(DuplicateSocialEmailException e) {
+        e.printStackTrace();
+
+        CommonErrorDto dto = CommonErrorDto.builder()
+                .status_code(409)
+                .code("DUPLICATE_SOCIAL_EMAIL")
+                .error_message(e.getMessage())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponseDto.fail(dto));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
