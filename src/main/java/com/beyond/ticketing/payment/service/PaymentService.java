@@ -8,6 +8,7 @@ import com.beyond.ticketing.payment.repository.CancellationRepository;
 import com.beyond.ticketing.payment.repository.OrderRepository;
 import com.beyond.ticketing.payment.repository.PaymentRepository;
 import com.beyond.ticketing.payment.repository.PaymentTransactionRepository;
+import com.beyond.ticketing.payment.repository.TicketRepository;
 import com.beyond.ticketing.common.service.SseAlarmService;
 import com.beyond.ticketing.seat.domain.Seat;
 import com.beyond.ticketing.seat.domain.SeatStatus;
@@ -33,6 +34,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @Transactional
@@ -49,9 +51,10 @@ public class PaymentService {
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final StringRedisTemplate stringRedisTemplate;
     private final SseAlarmService sseAlarmService;
+    private final TicketRepository ticketRepository;
 
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, PaymentTransactionRepository paymentTransactionRepository, StringRedisTemplate stringRedisTemplate, SseAlarmService sseAlarmService) {
+    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, PaymentTransactionRepository paymentTransactionRepository, StringRedisTemplate stringRedisTemplate, SseAlarmService sseAlarmService, TicketRepository ticketRepository) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
         this.orderRepository = orderRepository;
@@ -61,6 +64,7 @@ public class PaymentService {
         this.paymentTransactionRepository = paymentTransactionRepository;
         this.stringRedisTemplate = stringRedisTemplate;
         this.sseAlarmService = sseAlarmService;
+        this.ticketRepository = ticketRepository;
     }
 
     public Long create(OrderCreateDto dto) {
@@ -107,12 +111,18 @@ public class PaymentService {
             String seatDefName = "" + seat.getSeatDefinition().getSeatSection().getName()
                     + seat.getSeatDefinition().getRowNo()
                     + seat.getSeatDefinition().getSeatNo();
+
+            // 티켓 정보 조회 추가
+            Ticket ticket = ticketRepository.findBySeatId(seat.getId()).orElse(null);
+
             OrderSeatDetailDto dto = OrderSeatDetailDto.builder()
                     .id(seat.getId())
                     .price(seat.getPrice())
                     .seatDefName(seatDefName)
                     .status(seat.getSeatStatus())
                     .version(seat.getVersion())
+                    .ticketNumber(ticket != null ? ticket.getTicketNumber() : null)
+                    .qrCodeUrl(ticket != null ? ticket.getQrCodeImgUrl() : null)
                     .build();
             dtoList.add(dto);
         }
@@ -180,6 +190,10 @@ public class PaymentService {
                 stringRedisTemplate.delete(memberSetKey);
             }
         }
+
+        // 티켓 생성 로직 추가
+        generateTickets(order);
+
         //결제정보 저장
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("회원이 없습니다"));
@@ -351,6 +365,11 @@ public class PaymentService {
         for (Long seatId : dto.getSeatList()) {
             Seat seat = seatRepository.findById(seatId).orElseThrow(() -> new EntityNotFoundException("결제된 좌석이 존재하지 않습니다."));
             seat.updateStatus(SeatStatus.AVAILABLE);
+
+            // 티켓 상태 변경 (REFUSED로 변경)
+            ticketRepository.findBySeatId(seatId).ifPresent(ticket -> {
+                ticket.updateStatus(TicketStatus.REFUSED);
+            });
         }
 
         List<OrderDetail> orderList = order.getOrderList();
@@ -551,5 +570,24 @@ public class PaymentService {
         Page<Ordering> orderList = orderRepository.findAll(specification, pageable);
 //        Page객체안에 Entity->Dto로 쉽게 변환할수있는 편의제공
         return orderList.map(o -> this.findById(o.getId()));
+    }
+
+    private void generateTickets(Ordering order) {
+        for (OrderDetail od : order.getOrderList()) {
+            Seat seat = od.getSeat();
+            String ticketNumber = "TKT-" + order.getId() + "-" + seat.getId() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+
+            Ticket ticket = Ticket.builder()
+                    .ticketNumber(ticketNumber)
+                    .qrCodeImgUrl("https://placehold.co/200x200?text=" + ticketNumber) // 임시 플레이스홀더
+                    .barcode(ticketNumber)
+                    .status(TicketStatus.ISSUED)
+                    .finalPrice(seat.getPrice())
+                    .expiresAt(seat.getSchedule().getPlayTime())
+                    .seat(seat)
+                    .build();
+
+            ticketRepository.save(ticket);
+        }
     }
 }
