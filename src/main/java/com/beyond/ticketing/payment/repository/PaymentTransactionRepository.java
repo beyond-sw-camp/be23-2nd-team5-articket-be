@@ -14,14 +14,8 @@ import org.springframework.data.domain.Pageable;
 @Repository
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
 
-    //특정 결제건의 이벤트를 시간순으로 조회
-    List<PaymentTransaction> findByPayment_IdOrderByIdAsc(Long paymentId);
-
     //같은 결제 완료 이벤트가 중복 저장되지 않게 막기 위한 체크
     boolean existsByPayment_IdAndTransactionType(Long paymentId, PaymentTransactionType transactionType);
-
-    @Query("SELECT COALESCE(SUM(pt.amount), 0) FROM PaymentTransaction pt WHERE pt.payment.id = :paymentId")
-    Long sumAmountByPaymentId(@Param("paymentId") Long paymentId);
 
     /**
      * 주최자 전체 순매출 합계
@@ -101,10 +95,81 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             "ORDER BY COALESCE(SUM(pt.amount), 0) DESC")
     List<Object[]> findTopScheduleNetSalesByOrganizer(@Param("email") String email, Pageable pageable);
 
-    /**
-     * 주최자 기준 월별 순매출 합계
-     * 월별 정산 내역 화면에서 사용
-     */
+    // 정산/리포트 화면, 공연/회차 선택 필터가 적용된 일별 매출/환불 차트 집계
+    @Query("SELECT FUNCTION('DATE', pt.created_time), " +
+            "COALESCE(SUM(CASE WHEN pt.amount > 0 THEN pt.amount ELSE 0 END), 0), " +
+            "COALESCE(SUM(CASE WHEN pt.amount < 0 THEN -pt.amount ELSE 0 END), 0) " +
+            "FROM PaymentTransaction pt " +
+            "WHERE pt.created_time >= :from " +
+            "AND pt.created_time < :to " +
+            "AND EXISTS (" +
+            "   SELECT 1 FROM OrderDetail od " +
+            "   JOIN od.seat s " +
+            "   JOIN s.schedule sc " +
+            "   JOIN sc.concert c " +
+            "   WHERE od.order = pt.payment.order " +
+            "   AND c.member.email = :email " +
+            "   AND (:concertId IS NULL OR c.id = :concertId) " +
+            "   AND (:scheduleId IS NULL OR sc.id = :scheduleId)" +
+            ") " +
+            "GROUP BY FUNCTION('DATE', pt.created_time) " +
+            "ORDER BY FUNCTION('DATE', pt.created_time) ASC")
+    List<Object[]> findDailySalesRefundSummaryByScope(
+            @Param("email") String email,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            @Param("concertId") Long concertId,
+            @Param("scheduleId") Long scheduleId
+    );
+
+    // 선택한 공연/회차 범위의 이번 달 환불 요약 카드 집계
+    @Query("SELECT " +
+            "COALESCE(SUM(CASE WHEN pt.amount < 0 THEN -pt.amount ELSE 0 END), 0), " +
+            "COALESCE(SUM(CASE WHEN pt.amount < 0 THEN 1 ELSE 0 END), 0), " +
+            "COALESCE(SUM(CASE WHEN pt.amount > 0 THEN pt.amount ELSE 0 END), 0) " +
+            "FROM PaymentTransaction pt " +
+            "WHERE pt.created_time >= :from " +
+            "AND pt.created_time < :to " +
+            "AND EXISTS (" +
+            "   SELECT 1 FROM OrderDetail od " +
+            "   JOIN od.seat s " +
+            "   JOIN s.schedule sc " +
+            "   JOIN sc.concert c " +
+            "   WHERE od.order = pt.payment.order " +
+            "   AND c.member.email = :email " +
+            "   AND (:concertId IS NULL OR c.id = :concertId) " +
+            "   AND (:scheduleId IS NULL OR sc.id = :scheduleId)" +
+            ")")
+    Object[] findRefundSummaryByScopeAndCreatedBetween(
+            @Param("email") String email,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            @Param("concertId") Long concertId,
+            @Param("scheduleId") Long scheduleId
+    );
+
+    @Query("SELECT " +
+            "COALESCE(SUM(CASE WHEN pt.amount < 0 THEN -pt.amount ELSE 0 END), 0), " +
+            "COALESCE(SUM(CASE WHEN pt.amount < 0 THEN 1 ELSE 0 END), 0), " +
+            "COALESCE(SUM(CASE WHEN pt.amount > 0 THEN pt.amount ELSE 0 END), 0) " +
+            "FROM PaymentTransaction pt " +
+            "WHERE EXISTS (" +
+            "   SELECT 1 FROM OrderDetail od " +
+            "   JOIN od.seat s " +
+            "   JOIN s.schedule sc " +
+            "   JOIN sc.concert c " +
+            "   WHERE od.order = pt.payment.order " +
+            "   AND c.member.email = :email " +
+            "   AND (:concertId IS NULL OR c.id = :concertId) " +
+            "   AND (:scheduleId IS NULL OR sc.id = :scheduleId)" +
+            ")")
+    Object[] findRefundSummaryByScope(
+            @Param("email") String email,
+            @Param("concertId") Long concertId,
+            @Param("scheduleId") Long scheduleId
+    );
+
+    // 선택한 공연/회차 범위의 월별 순매출 정산 테이블 집계
     @Query("SELECT FUNCTION('DATE_FORMAT', pt.created_time, '%Y-%m'), COALESCE(SUM(pt.amount), 0) " +
             "FROM PaymentTransaction pt " +
             "WHERE EXISTS (" +
@@ -113,10 +178,16 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             "   JOIN s.schedule sc " +
             "   JOIN sc.concert c " +
             "   WHERE od.order = pt.payment.order " +
-            "   AND c.member.email = :email" +
+            "   AND c.member.email = :email " +
+            "   AND (:concertId IS NULL OR c.id = :concertId) " +
+            "   AND (:scheduleId IS NULL OR sc.id = :scheduleId)" +
             ") " +
             "GROUP BY FUNCTION('DATE_FORMAT', pt.created_time, '%Y-%m') " +
             "ORDER BY FUNCTION('DATE_FORMAT', pt.created_time, '%Y-%m') DESC")
-    List<Object[]> findMonthlyNetSalesByOrganizer(@Param("email") String email);
+    List<Object[]> findMonthlyNetSalesByScope(
+            @Param("email") String email,
+            @Param("concertId") Long concertId,
+            @Param("scheduleId") Long scheduleId
+    );
 }
 
