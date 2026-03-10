@@ -31,11 +31,13 @@ public class SseAlarmService implements MessageListener {
         this.redisTemplate = redisTemplate;
     }
 
-    public void sendMessage(Long receiverId, String eventName, String message) {
+    public void sendMessage(Long receiverId, String eventName, String type, String message, String linkUrl) {
         SseMessageDto dto = SseMessageDto.builder()
                 .receiverId(receiverId)
                 .eventName(eventName)
+                .type(type)
                 .message(message)
+                .linkUrl(linkUrl)
                 .build();
 
         try {
@@ -43,10 +45,10 @@ public class SseAlarmService implements MessageListener {
             SseEmitter sseEmitter = sseEmitterRegistry.getEmitter(receiverId);
             if (sseEmitter != null) {
                 sseEmitter.send(SseEmitter.event().name(eventName).data(data));
-                log.info("SSE Sent: {} to {}", eventName, receiverId);
+                log.info("SSE Sent: {} ({}) to {}", eventName, type, receiverId);
             } else {
                 redisTemplate.convertAndSend("sse-alarm-channel", data);
-                log.info("Redis Published: {} to {}", eventName, receiverId);
+                log.info("Redis Published: {} ({}) to {}", eventName, type, receiverId);
             }
         } catch (IOException e) {
             log.error("Failed to send SSE/Redis message", e);
@@ -54,18 +56,31 @@ public class SseAlarmService implements MessageListener {
     }
 
     // 결제 알림 (일반 사용자)
-    public void sendPaymentNotification(Long receiverId, String message) {
-        sendMessage(receiverId, "payment", message);
+    public void sendPaymentNotification(Long receiverId, String type, String message, String linkUrl) {
+        sendMessage(receiverId, "payment", type, message, linkUrl);
     }
 
     // 공연 관련 알림 (사용자/주최자)
-    public void sendConcertNotification(Long receiverId, String message) {
-        sendMessage(receiverId, "concert", message);
+    public void sendConcertNotification(Long receiverId, String type, String message, String linkUrl) {
+        sendMessage(receiverId, "concert", type, message, linkUrl);
     }
 
     // 어드민 알림
+    public void sendAdminNotification(Long receiverId, String type, String message, String linkUrl) {
+        sendMessage(receiverId, "admin", type, message, linkUrl);
+    }
+
+    // 기존 메서드 호환성 유지
+    public void sendPaymentNotification(Long receiverId, String message) {
+        sendPaymentNotification(receiverId, "PAYMENT_INFO", message, null);
+    }
+
+    public void sendConcertNotification(Long receiverId, String message) {
+        sendConcertNotification(receiverId, "CONCERT_INFO", message, null);
+    }
+
     public void sendAdminNotification(Long receiverId, String message) {
-        sendMessage(receiverId, "admin", message);
+        sendAdminNotification(receiverId, "ADMIN_INFO", message, null);
     }
 
     @Override

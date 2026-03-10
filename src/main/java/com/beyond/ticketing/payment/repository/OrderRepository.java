@@ -32,6 +32,24 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
     Page<Ordering> findByConcertId(@Param("concertId") Long concertId, Pageable pageable);
 
     @Query("SELECT DISTINCT o FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "WHERE s.schedule.concert.id = :concertId")
+    List<Ordering> findByConcertId(@Param("concertId") Long concertId);
+
+    @Query("SELECT DISTINCT o FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "WHERE s.schedule.id = :scheduleId")
+    List<Ordering> findByScheduleId(@Param("scheduleId") Long scheduleId);
+
+    @Query("SELECT DISTINCT o FROM Ordering o " +
+            "JOIN o.orderList od " +
+            "JOIN od.seat s " +
+            "WHERE s.schedule.id = :scheduleId")
+    Page<Ordering> findByScheduleId(@Param("scheduleId") Long scheduleId, Pageable pageable);
+
+    @Query("SELECT DISTINCT o FROM Ordering o " +
             "LEFT JOIN FETCH o.orderList od " +
             "LEFT JOIN FETCH od.seat s " +
             "LEFT JOIN FETCH s.schedule sc " +
@@ -65,37 +83,6 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
             @Param("now") LocalDateTime now
     );
 
-    // Organizer 전체 기간 매출 합계(PAID 기준)
-    @Query("SELECT COALESCE(SUM(o.amount), 0) FROM Ordering o " +
-            "WHERE o.status = :status " +
-            "AND EXISTS (" +
-            "   SELECT 1 FROM OrderDetail od " +
-            "   JOIN od.seat s " +
-            "   JOIN s.schedule sc " +
-            "   JOIN sc.concert c " +
-            "   WHERE od.order = o AND c.member.email = :email" +
-            ")")
-    Long sumAmountByOrganizerAndStatus(@Param("email") String email, @Param("status") OrderStatus status);
-
-    // Organizer 기간 매출 합계(PAID 기준)
-    @Query("SELECT COALESCE(SUM(o.amount), 0) FROM Ordering o " +
-            "WHERE o.status = :status " +
-            "AND o.created_time >= :from " +
-            "AND o.created_time < :to " +
-            "AND EXISTS (" +
-            "   SELECT 1 FROM OrderDetail od " +
-            "   JOIN od.seat s " +
-            "   JOIN s.schedule sc " +
-            "   JOIN sc.concert c " +
-            "   WHERE od.order = o AND c.member.email = :email" +
-            ")")
-    Long sumAmountByOrganizerAndStatusAndCreatedBetween(
-            @Param("email") String email,
-            @Param("status") OrderStatus status,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to
-    );
-
     // Organizer 기간 주문 건수(PAID 기준)
     @Query("SELECT COUNT(o) FROM Ordering o " +
             "WHERE o.status = :status " +
@@ -109,27 +96,6 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
             "   WHERE od.order = o AND c.member.email = :email" +
             ")")
     Long countByOrganizerAndStatusAndCreatedBetween(
-            @Param("email") String email,
-            @Param("status") OrderStatus status,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to
-    );
-
-    // Organizer 일자별 매출 합계(그래프용)
-    @Query("SELECT FUNCTION('DATE', o.created_time), COALESCE(SUM(o.amount), 0) FROM Ordering o " +
-            "WHERE o.status = :status " +
-            "AND o.created_time >= :from " +
-            "AND o.created_time < :to " +
-            "AND EXISTS (" +
-            "   SELECT 1 FROM OrderDetail od " +
-            "   JOIN od.seat s " +
-            "   JOIN s.schedule sc " +
-            "   JOIN sc.concert c " +
-            "   WHERE od.order = o AND c.member.email = :email" +
-            ") " +
-            "GROUP BY FUNCTION('DATE', o.created_time) " +
-            "ORDER BY FUNCTION('DATE', o.created_time) ASC")
-    List<Object[]> findDailySalesByOrganizer(
             @Param("email") String email,
             @Param("status") OrderStatus status,
             @Param("from") LocalDateTime from,

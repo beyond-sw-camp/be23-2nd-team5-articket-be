@@ -18,4 +18,10 @@ public class OrganizerDashboardOverviewDto {
     private Long todayOrderCount;
     private List<OrganizerTopConcertDto> topConcerts;
     private List<OrganizerDailySalesDto> dailySalesLast7Days;
+
+    // 예매 오픈 전 회차 목록
+    private List<OrganizerScheduleAlertDto> upcomingSchedules;
+
+    //예매 마감이 임박한 회차 목록
+    private List<OrganizerScheduleAlertDto> closingSoonSchedules;
 }
