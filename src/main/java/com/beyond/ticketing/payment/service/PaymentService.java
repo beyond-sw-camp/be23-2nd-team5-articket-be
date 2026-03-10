@@ -579,7 +579,7 @@ public class PaymentService {
 
             Ticket ticket = Ticket.builder()
                     .ticketNumber(ticketNumber)
-                    .qrCodeImgUrl("https://placehold.co/200x200?text=" + ticketNumber) // 임시 플레이스홀더
+                    .qrCodeImgUrl("https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + ticketNumber)
                     .barcode(ticketNumber)
                     .status(TicketStatus.ISSUED)
                     .finalPrice(seat.getPrice())
