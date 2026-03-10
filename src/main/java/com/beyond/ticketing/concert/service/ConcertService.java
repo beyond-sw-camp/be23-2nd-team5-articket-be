@@ -39,6 +39,7 @@ import com.beyond.ticketing.concert.dtos.OrganizerSectionSalesDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSeatInsightOverviewDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSettlementReportDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSettlementRowDto;
+import com.beyond.ticketing.concert.dtos.OrganizerScheduleOptionDto;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -49,6 +50,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -485,6 +487,68 @@ public class ConcertService {
                 })
                 .collect(Collectors.toList());
 
+        List<OrganizerScheduleAlertDto> upcomingSchedules = scheduleRepository
+                .findUpcomingSchedulesByOrganizer(principal, PageRequest.of(0, 5))
+                .stream()
+                .map(row -> {
+                    Long scheduleId = ((Number) row[0]).longValue();
+                    Long concertId = ((Number) row[1]).longValue();
+                    String concertTitle = (String) row[2];
+                    LocalDateTime playTime = (LocalDateTime) row[3];
+                    ConcertScheduleStatus scheduleStatus = (ConcertScheduleStatus) row[4];
+
+                    Long totalSeats = seatRepository.countByScheduleId(scheduleId);
+                    Long remainingSeats = seatRepository.countByScheduleIdAndSeatStatus(scheduleId, SeatStatus.AVAILABLE);
+
+                    long totalSeatCount = totalSeats != null ? totalSeats : 0L;
+                    long remainingSeatCount = remainingSeats != null ? remainingSeats : 0L;
+                    long soldSeatCount = totalSeatCount - remainingSeatCount;
+                    double bookingRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
+
+                    return OrganizerScheduleAlertDto.builder()
+                            .concertId(concertId)
+                            .scheduleId(scheduleId)
+                            .concertTitle(concertTitle)
+                            .playTime(playTime)
+                            .scheduleStatus(scheduleStatus)
+                            .totalSeats(totalSeatCount)
+                            .remainingSeats(remainingSeatCount)
+                            .bookingRate(bookingRate)
+                            .build();
+                })
+                .toList();
+
+        List<OrganizerScheduleAlertDto> closingSoonSchedules = scheduleRepository
+                .findClosingSoonSchedulesByOrganizer(principal, PageRequest.of(0, 5))
+                .stream()
+                .map(row -> {
+                    Long scheduleId = ((Number) row[0]).longValue();
+                    Long concertId = ((Number) row[1]).longValue();
+                    String concertTitle = (String) row[2];
+                    LocalDateTime playTime = (LocalDateTime) row[3];
+                    ConcertScheduleStatus scheduleStatus = (ConcertScheduleStatus) row[4];
+
+                    Long totalSeats = seatRepository.countByScheduleId(scheduleId);
+                    Long remainingSeats = seatRepository.countByScheduleIdAndSeatStatus(scheduleId, SeatStatus.AVAILABLE);
+
+                    long totalSeatCount = totalSeats != null ? totalSeats : 0L;
+                    long remainingSeatCount = remainingSeats != null ? remainingSeats : 0L;
+                    long soldSeatCount = totalSeatCount - remainingSeatCount;
+                    double bookingRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
+
+                    return OrganizerScheduleAlertDto.builder()
+                            .concertId(concertId)
+                            .scheduleId(scheduleId)
+                            .concertTitle(concertTitle)
+                            .playTime(playTime)
+                            .scheduleStatus(scheduleStatus)
+                            .totalSeats(totalSeatCount)
+                            .remainingSeats(remainingSeatCount)
+                            .bookingRate(bookingRate)
+                            .build();
+                })
+                .toList();
+
         LocalDate fromDate = today.minusDays(6);
         LocalDateTime fromDateTime = fromDate.atStartOfDay();
 
@@ -514,59 +578,154 @@ public class ConcertService {
                 .todayOrderCount(todayOrderCount != null ? todayOrderCount : 0L)
                 .topConcerts(topConcerts)
                 .dailySalesLast7Days(dailySales)
+                .upcomingSchedules(upcomingSchedules)
+                .closingSoonSchedules(closingSoonSchedules)
                 .build();
     }
 
     /**
-     * 주최자 좌석 인사이트 화면에 필요한 좌석 판매 현황을 집계한다.
-     *
+     * 주최자 좌석 인사이트 화면에 필요한 좌석 판매 현황을 집계
      * 현재 기준:
-     * - 구역별 판매 동향
-     * - 등급별 판매율
-     * - 전체 잔여석 현황
+     * 구역별 판매 동향
+     * 등급별 판매율
+     * 전체 잔여석 현황
+     *
+     *  우선순위:
+     *  1. scheduleId가 있으면 해당 회차 기준
+     *  2. concertId만 있으면 해당 공연 전체 회차 기준
+     *  3. 둘 다 없으면 주최자 전체 공연 기준
      */
     @Transactional(readOnly = true)
-    public OrganizerSeatInsightOverviewDto getSeatInsightOverview(String principal) {
-        // 구역별 판매 현황 집계
-        List<OrganizerSectionSalesDto> sectionSales = seatRepository.findSectionSalesSummaryByOrganizer(principal)
-                .stream()
-                .map(row -> {
-                    String sectionName = (String) row[0];
-                    long totalSeats = ((Number) row[1]).longValue();
-                    long soldSeats = ((Number) row[2]).longValue();
-                    double soldRate = totalSeats > 0 ? (soldSeats * 100.0 / totalSeats) : 0.0;
+    public OrganizerSeatInsightOverviewDto getSeatInsightOverview(String principal, Long concertId, Long scheduleId) {
+        List<OrganizerSectionSalesDto> sectionSales;
+        List<OrganizerGradeSalesDto> gradeSales;
+        Long totalSeats;
+        Long soldSeats;
+        Long remainingSeats;
 
-                    return OrganizerSectionSalesDto.builder()
-                            .sectionName(sectionName)
-                            .totalSeats(totalSeats)
-                            .soldSeats(soldSeats)
-                            .soldRate(soldRate)
-                            .build();
-                })
-                .collect(Collectors.toList());
+        if (scheduleId != null) {
+            sectionSales = seatRepository.findSectionSalesSummaryByScheduleIdAndOrganizer(principal, scheduleId)
+                    .stream()
+                    .map(row -> {
+                        String sectionName = (String) row[0];
+                        long totalSeatCount = ((Number) row[1]).longValue();
+                        long soldSeatCount = ((Number) row[2]).longValue();
+                        double soldRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
 
-        // 등급별 판매 현황 집계
-        List<OrganizerGradeSalesDto> gradeSales = seatRepository.findGradeSalesSummaryByOrganizer(principal)
-                .stream()
-                .map(row -> {
-                    String grade = (String) row[0];
-                    long totalSeats = ((Number) row[1]).longValue();
-                    long soldSeats = ((Number) row[2]).longValue();
-                    double soldRate = totalSeats > 0 ? (soldSeats * 100.0 / totalSeats) : 0.0;
+                        return OrganizerSectionSalesDto.builder()
+                                .sectionName(sectionName)
+                                .totalSeats(totalSeatCount)
+                                .soldSeats(soldSeatCount)
+                                .remainingSeats(totalSeatCount - soldSeatCount)
+                                .soldRate(soldRate)
+                                .build();
+                    })
+                    .toList();
 
-                    return OrganizerGradeSalesDto.builder()
-                            .grade(grade)
-                            .totalSeats(totalSeats)
-                            .soldSeats(soldSeats)
-                            .soldRate(soldRate)
-                            .build();
-                })
-                .collect(Collectors.toList());
+            gradeSales = seatRepository.findGradeSalesSummaryByScheduleIdAndOrganizer(principal, scheduleId)
+                    .stream()
+                    .map(row -> {
+                        String grade = (String) row[0];
+                        long totalSeatCount = ((Number) row[1]).longValue();
+                        long soldSeatCount = ((Number) row[2]).longValue();
+                        double soldRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
 
-        // 전체 좌석 현황 집계
-        Long totalSeats = seatRepository.countAllSeatsByOrganizer(principal);
-        Long soldSeats = seatRepository.countSeatsByOrganizerAndStatus(principal, SeatStatus.SOLD);
-        Long remainingSeats = seatRepository.countSeatsByOrganizerAndStatus(principal, SeatStatus.AVAILABLE);
+                        return OrganizerGradeSalesDto.builder()
+                                .grade(grade)
+                                .totalSeats(totalSeatCount)
+                                .soldSeats(soldSeatCount)
+                                .remainingSeats(totalSeatCount - soldSeatCount)
+                                .soldRate(soldRate)
+                                .build();
+                    })
+                    .toList();
+
+            totalSeats = seatRepository.countAllSeatsByScheduleIdAndOrganizer(principal, scheduleId);
+            soldSeats = seatRepository.countSeatsByScheduleIdAndOrganizerAndStatus(principal, scheduleId, SeatStatus.SOLD);
+            remainingSeats = seatRepository.countSeatsByScheduleIdAndOrganizerAndStatus(principal, scheduleId, SeatStatus.AVAILABLE);
+
+        } else if (concertId != null) {
+            sectionSales = seatRepository.findSectionSalesSummaryByConcertIdAndOrganizer(principal, concertId)
+                    .stream()
+                    .map(row -> {
+                        String sectionName = (String) row[0];
+                        long totalSeatCount = ((Number) row[1]).longValue();
+                        long soldSeatCount = ((Number) row[2]).longValue();
+                        double soldRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
+
+                        return OrganizerSectionSalesDto.builder()
+                                .sectionName(sectionName)
+                                .totalSeats(totalSeatCount)
+                                .soldSeats(soldSeatCount)
+                                .remainingSeats(totalSeatCount - soldSeatCount)
+                                .soldRate(soldRate)
+                                .build();
+                    })
+                    .toList();
+
+            gradeSales = seatRepository.findGradeSalesSummaryByConcertIdAndOrganizer(principal, concertId)
+                    .stream()
+                    .map(row -> {
+                        String grade = (String) row[0];
+                        long totalSeatCount = ((Number) row[1]).longValue();
+                        long soldSeatCount = ((Number) row[2]).longValue();
+                        double soldRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
+
+                        return OrganizerGradeSalesDto.builder()
+                                .grade(grade)
+                                .totalSeats(totalSeatCount)
+                                .soldSeats(soldSeatCount)
+                                .remainingSeats(totalSeatCount - soldSeatCount)
+                                .soldRate(soldRate)
+                                .build();
+                    })
+                    .toList();
+
+            totalSeats = seatRepository.countAllSeatsByConcertIdAndOrganizer(principal, concertId);
+            soldSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(principal, concertId, SeatStatus.SOLD);
+            remainingSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(principal, concertId, SeatStatus.AVAILABLE);
+
+        } else {
+            sectionSales = seatRepository.findSectionSalesSummaryByOrganizer(principal)
+                    .stream()
+                    .map(row -> {
+                        String sectionName = (String) row[0];
+                        long totalSeatCount = ((Number) row[1]).longValue();
+                        long soldSeatCount = ((Number) row[2]).longValue();
+                        double soldRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
+
+                        return OrganizerSectionSalesDto.builder()
+                                .sectionName(sectionName)
+                                .totalSeats(totalSeatCount)
+                                .soldSeats(soldSeatCount)
+                                .remainingSeats(totalSeatCount - soldSeatCount)
+                                .soldRate(soldRate)
+                                .build();
+                    })
+                    .toList();
+
+            gradeSales = seatRepository.findGradeSalesSummaryByOrganizer(principal)
+                    .stream()
+                    .map(row -> {
+                        String grade = (String) row[0];
+                        long totalSeatCount = ((Number) row[1]).longValue();
+                        long soldSeatCount = ((Number) row[2]).longValue();
+                        double soldRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
+
+                        return OrganizerGradeSalesDto.builder()
+                                .grade(grade)
+                                .totalSeats(totalSeatCount)
+                                .soldSeats(soldSeatCount)
+                                .remainingSeats(totalSeatCount - soldSeatCount)
+                                .soldRate(soldRate)
+                                .build();
+                    })
+                    .toList();
+
+            totalSeats = seatRepository.countAllSeatsByOrganizer(principal);
+            soldSeats = seatRepository.countSeatsByOrganizerAndStatus(principal, SeatStatus.SOLD);
+            remainingSeats = seatRepository.countSeatsByOrganizerAndStatus(principal, SeatStatus.AVAILABLE);
+        }
 
         long totalSeatCount = totalSeats != null ? totalSeats : 0L;
         long soldSeatCount = soldSeats != null ? soldSeats : 0L;
@@ -584,6 +743,30 @@ public class ConcertService {
     }
 
     /**
+     * 주최자 좌석 인사이트 화면에서 사용할 공연/회차 선택 옵션을 조회
+     * 프론트의 공연 셀렉트, 회차 셀렉트에 표시할 목록을 내려줌
+     */
+    @Transactional(readOnly = true)
+    public List<OrganizerScheduleOptionDto> getSeatInsightScheduleOptions(String principal) {
+        return scheduleRepository.findScheduleOptionsByOrganizer(principal)
+                .stream()
+                .map(row -> {
+                    Long scheduleId = ((Number) row[0]).longValue();
+                    Long concertId = ((Number) row[1]).longValue();
+                    String concertTitle = (String) row[2];
+                    String scheduleLabel = String.valueOf(row[3]);
+
+                    return OrganizerScheduleOptionDto.builder()
+                            .scheduleId(scheduleId)
+                            .concertId(concertId)
+                            .concertTitle(concertTitle)
+                            .scheduleLabel(scheduleLabel)
+                            .build();
+                })
+                .toList();
+    }
+
+    /**
      * 주최자 정산/리포트 화면용 월별 정산 내역을 조회
      * 현재 기준:
      * - 월별 순매출 = 월별 PaymentTransaction.amount 합계
@@ -592,9 +775,84 @@ public class ConcertService {
      */
     @Transactional(readOnly = true)
     public OrganizerSettlementReportDto getSettlementReport(String principal) {
-        String currentMonth = YearMonth.now().toString();
+        return getSettlementReport(principal, 14, null, null);
+    }
 
-        List<OrganizerSettlementRowDto> rows = paymentTransactionRepository.findMonthlyNetSalesByOrganizer(principal)
+    @Transactional(readOnly = true)
+    public OrganizerSettlementReportDto getSettlementReport(String principal, int days) {
+        return getSettlementReport(principal, days, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public OrganizerSettlementReportDto getSettlementReport(String principal, int days, Long concertId, Long scheduleId) {
+        String currentMonth = YearMonth.now().toString();
+        // 프론트에서 과도한 범위를 요청해도 차트 길이가 깨지지 않도록 제한
+        int safeDays = Math.max(7, Math.min(days, 90));
+        LocalDate today = LocalDate.now();
+        LocalDate fromDate = today.minusDays(safeDays - 1L);
+        LocalDateTime fromDateTime = fromDate.atStartOfDay();
+        LocalDateTime startOfTomorrow = today.plusDays(1).atStartOfDay();
+        LocalDateTime startOfMonth = today.withDayOfMonth(1).atStartOfDay();
+        LocalDateTime startOfNextMonth = startOfMonth.plusMonths(1);
+
+        // 쿼리 결과가 없는 날짜도 0으로 채워 차트 x축을 고정
+        Map<LocalDate, OrganizerDailyRevenueRefundDto> dailyTrendMap = new LinkedHashMap<>();
+        for (int i = 0; i < safeDays; i++) {
+            LocalDate date = fromDate.plusDays(i);
+            dailyTrendMap.put(date, OrganizerDailyRevenueRefundDto.builder()
+                    .date(date)
+                    .salesAmount(0L)
+                    .refundAmount(0L)
+                    .netAmount(0L)
+                    .build());
+        }
+
+        // 선택한 공연/회차 범위 기준으로 일별 매출/환불 추이를 집계
+        for (Object[] row : paymentTransactionRepository.findDailySalesRefundSummaryByScope(
+                principal,
+                fromDateTime,
+                startOfTomorrow,
+                concertId,
+                scheduleId
+        )) {
+            LocalDate date = toLocalDate(row[0]);
+            long salesAmount = ((Number) row[1]).longValue();
+            long refundAmount = ((Number) row[2]).longValue();
+
+            dailyTrendMap.put(date, OrganizerDailyRevenueRefundDto.builder()
+                    .date(date)
+                    .salesAmount(salesAmount)
+                    .refundAmount(refundAmount)
+                    .netAmount(salesAmount - refundAmount)
+                    .build());
+        }
+
+        // 요약 카드는 이번 달 수치와 누적 수치를 함께 내려줌
+        Object[] thisMonthRefundSummaryRow = normalizeAggregateRow(paymentTransactionRepository.findRefundSummaryByScopeAndCreatedBetween(
+                principal,
+                startOfMonth,
+                startOfNextMonth,
+                concertId,
+                scheduleId
+        ));
+        Object[] totalRefundSummaryRow = normalizeAggregateRow(paymentTransactionRepository.findRefundSummaryByScope(
+                principal,
+                concertId,
+                scheduleId
+        ));
+
+        long thisMonthRefundAmount = ((Number) thisMonthRefundSummaryRow[0]).longValue();
+        long thisMonthRefundCount = ((Number) thisMonthRefundSummaryRow[1]).longValue();
+        long thisMonthSalesAmount = ((Number) thisMonthRefundSummaryRow[2]).longValue();
+        long totalRefundAmount = ((Number) totalRefundSummaryRow[0]).longValue();
+        long totalRefundCount = ((Number) totalRefundSummaryRow[1]).longValue();
+        long totalSalesAmount = ((Number) totalRefundSummaryRow[2]).longValue();
+        double thisMonthRefundRate = thisMonthSalesAmount > 0
+                ? (thisMonthRefundAmount * 100.0) / thisMonthSalesAmount
+                : 0.0;
+
+        // 월별 정산 테이블도 동일한 필터 범위를 따름
+        List<OrganizerSettlementRowDto> rows = paymentTransactionRepository.findMonthlyNetSalesByScope(principal, concertId, scheduleId)
                 .stream()
                 .map(row -> {
                     String settlementMonth = (String) row[0];
@@ -610,9 +868,20 @@ public class ConcertService {
                             .payoutStatus(payoutStatus)
                             .build();
                 })
+                .sorted(Comparator.comparing(OrganizerSettlementRowDto::getSettlementMonth).reversed())
                 .collect(Collectors.toList());
 
         return OrganizerSettlementReportDto.builder()
+                .refundSummary(OrganizerRefundSummaryDto.builder()
+                        .thisMonthRefundAmount(thisMonthRefundAmount)
+                        .totalRefundAmount(totalRefundAmount)
+                        .thisMonthRefundCount(thisMonthRefundCount)
+                        .totalRefundCount(totalRefundCount)
+                        .thisMonthSalesAmount(thisMonthSalesAmount)
+                        .totalSalesAmount(totalSalesAmount)
+                        .thisMonthRefundRate(thisMonthRefundRate)
+                        .build())
+                .dailyRevenueRefunds(new ArrayList<>(dailyTrendMap.values()))
                 .monthlySettlements(rows)
                 .build();
     }
@@ -632,6 +901,30 @@ public class ConcertService {
             return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         }
         throw new IllegalArgumentException("Unsupported date type: " + value);
+    }
+
+    /**
+     * 입력받은 데이터(row)가 어떤 형태이든 간에,
+     * 서비스 로직에서 즉시 사용할 수 있는 "평면적인(Flat) 1차원 배열"로 만들어 주는 역할
+     * (JPA 구현체에 따라 단일 집계 결과가 한 번 더 감싸져 오는 경우를 흡수)
+     * JPA에서 List<Object[]> 형태의 결과를 기대하고 쿼리를 실행할 때, 
+     * 특정 환경이나 복잡한 JOIN이 포함된 집계 쿼리에서는 결과가 다음과 같이 반환되는 경우 있음.
+     * 기대값: [10000, 5, 50000] (순서대로 환불액, 환불수, 매출액)
+     * 실제 반환값: [[10000, 5, 50000]] (1차원 배열 안에 다시 배열이 들어있음)
+     * 이때 row[0]을 바로 숫자로 변환하려고 하면 ClassCastException이 발생 
+     * normalizeAggregateRow는 이를 감지하여 알맹이(nestedRow)만 쏙 빼내 줌
+     */
+    private Object[] normalizeAggregateRow(Object[] row) {
+        // 상황 1: 결과가 아예 없는 경우
+        if (row == null) {
+            return new Object[]{0L, 0L, 0L};
+        }
+        // 상황 2: 결과가 2중 배열로 감싸져 있는 경우 (핵심)
+        if (row.length == 1 && row[0] instanceof Object[] nestedRow) {
+            return nestedRow;
+        }
+        // 상황 3: 정상적으로 1차원 배열인 경우
+        return row;
     }
 
     // concertId에 따른 회차 생성
@@ -729,7 +1022,55 @@ public class ConcertService {
         return orderRepository.findByConcertId(id, p).map(this::toOrderDto);
     }
 
-    // 주문 상세 조회 (매니저용)
+    // 주문 상세 조회 (주최자용)
+    @Transactional(readOnly = true)
+    public Page<OrderDto> getOrganizerReportDetails(String principal, OrganizerReportSearchDto searchDto, Pageable pageable) {
+        Specification<Ordering> spec = (root, query, cb) -> {
+            query.distinct(true);
+
+            Join<Ordering, com.beyond.ticketing.payment.domain.OrderDetail> orderDetailJoin = root.join("orderList", JoinType.INNER);
+            Join<com.beyond.ticketing.payment.domain.OrderDetail, com.beyond.ticketing.seat.domain.Seat> seatJoin = orderDetailJoin.join("seat", JoinType.INNER);
+            Join<com.beyond.ticketing.seat.domain.Seat, ConcertSchedule> scheduleJoin = seatJoin.join("schedule", JoinType.INNER);
+            Join<ConcertSchedule, Concert> concertJoin = scheduleJoin.join("concert", JoinType.INNER);
+            Join<Concert, Member> organizerJoin = concertJoin.join("member", JoinType.INNER);
+
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(organizerJoin.get("email"), principal));
+
+            if (searchDto.getConcertId() != null) {
+                predicates.add(cb.equal(concertJoin.get("id"), searchDto.getConcertId()));
+            }
+            if (searchDto.getScheduleId() != null) {
+                predicates.add(cb.equal(scheduleJoin.get("id"), searchDto.getScheduleId()));
+            }
+
+            // DTO의 status(String)를 OrderStatus(Enum)으로 변환
+            if (searchDto.getStatus() != null && !searchDto.getStatus().isBlank()) {
+                try {
+                    OrderStatus orderStatus = OrderStatus.valueOf(searchDto.getStatus().toUpperCase().trim());
+                    predicates.add(cb.equal(root.get("status"), orderStatus));
+                } catch (IllegalArgumentException e) {
+                    // 잘못된 status 값이 들어오면 무시하거나, 혹은 예외를 발생시킬 수 있음
+                    // 여기서는 무시하도록 처리
+                }
+            }
+
+            if (searchDto.getKeyword() != null && !searchDto.getKeyword().isBlank()) {
+                String trimmedKeyword = searchDto.getKeyword().trim();
+                List<Predicate> keywordPredicates = new ArrayList<>();
+                keywordPredicates.add(cb.like(cb.lower(concertJoin.get("title")), "%" + trimmedKeyword.toLowerCase() + "%"));
+                if (trimmedKeyword.chars().allMatch(Character::isDigit)) {
+                    keywordPredicates.add(cb.equal(root.get("id"), Long.parseLong(trimmedKeyword)));
+                }
+                predicates.add(cb.or(keywordPredicates.toArray(new Predicate[0])));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return orderRepository.findAll(spec, pageable).map(this::toOrderDto);
+    }
+
     @Transactional(readOnly = true)
     public OrderDto getOrderDetails(Long id) {
         return toOrderDto(orderRepository.findByIdWithDetail(id).orElseThrow());
@@ -743,7 +1084,18 @@ public class ConcertService {
 
     private OrderDto toOrderDto(Ordering o) {
         List<OrderSeatDetailDto> sd = o.getOrderList().stream().map(od -> OrderSeatDetailDto.builder().id(od.getSeat().getId()).price(od.getSeat().getPrice()).seatDefName(od.getSeat().getSeatDefinition().getSeatSection().getName() + od.getSeat().getSeatDefinition().getRowNo() + od.getSeat().getSeatDefinition().getSeatNo()).version(od.getSeat().getVersion()).build()).collect(Collectors.toList());
-        return OrderDto.builder().concertId(o.getConcertId()).scheduleDate(o.getScheduleDate()).concertName(o.getConcertName()).amount(o.getAmount()).seatDetails(sd).status(o.getStatus()).venueName(o.getVenueName()).concertUrl(o.getConcertUrl()).build();
+        return OrderDto.builder()
+                .id(o.getId())
+                .createdAt(o.getCreated_time() != null ? o.getCreated_time().toString() : null)
+                .concertId(o.getConcertId())
+                .scheduleDate(o.getScheduleDate())
+                .concertName(o.getConcertName())
+                .amount(o.getAmount())
+                .seatDetails(sd)
+                .status(o.getStatus())
+                .venueName(o.getVenueName())
+                .concertUrl(o.getConcertUrl())
+                .build();
     }
 
     // 정책 수정
