@@ -17,6 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import com.beyond.ticketing.concert.dtos.OrganizerSettlementReportDto;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -261,5 +262,60 @@ public class ConcertController {
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<List<ConcertPolicyResDto>> getPriceHistory(@PathVariable Long concertId) {
         return ResponseEntity.ok(concertService.getPolicyHistory(concertId));
+    }
+
+    /**
+     * 주최자 좌석 인사이트 화면용 집계 API
+     * - concertId, scheduleId 모두 없으면 전체 공연 합산
+     * - concertId만 있으면 특정 공연 전체 회차 합산
+     * - scheduleId가 있으면 특정 회차 기준 집계
+     */
+    @GetMapping("/organizer/dashboard/seat-insights")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<OrganizerSeatInsightOverviewDto> getSeatInsightOverview(
+            @AuthenticationPrincipal String principal,
+            @RequestParam(required = false) Long concertId,
+            @RequestParam(required = false) Long scheduleId
+    ) {
+        return ResponseEntity.ok(concertService.getSeatInsightOverview(principal, concertId, scheduleId));
+    }
+
+    /**
+     * 주최자 좌석 인사이트 화면에서 사용할 공연/회차 선택 옵션 API
+     * 프론트의 공연 셀렉트, 회차 셀렉트에 표시할 목록을 내려줌
+     */
+    @GetMapping("/organizer/dashboard/seat-insights/options")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<List<OrganizerScheduleOptionDto>> getSeatInsightScheduleOptions(
+            @AuthenticationPrincipal String principal
+    ) {
+        return ResponseEntity.ok(concertService.getSeatInsightScheduleOptions(principal));
+    }
+
+    /**
+     * 주최자 정산/리포트 화면용 집계 API
+     */
+    @GetMapping("/organizer/dashboard/reports")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<OrganizerSettlementReportDto> getSettlementReport(
+            @AuthenticationPrincipal String principal,
+            @RequestParam(defaultValue = "14") int days,
+            // 좌석 인사이트와 동일하게 공연/회차 단위 필터를 지원
+            @RequestParam(required = false) Long concertId,
+            @RequestParam(required = false) Long scheduleId
+    ) {
+        return ResponseEntity.ok(concertService.getSettlementReport(principal, days, concertId, scheduleId));
+    }
+
+    @GetMapping("/organizer/dashboard/report-details")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Page<OrderDto>> getReportDetails(
+            @AuthenticationPrincipal String principal,
+            // @RequestParam 여러 개 대신 @ModelAttribute DTO 하나로 받기
+            @ModelAttribute OrganizerReportSearchDto searchDto,
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        // 서비스에도 DTO를 그대로 전달합니다.
+        return ResponseEntity.ok(concertService.getOrganizerReportDetails(principal, searchDto, pageable));
     }
 }
