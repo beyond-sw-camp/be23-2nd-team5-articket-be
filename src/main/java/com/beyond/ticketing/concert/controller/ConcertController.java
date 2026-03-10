@@ -100,20 +100,24 @@ public class ConcertController {
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Void> create(
             @AuthenticationPrincipal String principal,
-            @Valid @ModelAttribute ConcertOrganizerCreateDto dto
+            @RequestPart("dto") @Valid ConcertOrganizerCreateDto dto,
+            @RequestPart(value = "thumImg", required = false) MultipartFile thumImg
     ) {
+        dto.setThumImg(thumImg);
         concertService.save(principal, dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(null);
     }
 
     // 공연 수정
-    @PostMapping(value = "/organizer/{concertId}/update", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PutMapping(value = "/organizer/{concertId}/update", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Void> update(
             @AuthenticationPrincipal String principal,
             @PathVariable Long concertId,
-            @Valid @ModelAttribute ConcertOrganizerUpdateDto dto
+            @RequestPart("dto") @Valid ConcertOrganizerUpdateDto dto,
+            @RequestPart(value = "newThumImg", required = false) MultipartFile newThumImg
     ) {
+        dto.setNewThumImg(newThumImg);
         concertService.update(principal, concertId, dto);
         return ResponseEntity.status(HttpStatus.OK).body(null);
     }
