@@ -299,8 +299,23 @@ public class ConcertController {
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<OrganizerSettlementReportDto> getSettlementReport(
             @AuthenticationPrincipal String principal,
-            @RequestParam(defaultValue = "14") int days
+            @RequestParam(defaultValue = "14") int days,
+            // 좌석 인사이트와 동일하게 공연/회차 단위 필터를 지원
+            @RequestParam(required = false) Long concertId,
+            @RequestParam(required = false) Long scheduleId
     ) {
-        return ResponseEntity.ok(concertService.getSettlementReport(principal, days));
+        return ResponseEntity.ok(concertService.getSettlementReport(principal, days, concertId, scheduleId));
+    }
+
+    @GetMapping("/organizer/dashboard/report-details")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Page<OrderDto>> getReportDetails(
+            @AuthenticationPrincipal String principal,
+            // @RequestParam 여러 개 대신 @ModelAttribute DTO 하나로 받기
+            @ModelAttribute OrganizerReportSearchDto searchDto,
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        // 서비스에도 DTO를 그대로 전달합니다.
+        return ResponseEntity.ok(concertService.getOrganizerReportDetails(principal, searchDto, pageable));
     }
 }
