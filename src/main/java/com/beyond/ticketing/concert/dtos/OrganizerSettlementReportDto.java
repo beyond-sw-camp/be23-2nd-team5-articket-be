@@ -15,5 +15,10 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class OrganizerSettlementReportDto {
+    // 환불 요약 카드 영역
+    private OrganizerRefundSummaryDto refundSummary;
+    // 일별 매출/환불 이중 차트 영역
+    private List<OrganizerDailyRevenueRefundDto> dailyRevenueRefunds;
+    // 기존 월별 정산 테이블 영역
     private List<OrganizerSettlementRowDto> monthlySettlements;
 }
