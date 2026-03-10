@@ -75,6 +75,8 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
     @Query("SELECT cs FROM ConcertSchedule cs WHERE cs.concert.id = :concertId ORDER BY cs.playTime ASC")
     List<ConcertSchedule> findByConcertId(@Param("concertId") Long concertId);
 
+    List<ConcertSchedule> findByPlayTimeBetween(LocalDateTime start, LocalDateTime end);
+
     /**
      * 주최자 소유 공연의 회차 선택 옵션 조회
      */

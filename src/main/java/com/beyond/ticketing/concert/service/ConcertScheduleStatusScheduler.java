@@ -1,6 +1,11 @@
 package com.beyond.ticketing.concert.service;
 
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
+import com.beyond.ticketing.payment.repository.OrderRepository;
+import com.beyond.ticketing.common.service.SseAlarmService;
+import com.beyond.ticketing.payment.domain.Ordering;
+import com.beyond.ticketing.payment.domain.OrderStatus;
+import com.beyond.ticketing.concert.domain.ConcertSchedule;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -8,16 +13,23 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
 public class ConcertScheduleStatusScheduler {
 
     private final ConcertScheduleRepository scheduleRepository;
+    private final OrderRepository orderRepository;
+    private final SseAlarmService sseAlarmService;
 
     @Autowired
-    public ConcertScheduleStatusScheduler(ConcertScheduleRepository scheduleRepository) {
+    public ConcertScheduleStatusScheduler(ConcertScheduleRepository scheduleRepository, OrderRepository orderRepository, SseAlarmService sseAlarmService) {
         this.scheduleRepository = scheduleRepository;
+        this.orderRepository = orderRepository;
+        this.sseAlarmService = sseAlarmService;
     }
 
     /**
@@ -35,6 +47,42 @@ public class ConcertScheduleStatusScheduler {
 
         // 콘서트 전체 상태 동기화
         syncConcertStatuses();
+
+        // 관람 완료 알림 (매 시 정각 근처에 한 번만 실행되도록 하거나, 별도 스케줄로 분리 가능)
+        if (now.getMinute() == 0) {
+            notifyReviewableConcerts(now);
+        }
+    }
+
+    // 관람 완료 후 리뷰 권장 알림
+    @Transactional(readOnly = true)
+    public void notifyReviewableConcerts(LocalDateTime now) {
+        // 공연 종료 후 1시간 이내인 회차들을 찾음 (playTime 기준, 실제 종료시간은 playTime + duration 이지만 playTime 기준으로 1시간 경과 시점으로 가정)
+        LocalDateTime start = now.minusHours(1).withMinute(0).withSecond(0);
+        LocalDateTime end = now.withMinute(0).withSecond(0);
+
+        List<ConcertSchedule> finishedSchedules = scheduleRepository.findByPlayTimeBetween(start, end);
+
+        for (ConcertSchedule s : finishedSchedules) {
+            try {
+                List<Ordering> orders = orderRepository.findByScheduleId(s.getId());
+                Set<Long> memberIds = orders.stream()
+                        .filter(o -> o.getStatus() == OrderStatus.PAID)
+                        .map(o -> o.getMember().getId())
+                        .collect(Collectors.toSet());
+
+                for (Long memberId : memberIds) {
+                    sseAlarmService.sendConcertNotification(
+                            memberId,
+                            "REVIEW_INVITATION",
+                            String.format("'%s' 공연은 즐거우셨나요? 후기를 남겨주세요!", s.getConcert().getTitle()),
+                            "/concerts/" + s.getConcert().getId() + "/reviews"
+                    );
+                }
+            } catch (Exception e) {
+                log.error("Failed to send review invitation SSE", e);
+            }
+        }
     }
 
     private void syncConcertStatuses() {

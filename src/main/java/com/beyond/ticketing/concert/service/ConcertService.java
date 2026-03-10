@@ -1,5 +1,6 @@
 package com.beyond.ticketing.concert.service;
 
+import com.beyond.ticketing.common.service.SseAlarmService;
 import com.beyond.ticketing.concert.domain.*;
 import com.beyond.ticketing.concert.dtos.*;
 import com.beyond.ticketing.concert.repository.ConcertPolicyRepository;
@@ -76,10 +77,11 @@ public class ConcertService {
     private final SeatDefinitionRepository seatDefinitionRepository;
     private final ObjectMapper objectMapper;
     private final com.beyond.ticketing.payment.repository.OrderRepository orderRepository;
+    private final SseAlarmService sseAlarmService;
     private final PaymentTransactionRepository paymentTransactionRepository;
 
     @Autowired
-    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository, PaymentTransactionRepository paymentTransactionRepository) {
+    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository, SseAlarmService sseAlarmService, PaymentTransactionRepository paymentTransactionRepository) {
         this.concertRepository = concertRepository;
         this.memberRepository = memberRepository;
         this.seatMapRepository = seatMapRepository;
@@ -90,6 +92,7 @@ public class ConcertService {
         this.seatDefinitionRepository = seatDefinitionRepository;
         this.objectMapper = objectMapper;
         this.orderRepository = orderRepository;
+        this.sseAlarmService = sseAlarmService;
         this.paymentTransactionRepository = paymentTransactionRepository;
     }
 
@@ -135,7 +138,9 @@ public class ConcertService {
         if (categoryStr != null && !categoryStr.isBlank()) {
             try {
                 category = ConcertCategory.valueOf(categoryStr.toUpperCase());
-            } catch (IllegalArgumentException ignored) {}
+            } catch (IllegalArgumentException e) {
+                log.warn("Invalid category input for ranking: {}", categoryStr);
+            }
         }
 
         Page<Object[]> rankingData = concertRepository.findRanking(start, end, category, pageable);
@@ -170,6 +175,7 @@ public class ConcertService {
                 .items(items)
                 .build();
     }
+
     @Transactional(readOnly = true)
     public Page<ConcertUpcomingResDto> getUpcomingConcerts(String categoryStr, List<String> regions, Pageable pageable) {
         Specification<Concert> spec = (root, query, cb) -> {
@@ -190,7 +196,9 @@ public class ConcertService {
                 try {
                     ConcertCategory category = ConcertCategory.valueOf(categoryStr.toUpperCase().trim());
                     predicates.add(cb.equal(root.get("category"), category));
-                } catch (IllegalArgumentException ignored) {}
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid category input for upcoming concerts: {}", categoryStr);
+                }
             }
 
             // 4. 지역 필터
@@ -235,7 +243,9 @@ public class ConcertService {
                 if (dto.getCategory() != null && !dto.getCategory().isBlank()) {
                     try {
                         predicates.add(cb.equal(root.get("category"), ConcertCategory.valueOf(dto.getCategory().toUpperCase().trim())));
-                    } catch (IllegalArgumentException ignored) {}
+                    } catch (IllegalArgumentException e) {
+                        log.warn("Invalid category input for findAll: {}", dto.getCategory());
+                    }
                 }
 
                 // 다중 카테고리 필터링 (기존 지원 유지)
@@ -244,31 +254,22 @@ public class ConcertService {
                             .map(c -> {
                                 try {
                                     return ConcertCategory.valueOf(c.toUpperCase().trim());
-                                } catch (IllegalArgumentException ignored) {
+                                } catch (IllegalArgumentException e) {
+                                    log.warn("Invalid category in list: {}", c);
                                     return null;
                                 }
                             })
                             .filter(java.util.Objects::nonNull)
                             .collect(Collectors.toList());
-                    predicates.add(root.get("category").in(catList));
                     if (!catList.isEmpty()) predicates.add(root.get("category").in(catList));
-                } else if (dto.getCategory() != null && !dto.getCategory().isBlank()) {
-                    try {
-                        predicates.add(cb.equal(root.get("category"), ConcertCategory.valueOf(dto.getCategory().toUpperCase().trim())));
-                    } catch (IllegalArgumentException ignored) {
-                        // ignore invalid category input
-                    }
                 }
 
                 // status 필터 처리 (ConcertStatus 기준)
                 if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
                     try {
                         predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
-                    } catch (IllegalArgumentException ignored) {}
-                    try {
-                        predicates.add(cb.equal(root.get("status"), ConcertStatus.valueOf(dto.getStatus().toUpperCase().trim())));
-                    } catch (IllegalArgumentException ignored) {
-                        // ignore invalid status input
+                    } catch (IllegalArgumentException e) {
+                        log.warn("Invalid status input for findAll: {}", dto.getStatus());
                     }
                 }
 
@@ -322,14 +323,17 @@ public class ConcertService {
 
         if (basePricePolicy != null) {
             try {
-                Map<String, Long> prices = objectMapper.readValue(basePricePolicy.getConfig(), new TypeReference<Map<String, Long>>() {});
+                Map<String, Long> prices = objectMapper.readValue(basePricePolicy.getConfig(), new TypeReference<Map<String, Long>>() {
+                });
                 if (!prices.isEmpty()) {
                     long min = prices.values().stream().mapToLong(v -> v).min().orElse(0);
                     long max = prices.values().stream().mapToLong(v -> v).max().orElse(0);
                     if (min == max) priceRange = String.format("%,d원", min);
                     else priceRange = String.format("%,d원 ~ %,d원", min, max);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                log.warn("Failed to parse price policy for concertId {}: {}", concertId, e.getMessage());
+            }
         }
 
         ConcertDetailDto.VenueDto venueDto = null;
@@ -389,6 +393,26 @@ public class ConcertService {
             dto.setThumImgUrl(uploadS3ImageForConcert(id, dto.getNewThumImg(), "thumb"));
         }
         concertRepository.save(dto.toEntity(concert, seatMap));
+
+        // 예매자들에게 공연 정보 변경 알림 발송
+        try {
+            List<Ordering> orders = orderRepository.findByConcertId(id);
+            Set<Long> memberIds = orders.stream()
+                    .filter(o -> o.getStatus() == OrderStatus.PAID)
+                    .map(o -> o.getMember().getId())
+                    .collect(Collectors.toSet());
+
+            for (Long memberId : memberIds) {
+                sseAlarmService.sendConcertNotification(
+                        memberId,
+                        "CONCERT_UPDATED",
+                        String.format("예매하신 공연 '%s'의 상세 정보가 변경되었습니다. 내용을 확인해 주세요.", concert.getTitle()),
+                        "/concerts/" + id
+                );
+            }
+        } catch (Exception e) {
+            log.error("Failed to send concert update SSE notification", e);
+        }
     }
 
     // 내 공연 목록 조회
@@ -907,11 +931,11 @@ public class ConcertService {
      * 입력받은 데이터(row)가 어떤 형태이든 간에,
      * 서비스 로직에서 즉시 사용할 수 있는 "평면적인(Flat) 1차원 배열"로 만들어 주는 역할
      * (JPA 구현체에 따라 단일 집계 결과가 한 번 더 감싸져 오는 경우를 흡수)
-     * JPA에서 List<Object[]> 형태의 결과를 기대하고 쿼리를 실행할 때, 
+     * JPA에서 List<Object[]> 형태의 결과를 기대하고 쿼리를 실행할 때,
      * 특정 환경이나 복잡한 JOIN이 포함된 집계 쿼리에서는 결과가 다음과 같이 반환되는 경우 있음.
      * 기대값: [10000, 5, 50000] (순서대로 환불액, 환불수, 매출액)
      * 실제 반환값: [[10000, 5, 50000]] (1차원 배열 안에 다시 배열이 들어있음)
-     * 이때 row[0]을 바로 숫자로 변환하려고 하면 ClassCastException이 발생 
+     * 이때 row[0]을 바로 숫자로 변환하려고 하면 ClassCastException이 발생
      * normalizeAggregateRow는 이를 감지하여 알맹이(nestedRow)만 쏙 빼내 줌
      */
     private Object[] normalizeAggregateRow(Object[] row) {
@@ -938,7 +962,7 @@ public class ConcertService {
             pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {
             });
         } catch (Exception e) {
-            throw new RuntimeException("가격 정책 파싱 실패");
+            throw new RuntimeException("가격 정책 데이터 파싱 실패: " + e.getMessage());
         }
 
         createSeats(s, seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId()), pm);
@@ -961,7 +985,7 @@ public class ConcertService {
             pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {
             });
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("가격 정책 데이터 파싱 실패: " + e.getMessage());
         }
 
         List<SeatDefinition> defs = seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId());
@@ -980,13 +1004,67 @@ public class ConcertService {
             }
             s.replaceDetailImages(urls);
         }
+
+        // 예매자들에게 회차 정보 변경 알림 발송
+        try {
+            List<Ordering> orders = orderRepository.findByScheduleId(id);
+            Set<Long> memberIds = orders.stream()
+                    .filter(o -> o.getStatus() == OrderStatus.PAID)
+                    .map(o -> o.getMember().getId())
+                    .collect(Collectors.toSet());
+
+            for (Long memberId : memberIds) {
+                sseAlarmService.sendConcertNotification(
+                        memberId,
+                        "SCHEDULE_UPDATED",
+                        String.format("예매하신 공연 '%s'의 회차 정보(일시 등)가 변경되었습니다.", s.getConcert().getTitle()),
+                        "/mypage/orders" // 주문 목록으로 이동
+                );
+            }
+        } catch (Exception e) {
+            log.error("Failed to send schedule update SSE notification", e);
+        }
+
         return toResponseDto(s);
     }
 
     // 회차 삭제
     public void deleteSchedule(Long id) {
-        if (seatRepository.existsByScheduleIdAndSeatStatus(id, SeatStatus.SOLD)) throw new RuntimeException("판매됨");
+        if (seatRepository.existsByScheduleIdAndSeatStatus(id, SeatStatus.SOLD))
+            throw new RuntimeException("이미 판매된 좌석이 있어 삭제할 수 없습니다.");
+
+        ConcertSchedule s = scheduleRepository.findById(id).orElse(null);
+        if (s == null) return;
+
+        // 삭제 전 예매자 정보 수집
+        List<Long> memberIds = new ArrayList<>();
+        try {
+            List<Ordering> orders = orderRepository.findByScheduleId(id);
+            memberIds = orders.stream()
+                    .filter(o -> o.getStatus() == OrderStatus.PAID)
+                    .map(o -> o.getMember().getId())
+                    .distinct()
+                    .collect(Collectors.toList());
+        } catch (Exception e) {
+            log.error("Failed to collect member ids for schedule deletion notification", e);
+        }
+
+        String concertTitle = s.getConcert().getTitle();
         scheduleRepository.deleteById(id);
+
+        // 예매자들에게 회차 취소 알림 발송
+        for (Long memberId : memberIds) {
+            try {
+                sseAlarmService.sendConcertNotification(
+                        memberId,
+                        "SCHEDULE_CANCELED",
+                        String.format("예매하신 공연 '%s'의 특정 회차가 취소되었습니다. 환불 절차를 확인해 주세요.", concertTitle),
+                        "/mypage/orders"
+                );
+            } catch (Exception e) {
+                log.error("Failed to send schedule cancellation SSE", e);
+            }
+        }
     }
 
     // 회차별 통계
@@ -1120,7 +1198,7 @@ public class ConcertService {
         try {
             s3Client.putObject(PutObjectRequest.builder().bucket(bucket).key(fn).contentType(img.getContentType()).build(), RequestBody.fromBytes(img.getBytes()));
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("이미지 업로드 중 오류가 발생했습니다. (Schedule ID: " + id + ")", e);
         }
         return s3Client.utilities().getUrl(b -> b.bucket(bucket).key(fn)).toExternalForm();
     }
@@ -1130,7 +1208,7 @@ public class ConcertService {
         try {
             s3Client.putObject(PutObjectRequest.builder().bucket(bucket).key(fn).contentType(img.getContentType()).build(), RequestBody.fromBytes(img.getBytes()));
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("이미지 업로드 중 오류가 발생했습니다. (Concert ID: " + id + ")", e);
         }
         return s3Client.utilities().getUrl(b -> b.bucket(bucket).key(fn)).toExternalForm();
     }
@@ -1164,6 +1242,6 @@ public class ConcertService {
     // 스케줄 중복 확인 메서드
     private void validateScheduleOverlap(Long mid, LocalDateTime pt, Long ex) {
         if (scheduleRepository.existsSchedules(mid, pt.toLocalDate().atStartOfDay(), pt.toLocalDate().atTime(LocalTime.MAX), ex))
-            throw new RuntimeException("중복");
+            throw new RuntimeException("이미 동일한 시간대에 공연 일정이 존재합니다.");
     }
 }

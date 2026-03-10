@@ -4,6 +4,7 @@ import com.beyond.ticketing.concert.service.UserConcertService;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.*;
+import com.beyond.ticketing.concert.dtos.ConcertOrganizerListDto;
 import com.beyond.ticketing.member.dtos.Inicis.InicisResDto;
 import com.beyond.ticketing.member.dtos.Inicis.ProfileDto;
 import com.beyond.ticketing.member.dtos.SNSLogin.*;
@@ -189,5 +190,13 @@ public class MemberController {
             @AuthenticationPrincipal String email,
             @PageableDefault(size = 10) Pageable pageable) {
         return ResponseEntity.ok(userConcertService.getReviewableOrders(email, pageable));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/admin/users/{id}/concerts")
+    public ResponseEntity<Page<ConcertOrganizerListDto>> getMemberConcerts(
+            @PathVariable Long id,
+            @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(memberService.getConcertsByMember(id, pageable));
     }
 }
