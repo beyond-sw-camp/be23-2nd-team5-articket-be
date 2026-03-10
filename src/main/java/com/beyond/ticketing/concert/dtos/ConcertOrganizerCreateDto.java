@@ -31,6 +31,8 @@ public class ConcertOrganizerCreateDto {
     private Long seatMapId;
 
     private MultipartFile thumImg;
+    
+    @Setter
     private String thumImgUrl;
 
     public Concert toEntity(Member member, SeatMap seatMap){
