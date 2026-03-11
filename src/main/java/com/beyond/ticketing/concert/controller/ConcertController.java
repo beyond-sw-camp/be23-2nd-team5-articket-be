@@ -292,6 +292,23 @@ public class ConcertController {
         return ResponseEntity.ok(concertService.getSeatInsightScheduleOptions(principal));
     }
 
+    @GetMapping("/organizer/dashboard/seat-map-insights")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<OrganizerSeatMapInsightDto> getOrganizerSeatMapInsights(
+            @AuthenticationPrincipal String principal,
+            @RequestParam(required = false) Long concertId,
+            @RequestParam(required = false) Long scheduleId,
+            @RequestParam(required = false) Long orderId
+    ) {
+        OrganizerSeatMapSearchDto searchDto = OrganizerSeatMapSearchDto.builder()
+                .concertId(concertId)
+                .scheduleId(scheduleId)
+                .orderId(orderId)
+                .build();
+
+        return ResponseEntity.ok(concertService.getOrganizerSeatMapInsights(principal, searchDto));
+    }
+
     /**
      * 주최자 정산/리포트 화면용 집계 API
      */
