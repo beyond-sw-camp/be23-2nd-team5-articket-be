@@ -56,4 +56,11 @@ public class Ordering extends BaseTimeEntity {
         if (orderList == null || orderList.isEmpty()) return null;
         return orderList.get(0).getSeat().getSchedule().getConcert().getId();
     }
+
+    public Long getScheduleId() {
+        // 주문 상세가 비어 있는 경우 null 반환
+        if (orderList == null || orderList.isEmpty()) return null;
+        // 주문에 포함된 첫 좌석의 회차 ID를 사용
+        return orderList.get(0).getSeat().getSchedule().getId();
+    }
 }
