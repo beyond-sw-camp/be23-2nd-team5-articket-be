@@ -18,4 +18,6 @@ public class OrderSeatDetailDto {
     private Long version;
     private String seatDefName;
     private SeatStatus status;
+    private String ticketNumber;
+    private String qrCodeUrl;
 }
