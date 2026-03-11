@@ -33,6 +33,10 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
         return findBySeatMapVenueIdAndStatus(venueId, ConcertStatus.AVAILABLE, pageable);
     }
 
+    // 어드민용: 상태 관계없이 공연장의 모든 공연 조회
+    @EntityGraph(attributePaths = {"seatMap", "seatMap.venue"})
+    Page<Concert> findBySeatMapVenueId(Long venueId, Pageable pageable);
+
     @EntityGraph(attributePaths = {"seatMap", "seatMap.venue"})
     Page<Concert> findByStatus(ConcertStatus status, Pageable pageable);
 
