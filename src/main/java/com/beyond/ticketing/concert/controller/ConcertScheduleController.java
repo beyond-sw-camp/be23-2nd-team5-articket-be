@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+
 import java.util.List;
 
 @RestController
@@ -39,9 +42,16 @@ public class ConcertScheduleController {
 
     // 좌석 상태 조회
     @GetMapping("/{scheduleId}/seats")
-    public ResponseEntity<List<SeatResDto>> getSeatsForBooking(@PathVariable Long scheduleId) {
+    public ResponseEntity<List<SeatResDto>> getSeatsForBooking(
+            Authentication authentication,
+            @PathVariable Long scheduleId
+    ) {
+        // AnonymousAuthenticationToken(비로그인)이면 null로 처리
+        String email = (authentication == null || authentication instanceof AnonymousAuthenticationToken)
+                ? null
+                : (String) authentication.getPrincipal();
 
-        List<SeatResDto> seats = concertScheduleService.findSeatsBySchedule(scheduleId);
+        List<SeatResDto> seats = concertScheduleService.findSeatsBySchedule(scheduleId, email);
 
         return ResponseEntity.ok(seats);
     }

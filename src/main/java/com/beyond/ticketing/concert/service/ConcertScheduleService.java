@@ -17,7 +17,12 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.beyond.ticketing.member.domain.Member;
+import com.beyond.ticketing.member.repository.MemberRepository;
+import org.springframework.security.authorization.AuthorizationDeniedException;
+
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,12 +34,14 @@ public class ConcertScheduleService {
     private final ConcertScheduleRepository concertScheduleRepository;
     private final SeatRepository seatRepository;
     private final StringRedisTemplate stringRedisTemplate;
+    private final MemberRepository memberRepository;
 
     @Autowired
-    public ConcertScheduleService(ConcertScheduleRepository concertScheduleRepository, SeatRepository seatRepository, StringRedisTemplate stringRedisTemplate) {
+    public ConcertScheduleService(ConcertScheduleRepository concertScheduleRepository, SeatRepository seatRepository, StringRedisTemplate stringRedisTemplate, MemberRepository memberRepository) {
         this.concertScheduleRepository = concertScheduleRepository;
         this.seatRepository = seatRepository;
         this.stringRedisTemplate = stringRedisTemplate;
+        this.memberRepository = memberRepository;
     }
 
     /* ******************* COMMON ******************* */
@@ -112,16 +119,36 @@ public class ConcertScheduleService {
 
     // 좌석 상태 조회
     @Transactional(readOnly = true)
-    public List<SeatResDto> findSeatsBySchedule(Long scheduleId) {
+    public List<SeatResDto> findSeatsBySchedule(Long scheduleId, String email) {
 
         // 1. 스케줄 존재 여부 확인
-        concertScheduleRepository.findById(scheduleId)
+        ConcertSchedule schedule = concertScheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 공연 날짜입니다 "));
 
-        // 2. 해당 스케줄의 모든 좌석을 N+1 없이 한 번에 조회
+        // 2. 연령 제한 확인
+        Concert concert = schedule.getConcert();
+        int ageLimit = concert.getAgeLimit();
+        if (ageLimit > 0) {
+            if (email == null) {
+                throw new AuthorizationDeniedException("연령 제한이 있는 공연입니다. 로그인 후 이용해 주세요.", () -> false);
+            }
+            Member member = memberRepository.findByEmail(email)
+                    .orElseThrow(() -> new IllegalArgumentException("사용자 정보를 찾을 수 없습니다."));
+
+            if (member.getAgeVerifiedAt() == null) {
+                throw new AuthorizationDeniedException("연령 인증이 되지 않은 사용자입니다.", () -> false);
+            }
+
+            int userAge = Period.between(member.getAgeVerifiedAt(), LocalDate.now()).getYears();
+            if (userAge < ageLimit) {
+                throw new AuthorizationDeniedException("관람 가능한 연령이 아닙니다. (공연 연령 제한: " + ageLimit + "세)", () -> false);
+            }
+        }
+
+        // 3. 해당 스케줄의 모든 좌석을 N+1 없이 한 번에 조회
         List<Seat> seats = seatRepository.findByScheduleIdWithDetails(scheduleId);
 
-        // 3. DTO로 변환 + Redis 선점 상태 오버라이드
+        // 4. DTO로 변환 + Redis 선점 상태 오버라이드
         return seats.stream()
                 .map(seat -> {
                     SeatResDto dto = SeatResDto.fromEntity(seat);

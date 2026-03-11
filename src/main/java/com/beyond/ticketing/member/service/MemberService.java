@@ -3,6 +3,7 @@ import com.beyond.ticketing.common.service.SseAlarmService;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.OrganizerStatus;
 import com.beyond.ticketing.member.domain.Role;
+import com.beyond.ticketing.member.domain.DuplicateSocialEmailException;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.concert.domain.ConcertCategory;
 import com.beyond.ticketing.concert.domain.UserConcert;
@@ -90,14 +91,28 @@ public class MemberService {
     }
 
     public Member createOauth(String socialId, String email, SocialType socialType) {
-        Member member = Member.builder()
+        //구글, 카카오로그인시 이메일이 중복될 수 있으므로 에러처리
+        Optional<Member> member = memberRepository.findByEmail(email);
+        if(member.isPresent()&& member.get().getSocialType()!=null){
+            if(member.get().getSocialType().equals(SocialType.GOOGLEKAKAO)) {
+                return member.get();// 이미 통합된 계정 → 로그인 허용
+            }
+            else {
+                // 충돌 → 에러
+                throw new DuplicateSocialEmailException("다른 소셜로그인에 중복된 이메일이 있습니다. 로그인 후 통합로그인으로 전환하시겠습니까?");
+            }
+        }
+        //회원가입
+        Member createdMember = Member.builder()
                 .email(email)
                 .socialType(socialType)
                 .socialId(socialId)
                 .build();
-        memberRepository.save(member);
-        return member;
+        memberRepository.save(createdMember);
+        return createdMember;
     }
+
+
     @Transactional(readOnly=true)
     public Page<MemberDetailDto> findAll(Pageable pageable, MemberDetailDto searchDto) {
         Specification<Member> specification = new Specification<Member>() {
@@ -326,5 +341,11 @@ public class MemberService {
                 .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         return concertRepository.findByMember(member, pageable)
                 .map(ConcertOrganizerListDto::from);
+    }
+    public Member mergeSocial(String email) {
+        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("회원이 없습니다."));
+        member.updateSocialType(SocialType.GOOGLEKAKAO);
+        memberRepository.save(member);
+        return member;
     }
 }

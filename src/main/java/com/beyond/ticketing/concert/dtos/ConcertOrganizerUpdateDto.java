@@ -32,6 +32,8 @@ public class ConcertOrganizerUpdateDto {
     private Long seatMapId;
 
     private MultipartFile newThumImg;
+    
+    @Setter
     private String thumImgUrl;
 
     public Concert toEntity(Concert existingConcert, SeatMap seatMap) {
