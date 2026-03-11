@@ -33,6 +33,15 @@ public class UserConcertController {
         return ResponseEntity.ok(Map.of("isLiked", isLiked));
     }
 
+    // 내가 좋아요한 공연 목록 조회
+    @GetMapping("/likes")
+    public ResponseEntity<Page<LikedConcertResDto>> getLikedConcerts(
+            @AuthenticationPrincipal String email,
+            @PageableDefault(size = 20) Pageable pageable) {
+        Page<LikedConcertResDto> response = userConcertService.getLikedConcerts(email, pageable);
+        return ResponseEntity.ok(response);
+    }
+
     // 2. 평점+후기 작성 (관람완료)
     @PutMapping("/{concertId}/review")
     public ResponseEntity<Map<String, Object>> updateReview(

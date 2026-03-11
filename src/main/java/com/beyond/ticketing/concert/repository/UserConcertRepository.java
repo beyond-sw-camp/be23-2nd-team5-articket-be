@@ -33,6 +33,10 @@ public interface UserConcertRepository extends JpaRepository<UserConcert, Long> 
     @Query("SELECT uc FROM UserConcert uc JOIN FETCH uc.concert WHERE uc.member = :member AND uc.isLiked = true")
     List<UserConcert> findByMemberAndIsLikedTrue(@Param("member") Member member);
 
+    @Query(value = "SELECT uc FROM UserConcert uc JOIN FETCH uc.concert WHERE uc.member = :member AND uc.isLiked = true",
+           countQuery = "SELECT COUNT(uc) FROM UserConcert uc WHERE uc.member = :member AND uc.isLiked = true")
+    Page<UserConcert> findByMemberAndIsLikedTrue(@Param("member") Member member, Pageable pageable);
+
     @Query("SELECT uc FROM UserConcert uc JOIN FETCH uc.concert WHERE uc.member = :member AND uc.reviewContent IS NOT NULL")
     List<UserConcert> findByMemberAndReviewContentIsNotNull(@Param("member") Member member);
 }
