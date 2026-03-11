@@ -41,6 +41,8 @@ import com.beyond.ticketing.concert.dtos.OrganizerSeatInsightOverviewDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSettlementReportDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSettlementRowDto;
 import com.beyond.ticketing.concert.dtos.OrganizerScheduleOptionDto;
+import com.beyond.ticketing.payment.domain.OrderDetail;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -1161,11 +1163,26 @@ public class ConcertService {
     }
 
     private OrderDto toOrderDto(Ordering o) {
-        List<OrderSeatDetailDto> sd = o.getOrderList().stream().map(od -> OrderSeatDetailDto.builder().id(od.getSeat().getId()).price(od.getSeat().getPrice()).seatDefName(od.getSeat().getSeatDefinition().getSeatSection().getName() + od.getSeat().getSeatDefinition().getRowNo() + od.getSeat().getSeatDefinition().getSeatNo()).version(od.getSeat().getVersion()).build()).collect(Collectors.toList());
+        List<OrderSeatDetailDto> sd = o.getOrderList().stream()
+                .map(od -> OrderSeatDetailDto.builder()
+                        .id(od.getSeat().getId())
+                        .price(od.getSeat().getPrice())
+                        .seatDefName(
+                                od.getSeat().getSeatDefinition().getSeatSection().getName()
+                                        + od.getSeat().getSeatDefinition().getRowNo()
+                                        + od.getSeat().getSeatDefinition().getSeatNo()
+                        )
+                        .version(od.getSeat().getVersion())
+                        .build())
+                .collect(Collectors.toList());
+
         return OrderDto.builder()
                 .id(o.getId())
                 .createdAt(o.getCreated_time() != null ? o.getCreated_time().toString() : null)
                 .concertId(o.getConcertId())
+                // 회차 ID
+                // 주문 상세 → 좌석맵 보기 / 리포트 상세 → 좌석맵 보기 연결에 사용
+                .scheduleId(o.getScheduleId())
                 .scheduleDate(o.getScheduleDate())
                 .concertName(o.getConcertName())
                 .amount(o.getAmount())
@@ -1243,5 +1260,150 @@ public class ConcertService {
     private void validateScheduleOverlap(Long mid, LocalDateTime pt, Long ex) {
         if (scheduleRepository.existsSchedules(mid, pt.toLocalDate().atStartOfDay(), pt.toLocalDate().atTime(LocalTime.MAX), ex))
             throw new RuntimeException("이미 동일한 시간대에 공연 일정이 존재합니다.");
+    }
+
+    // 주최자 좌석 인사이트 화면, 회차별 좌석 상태와 좌석맵 배치 정보를 구성해 반환
+    @Transactional(readOnly = true)
+    public OrganizerSeatMapInsightDto getOrganizerSeatMapInsights(String principal, OrganizerSeatMapSearchDto searchDto) {
+        // 좌석맵 인사이트는 회차 기준으로만 의미가 있으므로 scheduleId 필수
+        if (searchDto.getScheduleId() == null) {
+            throw new IllegalArgumentException("scheduleId는 필수입니다.");
+        }
+
+        // 회차 좌석 전체 조회
+        // seatDefinition, section, schedule, concert, seatMap 정보를 함께 써야 함
+        List<Seat> seats = seatRepository.findByScheduleIdWithDetails(searchDto.getScheduleId());
+        if (seats.isEmpty()) {
+            throw new EntityNotFoundException("좌석 정보가 없습니다.");
+        }
+
+        ConcertSchedule schedule = seats.get(0).getSchedule();
+        Concert concert = schedule.getConcert();
+        SeatMap seatMap = concert.getSeatMap();
+
+        // 첫 좌석을 기준으로 주최자 본인 공연인지 검증
+        String organizerEmail = seats.get(0).getSchedule().getConcert().getMember().getEmail();
+        if (!principal.equals(organizerEmail)) {
+            throw new AccessDeniedException("해당 공연에 접근할 수 없습니다.");
+        }
+
+        // 취소 좌석 / 강조 좌석 저장용 집합
+        Set<Long> canceledSeatIds = new HashSet<>();
+        Set<Long> highlightSeatIds = new HashSet<>();
+
+        // 해당 회차의 주문 목록 전체 조회
+        List<Ordering> orders = orderRepository.findByScheduleId(searchDto.getScheduleId());
+
+        for (Ordering order : orders) {
+            for (OrderDetail od : order.getOrderList()) {
+                Long seatId = od.getSeat().getId();
+
+                // - REFUNDED = 부분 환불
+                // - CANCELED = 전체 취소
+                // 둘 다 좌석맵에서는 취소 좌석 색상으로 표기
+                if (order.getStatus() == OrderStatus.CANCELED || order.getStatus() == OrderStatus.REFUNDED) {
+                    canceledSeatIds.add(seatId);
+                }
+
+                // 특정 주문 강조 조회라면 해당 주문 좌석을 highlighted 처리
+                if (searchDto.getOrderId() != null && order.getId().equals(searchDto.getOrderId())) {
+                    highlightSeatIds.add(seatId);
+                }
+            }
+        }
+
+        // 좌석 내부 배치 간격
+        // section 내부에서 row/seat 기준으로 상대 좌표 계산
+        final double seatGap = 6.0;
+        final double seatSize = 18.0;
+
+        // 좌석맵용 좌석 DTO 변환
+        List<OrganizerSeatMapSeatDto> seatDtos = seats.stream()
+                .map(seat -> {
+                    SeatDefinition def = seat.getSeatDefinition();
+                    SeatSection section = def.getSeatSection();
+
+                    // 좌석은 section 내부 상대 좌표만 계산
+                    // 실제 회전/이동은 프론트에서 section 단위 그룹으로 처리
+                    double relativeX = (def.getSeatNo() - 1) * (seatSize + seatGap);
+                    double relativeY = (def.getRowNo() - 1) * (seatSize + seatGap);
+
+
+                    /**
+                     * 좌석 상태는 "현재 최종 상태"를 우선해서 판단
+                     * 예:
+                     * 과거에 취소된 적이 있어도 지금 다시 팔렸으면 SOLD
+                     * 현재 AVAILABLE 이고 취소 이력이 있으면 CANCELED
+                     */
+                    String status = "AVAILABLE";
+
+                    if (seat.getSeatStatus() == SeatStatus.SOLD) {
+                        // 현재 실제 좌석 상태가 판매 완료면 최우선으로 SOLD 처리
+                        status = "SOLD";
+                    } else if (canceledSeatIds.contains(seat.getId())) {
+                        // 현재는 비어 있지만 취소/환불 이력이 잡힌 좌석이면 CANCELED 처리
+                        status = "CANCELED";
+                    }
+
+
+                    return OrganizerSeatMapSeatDto.builder()
+                            .seatId(seat.getId())
+                            .seatDefinitionId(def.getId())
+                            .seatDefName(section.getName() + def.getRowNo() + "-" + def.getSeatNo())
+                            .sectionName(section.getName())
+                            .rowNo(def.getRowNo())
+                            .seatNo(def.getSeatNo())
+
+                            // section 그룹 위치
+                            .sectionX(section.getXPos())
+                            .sectionY(section.getYPos())
+                            .sectionRotation(section.getRotation())
+
+                            // section 내부 상대 좌표
+                            .x(relativeX)
+                            .y(relativeY)
+
+                            .status(status)
+                            .highlighted(highlightSeatIds.contains(seat.getId()))
+                            .build();
+                })
+                .toList();
+
+        long totalSeatCount = seatDtos.size();
+        long soldSeatCount = seatDtos.stream().filter(s -> "SOLD".equals(s.getStatus())).count();
+        long canceledSeatCount = seatDtos.stream().filter(s -> "CANCELED".equals(s.getStatus())).count();
+        long availableSeatCount = totalSeatCount - soldSeatCount - canceledSeatCount;
+
+        double occupancyRate = totalSeatCount == 0 ? 0.0 : (soldSeatCount * 100.0) / totalSeatCount;
+
+        return OrganizerSeatMapInsightDto.builder()
+                .concertId(concert.getId())
+                .scheduleId(schedule.getId())
+                .concertTitle(concert.getTitle())
+                .scheduleLabel(schedule.getPlayTime().toString())
+
+                // 요약 카드용
+                .totalSeatCount(totalSeatCount)
+                .soldSeatCount(soldSeatCount)
+                .canceledSeatCount(canceledSeatCount)
+                .availableSeatCount(availableSeatCount)
+                .occupancyRate(occupancyRate)
+
+                // 주문 강조용
+                .highlightOrderId(searchDto.getOrderId())
+                .highlightSeatIds(new ArrayList<>(highlightSeatIds))
+
+                // 단일 stage 정보
+                .stageX(seatMap != null ? seatMap.getStageX() : 0.0)
+                .stageY(seatMap != null ? seatMap.getStageY() : 0.0)
+                .stageWidth(seatMap != null ? seatMap.getStageWidth() : 300.0)
+                .stageHeight(seatMap != null ? seatMap.getStageHeight() : 100.0)
+                .stageRotation(seatMap != null ? seatMap.getStageRotation() : 0.0)
+
+                // 다중 stage 정보
+                .stageListJson(seatMap != null ? seatMap.getStageListJson() : null)
+
+                .seats(seatDtos)
+                .build();
     }
 }
