@@ -1,6 +1,8 @@
 package com.beyond.ticketing.member.controller;
 import com.beyond.ticketing.common.auth.JwtTokenProvider;
 import com.beyond.ticketing.concert.service.UserConcertService;
+import com.beyond.ticketing.concert.service.RecommendationService;
+import com.beyond.ticketing.concert.dtos.InterestScheduleResDto;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.*;
@@ -36,14 +38,17 @@ public class MemberController {
     private final KakaoService kakaoService;
     private final InicisService inicisService;
     private final UserConcertService userConcertService;
+    private final RecommendationService recommendationService;
+
     @Autowired
-    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService, KakaoService kakaoService, InicisService inicisService, UserConcertService userConcertService) {
+    public MemberController(MemberService memberService, JwtTokenProvider jwtTokenProvider, GoogleService googleService, KakaoService kakaoService, InicisService inicisService, UserConcertService userConcertService, RecommendationService recommendationService) {
         this.memberService = memberService;
         this.jwtTokenProvider = jwtTokenProvider;
         this.googleService = googleService;
         this.kakaoService = kakaoService;
         this.inicisService = inicisService;
         this.userConcertService = userConcertService;
+        this.recommendationService = recommendationService;
     }
     //name, email, password, phonenumber를 json으로 받아와서 멤버생성후 id를 return
     @PostMapping("/member/create")
@@ -202,6 +207,13 @@ public class MemberController {
             @AuthenticationPrincipal String email,
             @PageableDefault(size = 10) Pageable pageable) {
         return ResponseEntity.ok(userConcertService.getReviewableOrders(email, pageable));
+    }
+
+    @GetMapping("/users/me/interests/schedules")
+    public ResponseEntity<Page<InterestScheduleResDto>> getInterestSchedules(
+            @AuthenticationPrincipal String email,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(recommendationService.getInterestSchedules(email, pageable));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
