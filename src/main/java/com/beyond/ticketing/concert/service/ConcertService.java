@@ -8,14 +8,14 @@ import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
+import com.beyond.ticketing.payment.domain.*;
+import com.beyond.ticketing.payment.repository.PaymentRepository;
 import com.beyond.ticketing.payment.repository.PaymentTransactionRepository;
 import com.beyond.ticketing.seat.domain.*;
 import com.beyond.ticketing.venue.domain.Venue;
 import com.beyond.ticketing.seat.repository.SeatDefinitionRepository;
 import com.beyond.ticketing.seat.repository.SeatMapRepository;
 import com.beyond.ticketing.seat.repository.SeatRepository;
-import com.beyond.ticketing.payment.domain.Ordering;
-import com.beyond.ticketing.payment.domain.OrderStatus;
 import com.beyond.ticketing.payment.dtos.*;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,7 +41,6 @@ import com.beyond.ticketing.concert.dtos.OrganizerSeatInsightOverviewDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSettlementReportDto;
 import com.beyond.ticketing.concert.dtos.OrganizerSettlementRowDto;
 import com.beyond.ticketing.concert.dtos.OrganizerScheduleOptionDto;
-import com.beyond.ticketing.payment.domain.OrderDetail;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.io.IOException;
@@ -61,6 +60,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.EnumSet;
+import java.util.Objects;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -81,9 +83,10 @@ public class ConcertService {
     private final com.beyond.ticketing.payment.repository.OrderRepository orderRepository;
     private final SseAlarmService sseAlarmService;
     private final PaymentTransactionRepository paymentTransactionRepository;
+    private final PaymentRepository paymentRepository;
 
     @Autowired
-    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository, SseAlarmService sseAlarmService, PaymentTransactionRepository paymentTransactionRepository) {
+    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository, SseAlarmService sseAlarmService, PaymentTransactionRepository paymentTransactionRepository, PaymentRepository paymentRepository) {
         this.concertRepository = concertRepository;
         this.memberRepository = memberRepository;
         this.seatMapRepository = seatMapRepository;
@@ -96,6 +99,7 @@ public class ConcertService {
         this.orderRepository = orderRepository;
         this.sseAlarmService = sseAlarmService;
         this.paymentTransactionRepository = paymentTransactionRepository;
+        this.paymentRepository = paymentRepository;
     }
 
     /* ******************* COMMON ******************* */
@@ -440,6 +444,7 @@ public class ConcertService {
     }
 
     // 주최자 대시보드 요약: KPI 카드 + TOP3 + 최근 7일 매출 그래프 데이터
+    // 공연 목록 정렬 파라미터를 안전하게 정리하는 메서드
     private Pageable sanitizeConcertPageable(Pageable pageable) {
         Set<String> allowedSortProperties = new HashSet<>();
         allowedSortProperties.add("id");
@@ -494,14 +499,17 @@ public class ConcertService {
                     long soldSeats = totalSeatCount - remainingSeatCount;
                     double bookingRate = totalSeatCount > 0 ? (soldSeats * 100.0 / totalSeatCount) : 0.0;
 
-                    String titleWithSchedule = playTime != null
-                            ? title + " (" + playTime.format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")) + ")"
-                            : title;
+//                    String titleWithSchedule = playTime != null
+//                            ? title + " (" + playTime.format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")) + ")"
+//                            : title;
+
+                    Concert concert = concertRepository.findById(concertId)
+                            .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
 
                     return OrganizerTopConcertDto.builder()
                             .scheduleId(scheduleId)
                             .concertId(concertId)
-                            .title(titleWithSchedule)
+                            .title(title)
                             .playTime(playTime)
                             .status(status)
                             .scheduleStatus(scheduleStatus)
@@ -509,6 +517,13 @@ public class ConcertService {
                             .remainingSeats(remainingSeatCount)
                             .totalSeats(totalSeatCount)
                             .bookingRate(bookingRate)
+                            .thumImgUrl(concert.getThumImgUrl())
+                            .venueName(
+                                    concert.getSeatMap() != null && concert.getSeatMap().getVenue() != null
+                                            ? concert.getSeatMap().getVenue().getName()
+                                            : null
+                            )
+                            .ageLimit(concert.getAgeLimit())
                             .build();
                 })
                 .collect(Collectors.toList());
@@ -1139,16 +1154,18 @@ public class ConcertService {
                 String trimmedKeyword = searchDto.getKeyword().trim();
                 List<Predicate> keywordPredicates = new ArrayList<>();
                 keywordPredicates.add(cb.like(cb.lower(concertJoin.get("title")), "%" + trimmedKeyword.toLowerCase() + "%"));
+
                 if (trimmedKeyword.chars().allMatch(Character::isDigit)) {
                     keywordPredicates.add(cb.equal(root.get("id"), Long.parseLong(trimmedKeyword)));
                 }
+
                 predicates.add(cb.or(keywordPredicates.toArray(new Predicate[0])));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        return orderRepository.findAll(spec, pageable).map(this::toOrderDto);
+        return orderRepository.findAll(spec, pageable).map(this::toOrderDtoForOrganizerReport);
     }
 
     @Transactional(readOnly = true)
@@ -1405,5 +1422,79 @@ public class ConcertService {
 
                 .seats(seatDtos)
                 .build();
+    }
+    /**
+     * 리포트 목록 전용 DTO 변환
+     * 성능 고려:
+     * 목록에서 필요한 값만 계산
+     * 취소/환불 시각은 payment -> transaction 로그에서 마지막 완료 이벤트 1개만 고름
+     * 좌석 상세(seatDetails)는 이 화면에서 굳이 필요 없으면 null 또는 최소화 가능
+     * 현재 다른 상세 화면과 DTO를 공유하므로 유지하되, 추후 전용 DTO 분리를 권장
+     */
+    private OrderDto toOrderDtoForOrganizerReport(Ordering o) {
+        List<OrderSeatDetailDto> sd = o.getOrderList().stream()
+                .map(od -> OrderSeatDetailDto.builder()
+                        .id(od.getSeat().getId())
+                        .price(od.getSeat().getPrice())
+                        .seatDefName(
+                                od.getSeat().getSeatDefinition().getSeatSection().getName()
+                                        + od.getSeat().getSeatDefinition().getRowNo()
+                                        + od.getSeat().getSeatDefinition().getSeatNo()
+                        )
+                        .version(od.getSeat().getVersion())
+                        .build())
+                .collect(Collectors.toList());
+
+        String processedAt = resolveProcessedAt(o);
+
+        return OrderDto.builder()
+                .id(o.getId())
+                .concertId(o.getConcertId())
+                .scheduleId(o.getScheduleId())
+                .memberId(o.getMember() != null ? o.getMember().getId() : null)
+                .memberName(o.getMember() != null ? o.getMember().getName() : null)
+                .amount(o.getAmount())
+                .seatDetails(sd)
+                .scheduleDate(o.getScheduleDate())
+                .concertName(o.getConcertName())
+                .venueName(o.getVenueName())
+                .status(o.getStatus())
+                .concertUrl(o.getConcertUrl())
+                .createdAt(o.getCreated_time() != null ? o.getCreated_time().toString() : null)
+                .processedAt(processedAt)
+                .build();
+    }
+
+    /**
+     * 취소/환불 처리 시각 계산.
+     * 규칙:
+     * PAID면 null
+     * CANCELED / REFUNDED면 마지막 환불 완료 이벤트 시각
+     * 성능 고려:
+     * 목록 렌더링용이라 모든 거래 로그를 가공하지 않고
+     * 필요한 타입만 필터링 후 max(created_time)만 구함.
+     */
+    private String resolveProcessedAt(Ordering order) {
+        if (order.getStatus() != OrderStatus.CANCELED && order.getStatus() != OrderStatus.REFUNDED) {
+            return null;
+        }
+
+        Payment payment = paymentRepository.findByOrder(order).orElse(null);
+        if (payment == null) {
+            return null;
+        }
+
+        Set<PaymentTransactionType> completedRefundTypes = EnumSet.of(
+                PaymentTransactionType.PARTIAL_REFUNDED,
+                PaymentTransactionType.REFUND_COMPLETED
+        );
+
+        Optional<LocalDateTime> latestProcessedAt = payment.getTransactions().stream()
+                .filter(tx -> completedRefundTypes.contains(tx.getTransactionType()))
+                .map(PaymentTransaction::getCreated_time)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
+
+        return latestProcessedAt.map(LocalDateTime::toString).orElse(null);
     }
 }
