@@ -112,6 +112,15 @@ public class UserConcertService {
     }
 
     @Transactional(readOnly = true)
+    public Page<LikedConcertResDto> getLikedConcerts(String email, Pageable pageable) {
+        Member member = memberRepository.findByEmail(email)
+                .orElseThrow(() -> new EntityNotFoundException("회원을 찾을 수 없습니다."));
+
+        return userConcertRepository.findByMemberAndIsLikedTrue(member, pageable)
+                .map(LikedConcertResDto::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
     public UserInteractionResDto getUserInteraction(String email, Long concertId) {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new EntityNotFoundException("회원을 찾을 수 없습니다."));

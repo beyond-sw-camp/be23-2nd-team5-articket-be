@@ -1,12 +1,12 @@
 package com.beyond.ticketing.concert.repository;
 
 import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.domain.ConcertCategory;
 import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.member.domain.Member;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import com.beyond.ticketing.concert.domain.ConcertCategory;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -67,5 +67,31 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
     Long getTotalBookingCount(@Param("start") LocalDateTime start,
                               @Param("end") LocalDateTime end,
                               @Param("category") ConcertCategory category);
+
+    /**
+     * 관심 아티스트의 공연 추천 - 공연 레벨 캐스팅(ConcertPerformer) 기준으로 조회.
+     * 회차별 중복 없이 공연 단위로 deduplicate된 결과를 반환.
+     */
+    @Query("SELECT DISTINCT c FROM Concert c " +
+           "WHERE c.id IN (SELECT cp.concert.id FROM ConcertPerformer cp WHERE cp.performer.id IN :performerIds) " +
+           "AND c.status IN :statuses")
+    Page<Concert> findByPerformerIdsViaMainCast(
+            @Param("performerIds") List<Long> performerIds,
+            @Param("statuses") List<ConcertStatus> statuses,
+            Pageable pageable
+    );
+
+    /**
+     * 나의 공연 비서 - 좋아요한 공연 OR 팔로우한 아티스트의 공연을 공연 단위로 조회.
+     * 같은 공연이 회차 수만큼 중복 노출되지 않도록 Concert 레벨에서 DISTINCT 처리.
+     */
+    @Query("SELECT DISTINCT c FROM Concert c " +
+           "WHERE c.id IN :concertIds " +
+           "OR c.id IN (SELECT cp.concert.id FROM ConcertPerformer cp WHERE cp.performer.id IN :performerIds)")
+    Page<Concert> findByLikedConcertIdsOrPerformerIds(
+            @Param("concertIds") List<Long> concertIds,
+            @Param("performerIds") List<Long> performerIds,
+            Pageable pageable
+    );
 
 }
