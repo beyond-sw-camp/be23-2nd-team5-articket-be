@@ -117,7 +117,6 @@ public class PaymentService {
             dtoList.add(dto);
         }
         Payment payment = paymentRepository.findByOrder(order).orElse(null);
-        System.out.println(payment);
         return OrderDto.builder()
                 .id(order.getId())
                 .scheduleDate(order.getScheduleDate())
