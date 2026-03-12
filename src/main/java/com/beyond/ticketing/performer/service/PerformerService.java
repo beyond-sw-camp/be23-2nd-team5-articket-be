@@ -1,6 +1,13 @@
 package com.beyond.ticketing.performer.service;
 
+import com.beyond.ticketing.concert.domain.Concert;
+import com.beyond.ticketing.concert.domain.ConcertPerformer;
 import com.beyond.ticketing.concert.domain.ConcertSchedule;
+import com.beyond.ticketing.concert.dtos.ConcertMainCastCreateDto;
+import com.beyond.ticketing.concert.dtos.ConcertMainCastResDto;
+import com.beyond.ticketing.concert.dtos.ConcertMainCastUpdateDto;
+import com.beyond.ticketing.concert.repository.ConcertPerformerRepository;
+import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
@@ -52,6 +59,8 @@ public class PerformerService {
     private final MemberPerformerRepository memberPerformerRepository;
     private final PerformerConcertScheduleRepository performerConcertScheduleRepository;
     private final ConcertScheduleRepository concertScheduleRepository;
+    private final ConcertRepository concertRepository;
+    private final ConcertPerformerRepository concertPerformerRepository;
     private final S3Client s3Client;
 
     @Autowired
@@ -59,12 +68,16 @@ public class PerformerService {
                             MemberPerformerRepository memberPerformerRepository,
                             PerformerConcertScheduleRepository performerConcertScheduleRepository,
                             ConcertScheduleRepository concertScheduleRepository,
+                            ConcertRepository concertRepository,
+                            ConcertPerformerRepository concertPerformerRepository,
                             S3Client s3Client) {
         this.memberRepository = memberRepository;
         this.performerRepository = performerRepository;
         this.memberPerformerRepository = memberPerformerRepository;
         this.performerConcertScheduleRepository = performerConcertScheduleRepository;
         this.concertScheduleRepository = concertScheduleRepository;
+        this.concertRepository = concertRepository;
+        this.concertPerformerRepository = concertPerformerRepository;
         this.s3Client = s3Client;
     }
 
@@ -150,29 +163,60 @@ public class PerformerService {
         return PerformerDetailDto.fromEntity(performer, likeCount, liked);
     }
 
-    // 특정 공연자가 출연하는 공연 목록 조회
+    /**
+     * 특정 아티스트가 출연하는 공연 목록 조회 - 공연 레벨 캐스팅(ConcertPerformer) 기준.
+     * 기존 회차(PerformerConcertSchedule) 기반에서 변경: 중복 없이 공연 단위로 반환.
+     */
     public List<PerformerConcertDto> findConcertsByPerformerId(Long performerId) {
-        List<PerformerConcertSchedule> pcsList = performerConcertScheduleRepository.findByPerformerId(performerId);
-        List<Long> scheduleIds = pcsList.stream()
-                .map(PerformerConcertSchedule::getConcertScheduleId)
-                .distinct()
-                .collect(Collectors.toList());
-
-        List<ConcertSchedule> schedules = concertScheduleRepository.findAllById(scheduleIds);
-
-        return schedules.stream()
-                .map(ConcertSchedule::getConcert)
-                .distinct()
-                .map(c -> PerformerConcertDto.builder()
-                        .id(c.getId())
-                        .title(c.getTitle())
-                        .thumbImgUrl(schedules.stream()
-                                .filter(s -> s.getConcert().getId().equals(c.getId()))
-                                .findFirst()
-                                .map(ConcertSchedule::getConcertThumbImgUrl)
-                                .orElse(null))
+        return concertPerformerRepository.findByPerformerId(performerId).stream()
+                .map(cp -> PerformerConcertDto.builder()
+                        .id(cp.getConcert().getId())
+                        .title(cp.getConcert().getTitle())
+                        .thumbImgUrl(cp.getConcert().getThumImgUrl())
                         .build())
                 .collect(Collectors.toList());
+    }
+
+    /* ─── 공연 레벨 메인 캐스트 (ConcertPerformer) ─────────────────────────── */
+
+    // 공연 메인 캐스트 전체 조회 - 공연 상세 페이지 아티스트 목록
+    public List<ConcertMainCastResDto> findMainCastByConcertId(Long concertId) {
+        return concertPerformerRepository.findByConcertId(concertId).stream()
+                .map(ConcertMainCastResDto::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    // 공연 메인 캐스트 추가 (주최자)
+    public Long addMainCast(Long concertId, ConcertMainCastCreateDto dto) {
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
+        Performer performer = performerRepository.findById(dto.getPerformerId())
+                .orElseThrow(() -> new EntityNotFoundException("아티스트를 찾을 수 없습니다."));
+
+        if (concertPerformerRepository.findByConcertIdAndPerformerId(concertId, dto.getPerformerId()).isPresent()) {
+            throw new IllegalStateException("이미 등록된 아티스트입니다.");
+        }
+
+        ConcertPerformer cp = ConcertPerformer.builder()
+                .concert(concert)
+                .performer(performer)
+                .roleName(dto.getRoleName())
+                .build();
+        return concertPerformerRepository.save(cp).getId();
+    }
+
+    // 공연 메인 캐스트 역할명 수정 (주최자)
+    public void updateMainCast(Long concertId, Long performerId, ConcertMainCastUpdateDto dto) {
+        ConcertPerformer cp = concertPerformerRepository.findByConcertIdAndPerformerId(concertId, performerId)
+                .orElseThrow(() -> new EntityNotFoundException("해당 아티스트 캐스팅 정보를 찾을 수 없습니다."));
+        cp.updateRoleName(dto.getRoleName());
+    }
+
+    // 공연 메인 캐스트 삭제 (주최자)
+    public void deleteMainCast(Long concertId, Long performerId) {
+        ConcertPerformer cp = concertPerformerRepository.findByConcertIdAndPerformerId(concertId, performerId)
+                .orElseThrow(() -> new EntityNotFoundException("해당 아티스트 캐스팅 정보를 찾을 수 없습니다."));
+        concertPerformerRepository.delete(cp);
     }
 
     // 특정 공연자의 회차별 출연 스케줄 조회

@@ -2,7 +2,7 @@ package com.beyond.ticketing.member.controller;
 import com.beyond.ticketing.common.auth.JwtTokenProvider;
 import com.beyond.ticketing.concert.service.UserConcertService;
 import com.beyond.ticketing.concert.service.RecommendationService;
-import com.beyond.ticketing.concert.dtos.InterestScheduleResDto;
+import com.beyond.ticketing.concert.dtos.InterestConcertResDto;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.domain.SocialType;
 import com.beyond.ticketing.member.dtos.*;
@@ -210,10 +210,10 @@ public class MemberController {
     }
 
     @GetMapping("/users/me/interests/schedules")
-    public ResponseEntity<Page<InterestScheduleResDto>> getInterestSchedules(
+    public ResponseEntity<Page<InterestConcertResDto>> getInterestSchedules(
             @AuthenticationPrincipal String email,
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(recommendationService.getInterestSchedules(email, pageable));
+        return ResponseEntity.ok(recommendationService.getInterestConcerts(email, pageable));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
