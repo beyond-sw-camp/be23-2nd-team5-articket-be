@@ -26,6 +26,11 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
     );
 
     @Query("SELECT cs FROM ConcertSchedule cs " +
+            "JOIN FETCH cs.concert c " +
+            "WHERE cs.id IN (SELECT pcs.concertScheduleId FROM PerformerConcertSchedule pcs WHERE pcs.performer.id IN :performerIds)")
+    Page<ConcertSchedule> findByPerformerIds(@Param("performerIds") List<Long> performerIds, Pageable pageable);
+
+    @Query("SELECT cs FROM ConcertSchedule cs " +
             "LEFT JOIN FETCH cs.concert c " +
             "WHERE c.id = :concertId " +
             "ORDER BY cs.playTime")

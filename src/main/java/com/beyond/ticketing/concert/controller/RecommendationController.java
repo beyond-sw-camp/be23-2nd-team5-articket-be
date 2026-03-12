@@ -1,6 +1,7 @@
 package com.beyond.ticketing.concert.controller;
 
 import com.beyond.ticketing.concert.dtos.RecommendationKeywordResDto;
+import com.beyond.ticketing.concert.dtos.RecommendationSectionResDto;
 import com.beyond.ticketing.concert.service.RecommendationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,12 @@ public class RecommendationController {
     @GetMapping("/keywords")
     public ResponseEntity<RecommendationKeywordResDto> getKeywords(@AuthenticationPrincipal String email) {
         RecommendationKeywordResDto response = recommendationService.getRecommendationKeywords(email);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/sections")
+    public ResponseEntity<RecommendationSectionResDto> getSections(@AuthenticationPrincipal String email) {
+        RecommendationSectionResDto response = recommendationService.getRecommendationSections(email);
         return ResponseEntity.ok(response);
     }
 }
