@@ -7,11 +7,14 @@ import com.beyond.ticketing.seat.domain.Seat;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
-@ToString
+@ToString(exclude = {"order", "member", "transactions"})
 @Builder
 public class Payment extends BaseTimeEntity {
     @Id
@@ -21,7 +24,7 @@ public class Payment extends BaseTimeEntity {
 
     /**
      * 실제 총 결제 금액
-     * = 좌석 원금 합계 + 예매 수수료 합계
+     * 좌석 원금 합계 + 예매 수수료 합계
      */
     private Long amount;
 
@@ -31,8 +34,6 @@ public class Payment extends BaseTimeEntity {
      */
     private Long bookingFeeAmount;
 
-
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "Ordering_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
     private Ordering order;
@@ -40,4 +41,14 @@ public class Payment extends BaseTimeEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
     private Member member;
+    
+    /**
+     * 환불/취소 완료 시각 조회용.
+     * 성능 주의:
+     * 목록 화면에서 lazy N+1이 커지면 fetch join 기반 전용 조회로 분리
+     * 일단 페이지 크기 20 기준이면 시작점으로는 감당 가능한 수준
+     */
+    @OneToMany(mappedBy = "payment", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<PaymentTransaction> transactions = new ArrayList<>();
 }

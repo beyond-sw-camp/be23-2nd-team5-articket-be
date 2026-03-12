@@ -24,4 +24,11 @@ public class OrganizerTopConcertDto {
     private Long remainingSeats;
     private Long totalSeats;
     private Double bookingRate;
+
+     // 썸네일 표시용.
+    private String thumImgUrl;
+
+    private String venueName;
+    // 0이면 전체관람가, 그 외에는 만 xx세 이상으로 표기
+    private Integer ageLimit;
 }

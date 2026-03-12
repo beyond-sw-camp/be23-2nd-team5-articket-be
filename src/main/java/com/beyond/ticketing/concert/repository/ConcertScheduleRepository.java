@@ -125,4 +125,32 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
             "AND sc.status = com.beyond.ticketing.concert.domain.ConcertScheduleStatus.OPEN " +
             "ORDER BY sc.playTime ASC")
     List<Object[]> findClosingSoonSchedulesByOrganizer(@Param("email") String email, Pageable pageable);
+
+    /**
+     * 주최자 기준 오픈 예정 공연 조회
+     * - READY 회차가 있는 공연만
+     * - 공연별 가장 빠른 READY 회차 시각을 대표값으로 사용
+     */
+    @Query("SELECT c.id, c.title, MIN(sc.playTime), COUNT(sc.id) " +
+            "FROM ConcertSchedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND sc.status = com.beyond.ticketing.concert.domain.ConcertScheduleStatus.READY " +
+            "GROUP BY c.id, c.title " +
+            "ORDER BY MIN(sc.playTime) ASC")
+    List<Object[]> findUpcomingConcertAlertsByOrganizer(@Param("email") String email, Pageable pageable);
+
+    /**
+     * 주최자 기준 마감 임박 공연 조회
+     * - OPEN 회차가 있는 공연만
+     * - 공연별 가장 빠른 OPEN 회차 시각을 대표값으로 사용
+     */
+    @Query("SELECT c.id, c.title, MIN(sc.playTime), COUNT(sc.id) " +
+            "FROM ConcertSchedule sc " +
+            "JOIN sc.concert c " +
+            "WHERE c.member.email = :email " +
+            "AND sc.status = com.beyond.ticketing.concert.domain.ConcertScheduleStatus.OPEN " +
+            "GROUP BY c.id, c.title " +
+            "ORDER BY MIN(sc.playTime) ASC")
+    List<Object[]> findClosingSoonConcertAlertsByOrganizer(@Param("email") String email, Pageable pageable);
 }
