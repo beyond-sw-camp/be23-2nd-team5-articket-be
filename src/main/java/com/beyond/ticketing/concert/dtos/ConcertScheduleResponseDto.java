@@ -23,4 +23,7 @@ public class ConcertScheduleResponseDto {
     private String concertThumbImgUrl;
     private List<String> concertDetailImgUrls;
     private Map<String, Long> availabilityByGrade;
+    private Long totalSeats;
+    private Long soldSeats;
+    private Integer occupancyRate;
 }

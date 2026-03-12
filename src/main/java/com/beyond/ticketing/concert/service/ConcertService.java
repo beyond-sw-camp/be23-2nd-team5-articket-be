@@ -1262,7 +1262,9 @@ public class ConcertService {
                         row -> (String) row[0],
                         row -> (Long) row[1]
                 ));
-
+        long total = seatRepository.countByScheduleId(s.getId());
+        long sold = seatRepository.countByScheduleIdAndSeatStatus(s.getId(), SeatStatus.SOLD);
+        int rate = total > 0 ? (int) Math.round(sold * 100.0/ total) :0;
         return ConcertScheduleResponseDto.builder()
                 .id(s.getId())
                 .playTime(s.getPlayTime())
@@ -1272,6 +1274,9 @@ public class ConcertService {
                 .concertThumbImgUrl(s.getConcertThumbImgUrl())
                 .concertDetailImgUrls(new ArrayList<>(s.getConcertDetailImgUrls()))
                 .availabilityByGrade(availabilityByGrade)
+                .totalSeats(total)
+                .soldSeats(sold)
+                .occupancyRate(rate)
                 .build();
     }
 
