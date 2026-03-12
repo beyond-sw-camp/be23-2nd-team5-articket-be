@@ -528,64 +528,78 @@ public class ConcertService {
                 })
                 .collect(Collectors.toList());
 
-        List<OrganizerScheduleAlertDto> upcomingSchedules = scheduleRepository
-                .findUpcomingSchedulesByOrganizer(principal, PageRequest.of(0, 5))
+        List<OrganizerConcertAlertDto> upcomingConcerts = scheduleRepository
+                .findUpcomingConcertAlertsByOrganizer(principal, PageRequest.of(0, 5))
                 .stream()
                 .map(row -> {
-                    Long scheduleId = ((Number) row[0]).longValue();
-                    Long concertId = ((Number) row[1]).longValue();
-                    String concertTitle = (String) row[2];
-                    LocalDateTime playTime = (LocalDateTime) row[3];
-                    ConcertScheduleStatus scheduleStatus = (ConcertScheduleStatus) row[4];
+                    Long concertId = ((Number) row[0]).longValue();
+                    String concertTitle = (String) row[1];
+                    LocalDateTime nextPlayTime = (LocalDateTime) row[2];
+                    Long scheduleCount = ((Number) row[3]).longValue();
 
-                    Long totalSeats = seatRepository.countByScheduleId(scheduleId);
-                    Long remainingSeats = seatRepository.countByScheduleIdAndSeatStatus(scheduleId, SeatStatus.AVAILABLE);
+                    Long totalSeats = seatRepository.countAllSeatsByConcertIdAndOrganizer(principal, concertId);
+                    Long remainingSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(
+                            principal,
+                            concertId,
+                            SeatStatus.AVAILABLE
+                    );
 
                     long totalSeatCount = totalSeats != null ? totalSeats : 0L;
                     long remainingSeatCount = remainingSeats != null ? remainingSeats : 0L;
                     long soldSeatCount = totalSeatCount - remainingSeatCount;
                     double bookingRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
 
-                    return OrganizerScheduleAlertDto.builder()
+                    Concert concert = concertRepository.findById(concertId)
+                            .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
+
+                    return OrganizerConcertAlertDto.builder()
                             .concertId(concertId)
-                            .scheduleId(scheduleId)
                             .concertTitle(concertTitle)
-                            .playTime(playTime)
-                            .scheduleStatus(scheduleStatus)
+                            .nextPlayTime(nextPlayTime)
+                            .scheduleCount(scheduleCount)
                             .totalSeats(totalSeatCount)
                             .remainingSeats(remainingSeatCount)
                             .bookingRate(bookingRate)
+                            .thumImgUrl(concert.getThumImgUrl())
+                            .ageLimit(concert.getAgeLimit())
                             .build();
                 })
                 .toList();
 
-        List<OrganizerScheduleAlertDto> closingSoonSchedules = scheduleRepository
-                .findClosingSoonSchedulesByOrganizer(principal, PageRequest.of(0, 5))
+        List<OrganizerConcertAlertDto> closingSoonConcerts = scheduleRepository
+                .findClosingSoonConcertAlertsByOrganizer(principal, PageRequest.of(0, 5))
                 .stream()
                 .map(row -> {
-                    Long scheduleId = ((Number) row[0]).longValue();
-                    Long concertId = ((Number) row[1]).longValue();
-                    String concertTitle = (String) row[2];
-                    LocalDateTime playTime = (LocalDateTime) row[3];
-                    ConcertScheduleStatus scheduleStatus = (ConcertScheduleStatus) row[4];
+                    Long concertId = ((Number) row[0]).longValue();
+                    String concertTitle = (String) row[1];
+                    LocalDateTime nextPlayTime = (LocalDateTime) row[2];
+                    Long scheduleCount = ((Number) row[3]).longValue();
 
-                    Long totalSeats = seatRepository.countByScheduleId(scheduleId);
-                    Long remainingSeats = seatRepository.countByScheduleIdAndSeatStatus(scheduleId, SeatStatus.AVAILABLE);
+                    Long totalSeats = seatRepository.countAllSeatsByConcertIdAndOrganizer(principal, concertId);
+                    Long remainingSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(
+                            principal,
+                            concertId,
+                            SeatStatus.AVAILABLE
+                    );
 
                     long totalSeatCount = totalSeats != null ? totalSeats : 0L;
                     long remainingSeatCount = remainingSeats != null ? remainingSeats : 0L;
                     long soldSeatCount = totalSeatCount - remainingSeatCount;
                     double bookingRate = totalSeatCount > 0 ? (soldSeatCount * 100.0 / totalSeatCount) : 0.0;
 
-                    return OrganizerScheduleAlertDto.builder()
+                    Concert concert = concertRepository.findById(concertId)
+                            .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
+
+                    return OrganizerConcertAlertDto.builder()
                             .concertId(concertId)
-                            .scheduleId(scheduleId)
                             .concertTitle(concertTitle)
-                            .playTime(playTime)
-                            .scheduleStatus(scheduleStatus)
+                            .nextPlayTime(nextPlayTime)
+                            .scheduleCount(scheduleCount)
                             .totalSeats(totalSeatCount)
                             .remainingSeats(remainingSeatCount)
                             .bookingRate(bookingRate)
+                            .thumImgUrl(concert.getThumImgUrl())
+                            .ageLimit(concert.getAgeLimit())
                             .build();
                 })
                 .toList();
@@ -619,8 +633,8 @@ public class ConcertService {
                 .todayOrderCount(todayOrderCount != null ? todayOrderCount : 0L)
                 .topConcerts(topConcerts)
                 .dailySalesLast7Days(dailySales)
-                .upcomingSchedules(upcomingSchedules)
-                .closingSoonSchedules(closingSoonSchedules)
+                .upcomingConcerts(upcomingConcerts)
+                .closingSoonConcerts(closingSoonConcerts)
                 .build();
     }
 
@@ -970,44 +984,116 @@ public class ConcertService {
 
     // concertId에 따른 회차 생성
     public ConcertScheduleResponseDto createSchedule(Long id, ConcertScheduleRequestDto dto) {
-        Concert c = concertRepository.findById(id).orElseThrow();
-        ConcertSchedule s = scheduleRepository.save(ConcertSchedule.builder().concert(c).playTime(dto.getPlayTime()).bookingStart(dto.getBookingStart()).bookingEnd(dto.getBookingEnd()).status(dto.getStatus() != null ? dto.getStatus() : ConcertScheduleStatus.DRAFT).build());
+        Concert c = concertRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
 
-        ConcertPolicy policy = concertPolicyRepository.findByConcertIdAndType(id, PolicyType.BASE_PRICE).orElseThrow(() -> new IllegalStateException("가격 정책 없음"));
+        /**
+         * DB 저장 전에 메모리 상에서 시간 비교만 수행
+         * 잘못된 회차는 save, 좌석 생성, 이미지 업로드까지 가지 않게 미리 차단
+         */
+        validateScheduleWindow(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd());
+
+        ConcertSchedule s = scheduleRepository.save(
+                ConcertSchedule.builder()
+                        .concert(c)
+                        .playTime(dto.getPlayTime())
+                        .bookingStart(dto.getBookingStart())
+                        .bookingEnd(dto.getBookingEnd())
+                        .status(dto.getStatus() != null ? dto.getStatus() : ConcertScheduleStatus.DRAFT)
+                        .build()
+        );
+
+        ConcertPolicy policy = concertPolicyRepository.findByConcertIdAndType(id, PolicyType.BASE_PRICE)
+                .orElseThrow(() -> new IllegalStateException("가격 정책 없음"));
+
         Map<String, Long> pm;
         try {
-            pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {
-            });
+            pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {});
         } catch (Exception e) {
             throw new RuntimeException("가격 정책 데이터 파싱 실패: " + e.getMessage());
         }
 
         createSeats(s, seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId()), pm);
+
         if (dto.getConcertDetailImgs() != null) {
             for (MultipartFile img : dto.getConcertDetailImgs()) {
-                if (!img.isEmpty()) s.addDetailImageUrl(uploadS3Image(s.getId(), img, "detail"));
+                if (!img.isEmpty()) {
+                    s.addDetailImageUrl(uploadS3Image(s.getId(), img, "detail"));
+                }
             }
         }
+
         return toResponseDto(s);
     }
 
     // 여러 날짜 일괄 회차 생성
     public List<ConcertScheduleResponseDto> createBulkSchedules(Long id, BulkScheduleCreateDto dto) {
-        Concert c = concertRepository.findById(id).orElseThrow();
-        List<ConcertSchedule> saved = scheduleRepository.saveAll(dto.getPlayTimes().stream().map(pt -> ConcertSchedule.builder().concert(c).playTime(pt).bookingStart(dto.getBookingStart()).bookingEnd(dto.getBookingEnd()).status(dto.getStatus() != null ? dto.getStatus() : ConcertScheduleStatus.DRAFT).build()).collect(Collectors.toList()));
+        Concert c = concertRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
 
-        ConcertPolicy policy = concertPolicyRepository.findByConcertIdAndType(id, PolicyType.BASE_PRICE).orElseThrow();
+        /**
+         * saveAll 전에 각 회차 시간을 먼저 검증
+         */
+        List<ConcertSchedule> schedulesToSave = dto.getPlayTimes().stream()
+                .map(pt -> {
+                    validateScheduleWindow(pt, dto.getBookingStart(), dto.getBookingEnd());
+
+                    return ConcertSchedule.builder()
+                            .concert(c)
+                            .playTime(pt)
+                            .bookingStart(dto.getBookingStart())
+                            .bookingEnd(dto.getBookingEnd())
+                            .status(dto.getStatus() != null ? dto.getStatus() : ConcertScheduleStatus.DRAFT)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        List<ConcertSchedule> saved = scheduleRepository.saveAll(schedulesToSave);
+
+        ConcertPolicy policy = concertPolicyRepository.findByConcertIdAndType(id, PolicyType.BASE_PRICE)
+                .orElseThrow(() -> new IllegalStateException("가격 정책 없음"));
+
         Map<String, Long> pm;
         try {
-            pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {
-            });
+            pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {});
         } catch (Exception e) {
             throw new RuntimeException("가격 정책 데이터 파싱 실패: " + e.getMessage());
         }
 
+        /**
+         * seatDefinition은 회차마다 다시 조회하지 않고 한 번만 조회해서 재사용
+         */
         List<SeatDefinition> defs = seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId());
-        for (ConcertSchedule s : saved) createSeats(s, defs, pm);
+        for (ConcertSchedule s : saved) {
+            createSeats(s, defs, pm);
+        }
+
         return saved.stream().map(this::toResponseDto).collect(Collectors.toList());
+    }
+
+    /**
+     * 회차 시간 순서 검증
+     * - 예매 오픈 시각 < 예매 마감 시각
+     * - 예매 마감 시각 < 공연 시작 시각
+     */
+    private void validateScheduleWindow(LocalDateTime playTime,
+                                        LocalDateTime bookingStart,
+                                        LocalDateTime bookingEnd) {
+        if (playTime == null) {
+            throw new IllegalArgumentException("공연 시작 시간이 비어 있습니다.");
+        }
+        if (bookingStart == null) {
+            throw new IllegalArgumentException("예매 오픈 시각이 비어 있습니다.");
+        }
+        if (bookingEnd == null) {
+            throw new IllegalArgumentException("예매 마감 시각이 비어 있습니다.");
+        }
+        if (!bookingStart.isBefore(bookingEnd)) {
+            throw new IllegalArgumentException("예매 오픈 시각은 예매 마감 시각보다 빨라야 합니다.");
+        }
+        if (!bookingEnd.isBefore(playTime)) {
+            throw new IllegalArgumentException("예매 마감 시각은 공연 시작 시간보다 빨라야 합니다.");
+        }
     }
 
     // 회차 수정 - 중복 검증 추가 및 완성

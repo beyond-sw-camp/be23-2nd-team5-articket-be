@@ -19,9 +19,13 @@ public class OrganizerDashboardOverviewDto {
     private List<OrganizerTopConcertDto> topConcerts;
     private List<OrganizerDailySalesDto> dailySalesLast7Days;
 
-    // 예매 오픈 전 회차 목록
-    private List<OrganizerScheduleAlertDto> upcomingSchedules;
+    /**
+     * 공연 단위 오픈 예정 공연
+     */
+    private List<OrganizerConcertAlertDto> upcomingConcerts;
 
-    //예매 마감이 임박한 회차 목록
-    private List<OrganizerScheduleAlertDto> closingSoonSchedules;
+    /**
+     * 공연 단위 마감 임박 공연
+     */
+    private List<OrganizerConcertAlertDto> closingSoonConcerts;
 }
