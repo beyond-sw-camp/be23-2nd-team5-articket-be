@@ -9,7 +9,7 @@ import lombok.*;
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
-@ToString
+@ToString(exclude = "payment")
 @Builder
 // 한 결제건에 대해 발생한 금액 이벤트를 누적 저장하는 엔티티
 public class PaymentTransaction extends BaseTimeEntity {
