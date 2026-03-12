@@ -21,6 +21,7 @@ public class ConcertDetailDto {
     private String thumImgUrl;
     private VenueDto venue;
     private String priceRange;
+    private LocalDateTime ticketingOpenAt;
     private LocalDateTime scheduleStartDate;
     private LocalDateTime scheduleEndDate;
     private Integer durationMinutes;
