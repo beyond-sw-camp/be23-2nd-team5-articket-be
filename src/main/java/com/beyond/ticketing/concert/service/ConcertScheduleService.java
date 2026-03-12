@@ -23,9 +23,7 @@ import org.springframework.security.authorization.AuthorizationDeniedException;
 
 import java.time.LocalDate;
 import java.time.Period;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -144,24 +142,34 @@ public class ConcertScheduleService {
                 throw new AuthorizationDeniedException("관람 가능한 연령이 아닙니다. (공연 연령 제한: " + ageLimit + "세)", () -> false);
             }
         }
-
+        
         // 3. 해당 스케줄의 모든 좌석을 N+1 없이 한 번에 조회
         List<Seat> seats = seatRepository.findByScheduleIdWithDetails(scheduleId);
+        // 4. DTO로 변환 + Redis 선점 상태 오버라이드 - 일괄조회
+        List<String> takenKeys = seats.stream()
+                .map(seat -> "seat:taken:" + seat.getId())
+                .toList();
 
-        // 4. DTO로 변환 + Redis 선점 상태 오버라이드
+        List<String> takenValues = stringRedisTemplate.opsForValue().multiGet(takenKeys);
+
+        Set<Long> heldSeatIds = new HashSet<>();
+        if (takenValues != null) {
+            for (int i = 0; i < takenValues.size(); i++) {
+                if (takenValues.get(i) != null) {
+                    heldSeatIds.add(seats.get(i).getId());
+                }
+            }
+        }
+        
         return seats.stream()
                 .map(seat -> {
                     SeatResDto dto = SeatResDto.fromEntity(seat);
-                    // DB 상태가 AVAILABLE이더라도 Redis에 선점 키가 있으면 HELD 처리
-                    if (dto.getStatus() == SeatStatus.AVAILABLE) {
-                        String takenKey = "seat:taken:" + seat.getId();
-                        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(takenKey))) {
-                            dto.setStatus(SeatStatus.HELD);
-                        }
+                    if (dto.getStatus() == SeatStatus.AVAILABLE && heldSeatIds.contains(seat.getId())) {
+                        dto.setStatus(SeatStatus.HELD);
                     }
                     return dto;
                 })
-                .collect(Collectors.toList());
+                .toList();
     }
 
     // 캘린더용: 공연의 날짜별 회차 목록 조회
