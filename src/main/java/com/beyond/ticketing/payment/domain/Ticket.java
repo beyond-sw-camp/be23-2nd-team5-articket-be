@@ -29,4 +29,8 @@ public class Ticket {
     @ManyToOne
     @JoinColumn(name = "seat_id", foreignKey = @ForeignKey(ConstraintMode.CONSTRAINT))
     private Seat seat;
+
+    public void updateStatus(TicketStatus status) {
+        this.status = status;
+    }
 }
