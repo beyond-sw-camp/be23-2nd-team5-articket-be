@@ -364,6 +364,7 @@ public class ConcertService {
                 .thumImgUrl(concert.getThumImgUrl())
                 .venue(venueDto)
                 .priceRange(priceRange)
+                .ticketingOpenAt(concert.getTicketingOpenAt())
                 .scheduleStartDate(startDate)
                 .scheduleEndDate(endDate)
                 .durationMinutes(0) // TODO: 엔티티에 필드 추가 필요 시 반영
