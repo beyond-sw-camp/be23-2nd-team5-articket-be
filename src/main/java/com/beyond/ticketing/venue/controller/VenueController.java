@@ -71,6 +71,14 @@ public class VenueController {
         return ResponseEntity.ok(result);
     }
 
+    // 공연 목록 (관리자용 — 상태 무관 전체 조회)
+    @GetMapping("/admin/{venueId}/concerts")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> getAdminVenueConcerts(@PathVariable Long venueId, Pageable pageable) {
+        Page<VenueConcertListDto> result = venueService.getAllConcertsByVenue(venueId, pageable);
+        return ResponseEntity.ok(result);
+    }
+
     // 공연장 등록
     @PostMapping("/admin/create")
     @PreAuthorize("hasRole('ADMIN')")

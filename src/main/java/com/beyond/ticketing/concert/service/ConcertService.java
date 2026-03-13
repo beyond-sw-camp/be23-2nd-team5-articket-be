@@ -1051,9 +1051,13 @@ public class ConcertService {
 
         List<ConcertSchedule> saved = scheduleRepository.saveAll(schedulesToSave);
 
+
+        for (LocalDateTime pt : dto.getPlayTimes()) {
+            validateScheduleOverlap(c.getSeatMap().getId(), pt, null);
+        }
+
         ConcertPolicy policy = concertPolicyRepository.findByConcertIdAndType(id, PolicyType.BASE_PRICE)
                 .orElseThrow(() -> new IllegalStateException("가격 정책 없음"));
-
         Map<String, Long> pm;
         try {
             pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {});
@@ -1100,6 +1104,9 @@ public class ConcertService {
     // 회차 수정 - 중복 검증 추가 및 완성
     public ConcertScheduleResponseDto updateSchedule(Long id, ConcertScheduleUpdateRequestDto dto) {
         ConcertSchedule s = scheduleRepository.findById(id).orElseThrow();
+        if (dto.getPlayTime() != null) {
+            validateScheduleOverlap(s.getConcert().getSeatMap().getId(), dto.getPlayTime(), s.getId());
+        }
         s.updateSchedule(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd(), dto.getStatus());
         if (dto.getNewDetailImgs() != null) {
             List<String> urls = new ArrayList<>();
@@ -1342,7 +1349,9 @@ public class ConcertService {
                         row -> (String) row[0],
                         row -> (Long) row[1]
                 ));
-
+        long total = seatRepository.countByScheduleId(s.getId());
+        long sold = seatRepository.countByScheduleIdAndSeatStatus(s.getId(), SeatStatus.SOLD);
+        int rate = total > 0 ? (int) Math.round(sold * 100.0/ total) :0;
         return ConcertScheduleResponseDto.builder()
                 .id(s.getId())
                 .playTime(s.getPlayTime())
@@ -1352,6 +1361,9 @@ public class ConcertService {
                 .concertThumbImgUrl(s.getConcertThumbImgUrl())
                 .concertDetailImgUrls(new ArrayList<>(s.getConcertDetailImgUrls()))
                 .availabilityByGrade(availabilityByGrade)
+                .totalSeats(total)
+                .soldSeats(sold)
+                .occupancyRate(rate)
                 .build();
     }
 
@@ -1363,7 +1375,7 @@ public class ConcertService {
     // 스케줄 중복 확인 메서드
     private void validateScheduleOverlap(Long mid, LocalDateTime pt, Long ex) {
         if (scheduleRepository.existsSchedules(mid, pt.toLocalDate().atStartOfDay(), pt.toLocalDate().atTime(LocalTime.MAX), ex))
-            throw new RuntimeException("이미 동일한 시간대에 공연 일정이 존재합니다.");
+            throw new IllegalStateException("이미 동일한 시간대에 공연 일정이 존재합니다.");
     }
 
     // 주최자 좌석 인사이트 화면, 회차별 좌석 상태와 좌석맵 배치 정보를 구성해 반환
