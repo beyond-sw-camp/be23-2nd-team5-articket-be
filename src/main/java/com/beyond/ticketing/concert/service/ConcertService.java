@@ -987,7 +987,6 @@ public class ConcertService {
     public ConcertScheduleResponseDto createSchedule(Long id, ConcertScheduleRequestDto dto) {
         Concert c = concertRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
-        validateScheduleOverlap(c.getSeatMap().getId(), dto.getPlayTime(), null);
 
         /**
          * DB 저장 전에 메모리 상에서 시간 비교만 수행
@@ -1033,10 +1032,6 @@ public class ConcertService {
         Concert c = concertRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
 
-        for (LocalDateTime pt : dto.getPlayTimes()) {
-            validateScheduleOverlap(c.getSeatMap().getId(), pt, null);
-        }
-
         /**
          * saveAll 전에 각 회차 시간을 먼저 검증
          */
@@ -1056,9 +1051,13 @@ public class ConcertService {
 
         List<ConcertSchedule> saved = scheduleRepository.saveAll(schedulesToSave);
 
+
+        for (LocalDateTime pt : dto.getPlayTimes()) {
+            validateScheduleOverlap(c.getSeatMap().getId(), pt, null);
+        }
+
         ConcertPolicy policy = concertPolicyRepository.findByConcertIdAndType(id, PolicyType.BASE_PRICE)
                 .orElseThrow(() -> new IllegalStateException("가격 정책 없음"));
-
         Map<String, Long> pm;
         try {
             pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {});
@@ -1070,7 +1069,10 @@ public class ConcertService {
          * seatDefinition은 회차마다 다시 조회하지 않고 한 번만 조회해서 재사용
          */
         List<SeatDefinition> defs = seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId());
-        for (ConcertSchedule s : saved) createSeats(s, defs, pm);
+        for (ConcertSchedule s : saved) {
+            createSeats(s, defs, pm);
+        }
+
         return saved.stream().map(this::toResponseDto).collect(Collectors.toList());
     }
 
