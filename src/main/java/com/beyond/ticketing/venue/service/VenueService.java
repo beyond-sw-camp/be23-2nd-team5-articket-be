@@ -178,8 +178,14 @@ public class VenueService {
      * @return 전체 좌석맵 목록 DTO
      */
     @Transactional(readOnly = true)
-    public Page<VenueSeatMapDto> getAllSeatMapsByVenueForAdmin(Long id, Pageable p) { 
-        return seatMapRepository.findAllByVenueId(id, p).map(VenueSeatMapDto::fromEntity); 
+    public Page<VenueSeatMapDto> getAllSeatMapsByVenueForAdmin(Long id, Pageable p) {
+        return seatMapRepository.findAllByVenueId(id, p).map(VenueSeatMapDto::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<VenueConcertListDto> getAllConcertsByVenue(Long id, Pageable p) {
+        return concertRepository.findBySeatMapVenueId(id, p)
+                .map(VenueConcertListDto::fromEntity);
     }
 
     /* ******************* ORGANIZER ******************* */

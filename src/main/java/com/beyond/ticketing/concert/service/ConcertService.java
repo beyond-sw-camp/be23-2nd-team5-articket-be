@@ -6,7 +6,6 @@ import com.beyond.ticketing.concert.dtos.*;
 import com.beyond.ticketing.concert.repository.ConcertPolicyRepository;
 import com.beyond.ticketing.concert.repository.ConcertRepository;
 import com.beyond.ticketing.concert.repository.ConcertScheduleRepository;
-import com.beyond.ticketing.concert.service.ConcertPolicyResolverService;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.payment.domain.*;
@@ -986,45 +985,16 @@ public class ConcertService {
         return row;
     }
 
-    /**
-     * 회차 생성/게시 전에 필수 정책이 모두 등록됐는지 검증
-     *
-     * 현재 필수 정책:
-     * - BASE_PRICE
-     * - PURCHASE_LIMIT
-     */
-    private void validateRequiredPolicies(Long concertId) {
-        boolean hasBasePrice = concertPolicyRepository.existsByConcertIdAndType(concertId, PolicyType.BASE_PRICE);
-        boolean hasPurchaseLimit = concertPolicyRepository.existsByConcertIdAndType(concertId, PolicyType.PURCHASE_LIMIT);
-
-        if (!hasBasePrice && !hasPurchaseLimit) {
-            throw new IllegalStateException("기본 가격 정책과 구매 수량 제한 정책을 먼저 등록해야 합니다.");
-        }
-        if (!hasBasePrice) {
-            throw new IllegalStateException("기본 가격 정책을 먼저 등록해야 합니다.");
-        }
-        if (!hasPurchaseLimit) {
-            throw new IllegalStateException("구매 수량 제한 정책을 먼저 등록해야 합니다.");
-        }
-    }
-
     // concertId에 따른 회차 생성
     public ConcertScheduleResponseDto createSchedule(Long id, ConcertScheduleRequestDto dto) {
         Concert c = concertRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
-
-
-         // 회차 생성 전에 필수 정책(BASE_PRICE, PURCHASE_LIMIT) 등록 여부를 먼저 검증
-        validateRequiredPolicies(id);
 
         /**
          * DB 저장 전에 메모리 상에서 시간 비교만 수행
          * 잘못된 회차는 save, 좌석 생성, 이미지 업로드까지 가지 않게 미리 차단
          */
         validateScheduleWindow(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd());
-
-        Long venueId = c.getSeatMap().getVenue().getId();
-        validateScheduleOverlap(venueId, dto.getPlayTime(), null);
 
         ConcertSchedule s = scheduleRepository.save(
                 ConcertSchedule.builder()
@@ -1037,13 +1007,13 @@ public class ConcertService {
         );
 
         ConcertPolicy policy = concertPolicyRepository.findByConcertIdAndType(id, PolicyType.BASE_PRICE)
-                .orElseThrow(() -> new IllegalStateException("기본 가격 정책(BASE_PRICE)을 찾을 수 없습니다."));
+                .orElseThrow(() -> new IllegalStateException("가격 정책 없음"));
 
         Map<String, Long> pm;
         try {
             pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {});
         } catch (Exception e) {
-            throw new RuntimeException("기본 가격 정책 데이터 파싱 실패: " + e.getMessage());
+            throw new RuntimeException("가격 정책 데이터 파싱 실패: " + e.getMessage());
         }
 
         createSeats(s, seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId()), pm);
@@ -1434,7 +1404,9 @@ public class ConcertService {
                         row -> (String) row[0],
                         row -> (Long) row[1]
                 ));
-
+        long total = seatRepository.countByScheduleId(s.getId());
+        long sold = seatRepository.countByScheduleIdAndSeatStatus(s.getId(), SeatStatus.SOLD);
+        int rate = total > 0 ? (int) Math.round(sold * 100.0/ total) :0;
         return ConcertScheduleResponseDto.builder()
                 .id(s.getId())
                 .playTime(s.getPlayTime())
@@ -1444,6 +1416,9 @@ public class ConcertService {
                 .concertThumbImgUrl(s.getConcertThumbImgUrl())
                 .concertDetailImgUrls(new ArrayList<>(s.getConcertDetailImgUrls()))
                 .availabilityByGrade(availabilityByGrade)
+                .totalSeats(total)
+                .soldSeats(sold)
+                .occupancyRate(rate)
                 .build();
     }
 
