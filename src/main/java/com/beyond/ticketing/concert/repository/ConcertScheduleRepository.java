@@ -14,6 +14,9 @@ import java.util.Optional;
 
 
 public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule, Long> {
+
+    boolean existsByConcertId(Long concertId);
+
     @Query("SELECT DISTINCT cs FROM ConcertSchedule cs " +
             "JOIN FETCH cs.concert c " +
             "WHERE c.id IN :concertIds " +
@@ -37,14 +40,14 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
     Page<ConcertSchedule> findByConcertIdWithFetch(@Param("concertId") Long concertId, Pageable pageable);
 
     /**
-     * 특정 배치도(공연장)에 해당 '날짜(Day)'에 이미 잡힌 스케줄이 있는지 확인
+     * 특정 공연장에 해당 '날짜(Day)'에 이미 잡힌 스케줄이 있는지 확인
      */
     @Query("SELECT COUNT(cs) > 0 FROM ConcertSchedule cs " +
-            "WHERE cs.concert.seatMap.id = :seatMapId " +
+            "WHERE cs.concert.seatMap.venue.id = :venueId " +
             "AND cs.playTime BETWEEN :startOfDay AND :endOfDay " +
-            "AND (:excludeScheduleId IS NULL OR cs.id != :excludeScheduleId)") // ★ 핵심: 자기 자신 제외!
-    boolean existsSchedules(
-            @Param("seatMapId") Long seatMapId,
+            "AND (:excludeScheduleId IS NULL OR cs.id != :excludeScheduleId)")
+    boolean existsSchedulesByVenueAndDay(
+            @Param("venueId") Long venueId,
             @Param("startOfDay") LocalDateTime startOfDay,
             @Param("endOfDay") LocalDateTime endOfDay,
             @Param("excludeScheduleId") Long excludeScheduleId
@@ -103,28 +106,6 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
             "ORDER BY c.title ASC, sc.playTime ASC")
     List<Object[]> findScheduleOptionsByOrganizer(@Param("email") String email);
 
-    /**
-     * 주최자 기준 오픈 예정 회차 조회
-     */
-    @Query("SELECT sc.id, c.id, c.title, sc.playTime, sc.status " +
-            "FROM ConcertSchedule sc " +
-            "JOIN sc.concert c " +
-            "WHERE c.member.email = :email " +
-            "AND sc.status = com.beyond.ticketing.concert.domain.ConcertScheduleStatus.READY " +
-            "ORDER BY sc.playTime ASC")
-    List<Object[]> findUpcomingSchedulesByOrganizer(@Param("email") String email, Pageable pageable);
-
-    /**
-     * 주최자 기준 마감 임박 회차 조회
-     * 현재는 OPEN 상태 회차를 공연일시 오름차순으로 보여준다.
-     */
-    @Query("SELECT sc.id, c.id, c.title, sc.playTime, sc.status " +
-            "FROM ConcertSchedule sc " +
-            "JOIN sc.concert c " +
-            "WHERE c.member.email = :email " +
-            "AND sc.status = com.beyond.ticketing.concert.domain.ConcertScheduleStatus.OPEN " +
-            "ORDER BY sc.playTime ASC")
-    List<Object[]> findClosingSoonSchedulesByOrganizer(@Param("email") String email, Pageable pageable);
 
     /**
      * 주최자 기준 오픈 예정 공연 조회
