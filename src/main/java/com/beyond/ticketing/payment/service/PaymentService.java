@@ -145,10 +145,10 @@ public class PaymentService {
          * 누적 구매 수량 조회
          * - 이 회원이 같은 회차에서 이미 결제 완료(PAID)한 좌석 수
          */
-        long alreadyPurchasedCount = orderRepository.countPurchasedSeatsByMemberAndScheduleAndStatus(
+        long alreadyPurchasedCount = orderRepository.countSoldSeatsByMemberAndSchedule(
                 member.getId(),
                 expectedScheduleId,
-                OrderStatus.PAID
+                SeatStatus.SOLD
         );
 
         /**
@@ -305,6 +305,25 @@ public class PaymentService {
             throw new RuntimeException("금액 변조가능성이 있습니다.");
         }
 
+        Long concertId = order.getOrderList().get(0).getSeat().getSchedule().getConcert().getId();
+        Long scheduleId = order.getOrderList().get(0).getSeat().getSchedule().getId();
+
+        int maxPurchaseLimit = concertPolicyResolverService.resolvePurchaseLimit(concertId);
+
+        long alreadyPurchasedCount = orderRepository.countSoldSeatsByMemberAndSchedule(
+                order.getMember().getId(),
+                scheduleId,
+                SeatStatus.SOLD
+        );
+
+        long currentOrderSeatCount = order.getOrderList().size();
+
+        if (alreadyPurchasedCount + currentOrderSeatCount > maxPurchaseLimit) {
+            throw new IllegalStateException(
+                    "이 회차는 1인당 최대 " + maxPurchaseLimit + "석까지 예매 가능합니다."
+            );
+        }
+
         //결제완료 업데이트
         order.updateStatus(OrderStatus.PAID);//ordering상태 PAID로 변경
         List<OrderDetail> list = order.getOrderList();
@@ -315,10 +334,10 @@ public class PaymentService {
 
             // 결제 성공 직후 선점 Redis 키 즉시 정리 (TTL 만료 대기 제거)
             Long seatId = seat.getId();
-            Long scheduleId = seat.getSchedule().getId();
+            Long scheduleIdForRedis  = seat.getSchedule().getId();
             String holdKey = "seat:hold:" + seatId + ":" + orderMemberId;
             String takenKey = "seat:taken:" + seatId;
-            String memberSetKey = "member:" + orderMemberId + ":holds:" + scheduleId;
+            String memberSetKey = "member:" + orderMemberId + ":holds:" + scheduleIdForRedis;
 
             stringRedisTemplate.delete(holdKey);
             stringRedisTemplate.delete(takenKey);

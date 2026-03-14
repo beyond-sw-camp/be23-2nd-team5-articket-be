@@ -3,6 +3,7 @@ package com.beyond.ticketing.payment.repository;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.payment.domain.OrderStatus;
 import com.beyond.ticketing.payment.domain.Ordering;
+import com.beyond.ticketing.seat.domain.SeatStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -109,12 +110,12 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
             JOIN o.orderList od
             JOIN od.seat s
             WHERE o.member.id = :memberId
-              AND o.status = :status
               AND s.schedule.id = :scheduleId
+              AND s.seatStatus = :seatStatus
             """)
-    long countPurchasedSeatsByMemberAndScheduleAndStatus(
+    long countSoldSeatsByMemberAndSchedule(
             @Param("memberId") Long memberId,
             @Param("scheduleId") Long scheduleId,
-            @Param("status") OrderStatus status
+            @Param("seatStatus") SeatStatus seatStatus
     );
 }
