@@ -101,4 +101,20 @@ public interface OrderRepository extends JpaRepository<Ordering, Long> {
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to
     );
+
+    //
+    @Query("""
+            SELECT COUNT(od)
+            FROM Ordering o
+            JOIN o.orderList od
+            JOIN od.seat s
+            WHERE o.member.id = :memberId
+              AND o.status = :status
+              AND s.schedule.id = :scheduleId
+            """)
+    long countPurchasedSeatsByMemberAndScheduleAndStatus(
+            @Param("memberId") Long memberId,
+            @Param("scheduleId") Long scheduleId,
+            @Param("status") OrderStatus status
+    );
 }
