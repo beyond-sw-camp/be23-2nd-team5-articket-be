@@ -84,9 +84,10 @@ public class ConcertService {
     private final SseAlarmService sseAlarmService;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final PaymentRepository paymentRepository;
+    private final ConcertPolicyResolverService concertPolicyResolverService;
 
     @Autowired
-    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository, SseAlarmService sseAlarmService, PaymentTransactionRepository paymentTransactionRepository, PaymentRepository paymentRepository) {
+    public ConcertService(ConcertRepository concertRepository, MemberRepository memberRepository, SeatMapRepository seatMapRepository, SeatRepository seatRepository, ConcertScheduleRepository scheduleRepository, S3Client s3Client, ConcertPolicyRepository concertPolicyRepository, SeatDefinitionRepository seatDefinitionRepository, ObjectMapper objectMapper, com.beyond.ticketing.payment.repository.OrderRepository orderRepository, SseAlarmService sseAlarmService, PaymentTransactionRepository paymentTransactionRepository, PaymentRepository paymentRepository, ConcertPolicyResolverService concertPolicyResolverService) {
         this.concertRepository = concertRepository;
         this.memberRepository = memberRepository;
         this.seatMapRepository = seatMapRepository;
@@ -100,6 +101,7 @@ public class ConcertService {
         this.sseAlarmService = sseAlarmService;
         this.paymentTransactionRepository = paymentTransactionRepository;
         this.paymentRepository = paymentRepository;
+        this.concertPolicyResolverService = concertPolicyResolverService;
     }
 
     /* ******************* COMMON ******************* */
@@ -988,11 +990,17 @@ public class ConcertService {
         Concert c = concertRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
 
+        // BASE_PRICE, PURCHASE_LIMIT 두 정책이 모두 있어야 진행 가능
+        validateRequiredPolicies(id);
+
         /**
          * DB 저장 전에 메모리 상에서 시간 비교만 수행
          * 잘못된 회차는 save, 좌석 생성, 이미지 업로드까지 가지 않게 미리 차단
          */
         validateScheduleWindow(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd());
+
+        Long venueId = c.getSeatMap().getVenue().getId();
+        validateScheduleOverlap(venueId, dto.getPlayTime(), null);
 
         ConcertSchedule s = scheduleRepository.save(
                 ConcertSchedule.builder()
@@ -1032,12 +1040,22 @@ public class ConcertService {
         Concert c = concertRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
 
-        /**
-         * saveAll 전에 각 회차 시간을 먼저 검증
-         */
+        Long venueId = c.getSeatMap().getVenue().getId();
+
+        // BASE_PRICE, PURCHASE_LIMIT 두 정책이 모두 있어야 진행 가능
+        validateRequiredPolicies(id);
+
+        // 회차 시간 순서 검증
+        for (LocalDateTime pt : dto.getPlayTimes()) {
+            validateScheduleWindow(pt, dto.getBookingStart(), dto.getBookingEnd());
+        }
+
+        // 일괄 회차 생성시 같은 날짜 중복 검사
+        validateDuplicateDatesInRequest(dto.getPlayTimes());
+
         List<ConcertSchedule> schedulesToSave = dto.getPlayTimes().stream()
                 .map(pt -> {
-                    validateScheduleWindow(pt, dto.getBookingStart(), dto.getBookingEnd());
+                    validateScheduleOverlap(venueId, pt, null);
 
                     return ConcertSchedule.builder()
                             .concert(c)
@@ -1051,13 +1069,9 @@ public class ConcertService {
 
         List<ConcertSchedule> saved = scheduleRepository.saveAll(schedulesToSave);
 
-
-        for (LocalDateTime pt : dto.getPlayTimes()) {
-            validateScheduleOverlap(c.getSeatMap().getId(), pt, null);
-        }
-
         ConcertPolicy policy = concertPolicyRepository.findByConcertIdAndType(id, PolicyType.BASE_PRICE)
-                .orElseThrow(() -> new IllegalStateException("가격 정책 없음"));
+                .orElseThrow(() -> new IllegalStateException("기본 가격 정책(BASE_PRICE)을 찾을 수 없습니다."));
+
         Map<String, Long> pm;
         try {
             pm = objectMapper.readValue(policy.getConfig(), new TypeReference<Map<String, Long>>() {});
@@ -1104,10 +1118,14 @@ public class ConcertService {
     // 회차 수정 - 중복 검증 추가 및 완성
     public ConcertScheduleResponseDto updateSchedule(Long id, ConcertScheduleUpdateRequestDto dto) {
         ConcertSchedule s = scheduleRepository.findById(id).orElseThrow();
-        if (dto.getPlayTime() != null) {
-            validateScheduleOverlap(s.getConcert().getSeatMap().getId(), dto.getPlayTime(), s.getId());
-        }
+
+        validateScheduleWindow(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd());
+
+        Long venueId = s.getConcert().getSeatMap().getVenue().getId();
+        validateScheduleOverlap(venueId, dto.getPlayTime(), id);
+
         s.updateSchedule(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd(), dto.getStatus());
+
         if (dto.getNewDetailImgs() != null) {
             List<String> urls = new ArrayList<>();
             for (MultipartFile img : dto.getNewDetailImgs()) {
@@ -1189,8 +1207,31 @@ public class ConcertService {
 
     // concertId에 따른 정책 추가
     public ConcertPolicyResDto createPolicy(Long id, ConcertPolicyCreateDto dto) {
-        Concert c = concertRepository.findById(id).orElseThrow();
-        return toPolicyResDto(concertPolicyRepository.save(ConcertPolicy.builder().type(dto.getType()).config(dto.getConfig()).concert(c).build()));
+        Concert concert = concertRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("공연이 없습니다."));
+
+        validatePolicyEditable(concert, dto.getType());
+
+        // 정책 타입은 공연당 1개만 허용
+        if (concertPolicyRepository.existsByConcertIdAndType(id, dto.getType())) {
+            throw new IllegalArgumentException("해당 정책은 이미 등록되어 있습니다.");
+        }
+
+        ConcertPolicy saved = concertPolicyRepository.save(
+                ConcertPolicy.builder()
+                        .type(dto.getType())
+                        .config(dto.getConfig())
+                        .concert(concert)
+                        .build()
+        );
+
+        /**
+         * PURCHASE_LIMIT는 좌석 선점/주문 생성에서 캐시될 수 있으므로
+         * 등록 직후 캐시를 무효화해 새 값 바로 반영
+         */
+        if (dto.getType() == PolicyType.PURCHASE_LIMIT) {
+            concertPolicyResolverService.evictPurchaseLimitCache(id);
+        }
+        return toPolicyResDto(saved);
     }
 
     // concertId에 따른 정책 조회
@@ -1306,14 +1347,40 @@ public class ConcertService {
 
     // 정책 수정
     public ConcertPolicyResDto updatePolicy(Long id, ConcertPolicyCreateDto dto) {
-        ConcertPolicy p = concertPolicyRepository.findById(id).orElseThrow();
-        p.update(dto.getConfig());
-        return toPolicyResDto(p);
+        ConcertPolicy policy = concertPolicyRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("공연 정책이 없습니다."));
+
+        Concert concert = policy.getConcert();
+
+        // 가격 정책 / 구매 수량 제한 정책 수정 가능 여부 검증
+        validatePolicyEditable(concert, policy.getType());
+
+        policy.update(dto.getConfig());
+
+        if (policy.getType() == PolicyType.PURCHASE_LIMIT) {
+            concertPolicyResolverService.evictPurchaseLimitCache(concert.getId());
+        }
+        return toPolicyResDto(policy);
     }
 
     // 정책 삭제
     public void deletePolicy(Long id) {
-        concertPolicyRepository.deleteById(id);
+        ConcertPolicy policy = concertPolicyRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("공연 정책이 없습니다."));
+
+        Concert concert = policy.getConcert();
+
+        // 가격 정책 / 구매 수량 제한 정책 수정 가능 여부 검증
+        validatePolicyEditable(concert, policy.getType());
+
+        Long concertId = concert.getId();
+        PolicyType type = policy.getType();
+
+        concertPolicyRepository.delete(policy);
+
+        if (type == PolicyType.PURCHASE_LIMIT) {
+            concertPolicyResolverService.evictPurchaseLimitCache(concertId);
+        }
     }
 
     private ConcertPolicyResDto toPolicyResDto(ConcertPolicy p) {
@@ -1373,9 +1440,21 @@ public class ConcertService {
     }
 
     // 스케줄 중복 확인 메서드
-    private void validateScheduleOverlap(Long mid, LocalDateTime pt, Long ex) {
-        if (scheduleRepository.existsSchedules(mid, pt.toLocalDate().atStartOfDay(), pt.toLocalDate().atTime(LocalTime.MAX), ex))
-            throw new IllegalStateException("이미 동일한 시간대에 공연 일정이 존재합니다.");
+    private void validateScheduleOverlap(Long venueId, LocalDateTime playTime, Long excludeScheduleId) {
+        LocalDateTime startOfDay = playTime.toLocalDate().atStartOfDay();
+        LocalDateTime endOfDay = playTime.toLocalDate().atTime(LocalTime.MAX);
+
+        boolean exists = scheduleRepository.existsSchedulesByVenueAndDay(
+                venueId,
+                startOfDay,
+                endOfDay,
+                excludeScheduleId
+        );
+
+        if (exists) {
+            String duplicatedDate = playTime.toLocalDate().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"));
+            throw new IllegalStateException("해당 공연장에는 이미 " + duplicatedDate + " 날짜의 공연 회차가 존재합니다.");
+        }
     }
 
     // 주최자 좌석 인사이트 화면, 회차별 좌석 상태와 좌석맵 배치 정보를 구성해 반환
@@ -1595,5 +1674,68 @@ public class ConcertService {
                 .max(Comparator.naturalOrder());
 
         return latestProcessedAt.map(LocalDateTime::toString).orElse(null);
+    }
+
+    /**
+     * 가격 정책 / 구매 수량 제한 정책 수정 가능 여부 검증 위한 메서드
+     *
+     * 잠금 조건:
+     * - 공연이 이미 게시되었거나
+     * - 회차가 하나라도 생성된 경우
+     */
+    private void validatePolicyEditable(Concert concert, PolicyType type) {
+        if (type != PolicyType.BASE_PRICE && type != PolicyType.PURCHASE_LIMIT) {
+            return;
+        }
+
+        boolean isPublished = concert.getStatus() != ConcertStatus.DRAFT;
+        boolean hasSchedules = scheduleRepository.existsByConcertId(concert.getId());
+
+        if (isPublished || hasSchedules) {
+            throw new IllegalStateException("이미 게시되었거나 회차가 생성된 공연은 가격 및 구매 수량 제한 정책을 수정할 수 없습니다.");
+        }
+    }
+
+    /**
+     * 회차 생성 전 필수 정책 존재 여부 검증
+     * - BASE_PRICE: 좌석 생성 시 등급별 가격이 필요
+     * - PURCHASE_LIMIT: 예매/선점 제한 정책
+     */
+    private void validateRequiredPolicies(Long concertId) {
+        boolean hasBasePrice = concertPolicyRepository.existsByConcertIdAndType(concertId, PolicyType.BASE_PRICE);
+        boolean hasPurchaseLimit = concertPolicyRepository.existsByConcertIdAndType(concertId, PolicyType.PURCHASE_LIMIT);
+
+        if (!hasBasePrice && !hasPurchaseLimit) {
+            throw new IllegalStateException("기본 가격(BASE_PRICE)과 구매 수량 제한(PURCHASE_LIMIT) 정책을 먼저 등록해 주세요.");
+        }
+        if (!hasBasePrice) {
+            throw new IllegalStateException("기본 가격(BASE_PRICE) 정책을 먼저 등록해 주세요.");
+        }
+        if (!hasPurchaseLimit) {
+            throw new IllegalStateException("구매 수량 제한(PURCHASE_LIMIT) 정책을 먼저 등록해 주세요.");
+        }
+    }
+
+    /**
+     * 일괄 회차 생성 요청 안에서 같은 날짜가 중복되는지 검사
+     * 시간은 달라도 날짜가 같으면 동일 공연장 정책상 허용하지 않음
+     */
+    private void validateDuplicateDatesInRequest(List<LocalDateTime> playTimes) {
+        Set<LocalDate> seenDates = new HashSet<>();
+        Set<String> duplicatedDates = new java.util.LinkedHashSet<>();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy.MM.dd");
+
+        for (LocalDateTime playTime : playTimes) {
+            LocalDate date = playTime.toLocalDate();
+            if (!seenDates.add(date)) {
+                duplicatedDates.add(date.format(formatter));
+            }
+        }
+
+        if (!duplicatedDates.isEmpty()) {
+            throw new IllegalStateException(
+                    "요청한 회차 목록에 같은 날짜가 중복되어 있습니다: " + String.join(", ", duplicatedDates)
+            );
+        }
     }
 }

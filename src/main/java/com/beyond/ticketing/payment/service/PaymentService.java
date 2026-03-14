@@ -1,5 +1,6 @@
 package com.beyond.ticketing.payment.service;
 
+import com.beyond.ticketing.concert.service.ConcertPolicyResolverService;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.payment.domain.*;
@@ -32,9 +33,8 @@ import org.springframework.web.client.RestClient;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -52,9 +52,10 @@ public class PaymentService {
     private final StringRedisTemplate stringRedisTemplate;
     private final SseAlarmService sseAlarmService;
     private final TicketRepository ticketRepository;
+    private final ConcertPolicyResolverService concertPolicyResolverService;
 
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, PaymentTransactionRepository paymentTransactionRepository, StringRedisTemplate stringRedisTemplate, SseAlarmService sseAlarmService, TicketRepository ticketRepository) {
+    public PaymentService(PaymentRepository paymentRepository, MemberRepository memberRepository, OrderRepository orderRepository, SeatRepository seatRepository, RestClient restClient, CancellationRepository cancellationRepository, PaymentTransactionRepository paymentTransactionRepository, StringRedisTemplate stringRedisTemplate, SseAlarmService sseAlarmService, TicketRepository ticketRepository, ConcertPolicyResolverService concertPolicyResolverService) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
         this.orderRepository = orderRepository;
@@ -65,37 +66,176 @@ public class PaymentService {
         this.stringRedisTemplate = stringRedisTemplate;
         this.sseAlarmService = sseAlarmService;
         this.ticketRepository = ticketRepository;
+        this.concertPolicyResolverService = concertPolicyResolverService;
     }
 
     public Long create(OrderCreateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
         Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+
+        if (dto.getSeats() == null || dto.getSeats().isEmpty()) {
+            throw new IllegalArgumentException("주문할 좌석이 없습니다.");
+        }
+
         //레디스에서 선점된 좌석인지 확인
 //        String countKey = "member:" + member.getId() + ":holdCount";
 //        String str = stringRedisTemplate.opsForValue().get(countKey);
-        for (Long seatId : dto.getSeats()) {
-            String key = "seat:hold:" + seatId + ":" + member.getId();
-            String value = stringRedisTemplate.opsForValue().get(key);
-            System.out.println(value);
-            if (value == null) {
-                throw new IllegalArgumentException("선점된 좌석이 아닙니다.");
-            }
-            Seat seat = seatRepository.findById(seatId).orElseThrow(() -> new EntityNotFoundException("좌석이 없습니다."));
+
+        /**
+         * 1. 중복 seatId 요청 차단
+         * 프론트 버그/중복 클릭/비정상 요청으로 같은 좌석 ID가 여러 번 들어오는 상황 방지 로직
+         * 금액 계산과 주문 상세 생성
+         * LinkedHashSet을 사용으로
+         * - 중복 제거
+         * - 원래 요청 순서 유지
+         */
+        List<Long> requestedSeatIds = new ArrayList<>(new LinkedHashSet<>(dto.getSeats()));
+        if (requestedSeatIds.size() != dto.getSeats().size()) {
+            throw new IllegalArgumentException("비정상적인 접근입니다.");
         }
+
+        /**
+         * 2. 좌석을 한 번에 조회
+         * findAllById로 한 번에 가져옴
+         * - DB 호출 횟수 감소
+         * - 좌석 수가 많아질수록 이점이 커짐
+         */
+        List<Seat> seats = seatRepository.findAllById(requestedSeatIds);
+
+        /**
+         * 3. 누락 좌석 검증
+         * 요청한 seatId 개수와 조회된 Seat 개수가 다르면
+         * 존재하지 않는 좌석 ID가 포함된 것
+         */
+        if (seats.size() != requestedSeatIds.size()) {
+            throw new EntityNotFoundException("존재하지 않는 좌석이 포함되어 있습니다.");
+        }
+
+        /**
+         * 4. seatId -> Seat 맵 구성
+         * 이후 검증/금액 계산/주문 상세 생성에서 좌석을 바로 참조함
+         */
+        Map<Long, Seat> seatMap = seats.stream()
+                .collect(Collectors.toMap(Seat::getId, seat -> seat));
+
+        /**
+         * 5. 첫 좌석 기준으로 회차/공연 기준값 확정
+         * 모든 좌석이 같은 회차여야 하므로
+         * 첫 좌석을 기준으로 expectedScheduleId / concertId를 잡음
+         */
+        Seat firstSeat = seatMap.get(requestedSeatIds.get(0));
+        Long expectedScheduleId = firstSeat.getSchedule().getId();
+        Long concertId = firstSeat.getSchedule().getConcert().getId();
+
+        /**
+         * 6. 공연 정책 기반 구매 제한 조회
+         */
+        int maxPurchaseLimit = concertPolicyResolverService.resolvePurchaseLimit(concertId);
+
+        /**
+         * 7. 요청 수량 1차 차단
+         * 이 검사를 먼저 해두면 아래 Redis 확인/회차 검증/주문 생성까지
+         * 불필요하게 진행하지 않아도 됨.
+         */
+        if (requestedSeatIds.size() > maxPurchaseLimit) {
+            throw new IllegalArgumentException("최대 " + maxPurchaseLimit + "석까지만 예매 가능합니다.");
+        }
+
+        /**
+         * 누적 구매 수량 조회
+         * - 이 회원이 같은 회차에서 이미 결제 완료(PAID)한 좌석 수
+         */
+        long alreadyPurchasedCount = orderRepository.countPurchasedSeatsByMemberAndScheduleAndStatus(
+                member.getId(),
+                expectedScheduleId,
+                OrderStatus.PAID
+        );
+
+        /**
+         * 최종 누적 구매 제한 검증
+         * 정책 하나(PURCHASE_LIMIT)를
+         * - 동시 선점 제한
+         * - 1회 주문 제한
+         * - 회차 기준 누적 구매 제한
+         * 예:
+         * - 제한 10
+         * - 이미 6석 구매 완료
+         * - 이번에 5석 추가 요청
+         * => 총 11석이므로 차단
+         */
+        if (alreadyPurchasedCount + requestedSeatIds.size() > maxPurchaseLimit) {
+            throw new IllegalArgumentException(
+                    "이 회차는 1인당 최대 " + maxPurchaseLimit + "석까지 예매 가능합니다."
+            );
+        }
+
+        /**
+         * 8. Redis 선점 키를 한 번에 조회
+         * 좌석 수만큼 opsForValue().get()를 반복하면
+         * Redis round-trip도 좌석 수만큼 발생
+         * multiGet으로 한 번에 조회하면 좌석 수가 많아질수록 유리
+         */
+        List<String> holdKeys = requestedSeatIds.stream()
+                .map(seatId -> "seat:hold:" + seatId + ":" + member.getId())
+                .toList();
+
+        List<String> holdValues = stringRedisTemplate.opsForValue().multiGet(holdKeys);
+
+        if (holdValues == null || holdValues.size() != requestedSeatIds.size()) {
+            throw new IllegalStateException("좌석 선점 정보를 확인하는 중 오류가 발생했습니다.");
+        }
+
+        /**
+         * 9. 선점된 좌석 ID 집합 구성
+         * 값이 null이 아니면 아직 유효한 선점 키가 존재한다고 판단
+         */
+        Set<Long> heldSeatIds = new HashSet<>();
+        for (int i = 0; i < requestedSeatIds.size(); i++) {
+            if (holdValues.get(i) != null) {
+                heldSeatIds.add(requestedSeatIds.get(i));
+            }
+        }
+
         Ordering ordering = Ordering.builder()
                 .member(member)
                 .build();
+
         List<OrderDetail> orderList = ordering.getOrderList();
-        Long amount = 0L;
-        for (Long seatId : dto.getSeats()) {
-            Seat seat = seatRepository.findById(seatId).orElseThrow(() -> new EntityNotFoundException("좌석이 없습니다"));
+        long amount = 0L;
+
+
+        /**
+         * 10. 최종 검증 + 주문 상세 생성
+         * 여기서는 DB 재조회 없이
+         * 이미 메모리에 올린 seatMap을 사용
+         *
+         * 검증 항목:
+         * - Redis 선점 여부
+         * - 같은 회차인지
+         * - 금액 합산
+         * - 주문 상세 생성
+         */
+        for (Long seatId : requestedSeatIds) {
+            if (!heldSeatIds.contains(seatId)) {
+                throw new IllegalArgumentException("선점된 좌석이 아닙니다.");
+            }
+
+            Seat seat = seatMap.get(seatId);
+
+            if (!seat.getSchedule().getId().equals(expectedScheduleId)) {
+                throw new IllegalArgumentException("서로 다른 회차의 좌석은 함께 주문할 수 없습니다.");
+            }
+
             amount += seat.getPrice();
+
             OrderDetail od = OrderDetail.builder()
                     .seat(seat)
                     .order(ordering)
                     .build();
+
             orderList.add(od);
         }
+
         ordering.updateAmount(amount);
         orderRepository.save(ordering);
         return ordering.getId();

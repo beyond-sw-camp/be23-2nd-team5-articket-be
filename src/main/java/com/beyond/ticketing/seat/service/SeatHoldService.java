@@ -1,5 +1,6 @@
 package com.beyond.ticketing.seat.service;
 
+import com.beyond.ticketing.concert.service.ConcertPolicyResolverService;
 import com.beyond.ticketing.member.domain.Member;
 import com.beyond.ticketing.member.repository.MemberRepository;
 import com.beyond.ticketing.common.service.SseAlarmService;
@@ -28,6 +29,8 @@ public class SeatHoldService {
     private final StringRedisTemplate stringRedisTemplate;
     private final SimpMessagingTemplate simpMessagingTemplate;
     private final SseAlarmService sseAlarmService;
+    private final ConcertPolicyResolverService concertPolicyResolverService;
+
 
     @Value("${seat.hold.ttl:300}")
     private long seatHoldTtl;
@@ -38,13 +41,14 @@ public class SeatHoldService {
             MemberRepository memberRepository,
             StringRedisTemplate stringRedisTemplate,
             SimpMessagingTemplate simpMessagingTemplate,
-            SseAlarmService sseAlarmService
+            SseAlarmService sseAlarmService, ConcertPolicyResolverService concertPolicyResolverService
     ) {
         this.seatRepository = seatRepository;
         this.memberRepository = memberRepository;
         this.stringRedisTemplate = stringRedisTemplate;
         this.simpMessagingTemplate = simpMessagingTemplate;
         this.sseAlarmService = sseAlarmService;
+        this.concertPolicyResolverService = concertPolicyResolverService;
     }
 
     public void holdSeat(Long seatId) {
@@ -54,6 +58,9 @@ public class SeatHoldService {
         Seat seat = seatRepository.findById(seatId)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 좌석입니다."));
         Long scheduleId = seat.getSchedule().getId();
+        Long concertId = seat.getSchedule().getConcert().getId();
+        int maxHoldCount = concertPolicyResolverService.resolvePurchaseLimit(concertId);
+
 
 
         /**
@@ -72,6 +79,7 @@ public class SeatHoldService {
                 "local memberId = ARGV[1] " +
                 "local seatId = ARGV[2] " +
                 "local ttl = tonumber(ARGV[3]) " +
+                "local maxHoldCount = tonumber(ARGV[4]) " +
 
                         // 내가 이미 선점한 좌석인지 확인
                 "if redis.call('exists', seatKey) == 1 then return -2 end " +
@@ -79,7 +87,7 @@ public class SeatHoldService {
                 "if redis.call('exists', takenKey) == 1 then return 0 end " +
                         // 최대 선점 개수 확인 (2좌석 제한)
                 "local holdCount = redis.call('scard', memberSetKey) " +
-                "if holdCount >= 2 then return -1 end " +
+                "if holdCount >= maxHoldCount then return -1 end " +
                         // 좌석 선점 key 설정 (리스너가 만료 시 memberId 추출)
                 "redis.call('set', seatKey, memberId, 'EX', ttl) " +
                         // 좌석 점유 뮤텍스 key 설정 (다른 사용자의 중복 선점 차단)
@@ -99,7 +107,8 @@ public class SeatHoldService {
                 Arrays.asList(seatKey, memberSetKey, takenKey),
                 member.getId().toString(),
                 seatId.toString(),
-                String.valueOf(seatHoldTtl)
+                String.valueOf(seatHoldTtl),
+                String.valueOf(maxHoldCount)
         );
 
         if (result == null) {
@@ -112,7 +121,7 @@ public class SeatHoldService {
             throw new IllegalStateException("이미 다른 사용자가 선점중인 좌석입니다.");
         }
         if (result == -1) {
-            throw new IllegalStateException("최대 2좌석까지만 선점 가능합니다.");
+            throw new IllegalStateException("최대 " + maxHoldCount + "석까지만 선점 가능합니다.");
         }
 
         simpMessagingTemplate.convertAndSend(
@@ -123,7 +132,7 @@ public class SeatHoldService {
                         .build()
         );
 
-        // SSE 알림 발송 및 만료 경고 설정
+        // SSE 알림 발송
         try {
             // 1. 선점 완료 알림
             sseAlarmService.sendConcertNotification(
@@ -134,11 +143,6 @@ public class SeatHoldService {
                     null
             );
 
-            // 2. 만료 경고를 위한 별도 키 설정 (3분 후 만료 -> 리스너에서 감지하여 알림 발송)
-            // seat:hold:warn:{seatId}:{memberId}
-            String warnKey = "seat:hold:warn:" + seatId + ":" + member.getId();
-            stringRedisTemplate.opsForValue().set(warnKey, "warning", seatHoldTtl - 120, java.util.concurrent.TimeUnit.SECONDS);
-            
         } catch (Exception e) {
             log.error("Failed to send seat hold SSE notification", e);
         }
