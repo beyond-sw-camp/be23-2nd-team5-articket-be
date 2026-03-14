@@ -990,11 +990,17 @@ public class ConcertService {
         Concert c = concertRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
 
+        // BASE_PRICE, PURCHASE_LIMIT 두 정책이 모두 있어야 진행 가능
+        validateRequiredPolicies(id);
+
         /**
          * DB 저장 전에 메모리 상에서 시간 비교만 수행
          * 잘못된 회차는 save, 좌석 생성, 이미지 업로드까지 가지 않게 미리 차단
          */
         validateScheduleWindow(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd());
+
+        Long venueId = c.getSeatMap().getVenue().getId();
+        validateScheduleOverlap(venueId, dto.getPlayTime(), null);
 
         ConcertSchedule s = scheduleRepository.save(
                 ConcertSchedule.builder()
@@ -1039,12 +1045,16 @@ public class ConcertService {
         // BASE_PRICE, PURCHASE_LIMIT 두 정책이 모두 있어야 진행 가능
         validateRequiredPolicies(id);
 
-        /**
-         * saveAll 전에 각 회차 시간을 먼저 검증
-         */
+        // 회차 시간 순서 검증
+        for (LocalDateTime pt : dto.getPlayTimes()) {
+            validateScheduleWindow(pt, dto.getBookingStart(), dto.getBookingEnd());
+        }
+
+        // 일괄 회차 생성시 같은 날짜 중복 검사
+        validateDuplicateDatesInRequest(dto.getPlayTimes());
+
         List<ConcertSchedule> schedulesToSave = dto.getPlayTimes().stream()
                 .map(pt -> {
-                    validateScheduleWindow(pt, dto.getBookingStart(), dto.getBookingEnd());
                     validateScheduleOverlap(venueId, pt, null);
 
                     return ConcertSchedule.builder()
@@ -1108,6 +1118,8 @@ public class ConcertService {
     // 회차 수정 - 중복 검증 추가 및 완성
     public ConcertScheduleResponseDto updateSchedule(Long id, ConcertScheduleUpdateRequestDto dto) {
         ConcertSchedule s = scheduleRepository.findById(id).orElseThrow();
+
+        validateScheduleWindow(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd());
 
         Long venueId = s.getConcert().getSeatMap().getVenue().getId();
         validateScheduleOverlap(venueId, dto.getPlayTime(), id);
@@ -1681,6 +1693,49 @@ public class ConcertService {
 
         if (isPublished || hasSchedules) {
             throw new IllegalStateException("이미 게시되었거나 회차가 생성된 공연은 가격 및 구매 수량 제한 정책을 수정할 수 없습니다.");
+        }
+    }
+
+    /**
+     * 회차 생성 전 필수 정책 존재 여부 검증
+     * - BASE_PRICE: 좌석 생성 시 등급별 가격이 필요
+     * - PURCHASE_LIMIT: 예매/선점 제한 정책
+     */
+    private void validateRequiredPolicies(Long concertId) {
+        boolean hasBasePrice = concertPolicyRepository.existsByConcertIdAndType(concertId, PolicyType.BASE_PRICE);
+        boolean hasPurchaseLimit = concertPolicyRepository.existsByConcertIdAndType(concertId, PolicyType.PURCHASE_LIMIT);
+
+        if (!hasBasePrice && !hasPurchaseLimit) {
+            throw new IllegalStateException("기본 가격(BASE_PRICE)과 구매 수량 제한(PURCHASE_LIMIT) 정책을 먼저 등록해 주세요.");
+        }
+        if (!hasBasePrice) {
+            throw new IllegalStateException("기본 가격(BASE_PRICE) 정책을 먼저 등록해 주세요.");
+        }
+        if (!hasPurchaseLimit) {
+            throw new IllegalStateException("구매 수량 제한(PURCHASE_LIMIT) 정책을 먼저 등록해 주세요.");
+        }
+    }
+
+    /**
+     * 일괄 회차 생성 요청 안에서 같은 날짜가 중복되는지 검사
+     * 시간은 달라도 날짜가 같으면 동일 공연장 정책상 허용하지 않음
+     */
+    private void validateDuplicateDatesInRequest(List<LocalDateTime> playTimes) {
+        Set<LocalDate> seenDates = new HashSet<>();
+        Set<String> duplicatedDates = new java.util.LinkedHashSet<>();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy.MM.dd");
+
+        for (LocalDateTime playTime : playTimes) {
+            LocalDate date = playTime.toLocalDate();
+            if (!seenDates.add(date)) {
+                duplicatedDates.add(date.format(formatter));
+            }
+        }
+
+        if (!duplicatedDates.isEmpty()) {
+            throw new IllegalStateException(
+                    "요청한 회차 목록에 같은 날짜가 중복되어 있습니다: " + String.join(", ", duplicatedDates)
+            );
         }
     }
 }
