@@ -191,6 +191,12 @@ public class MemberController {
         memberService.updateMyInfo(dto);
         return ResponseEntity.ok().build();
     }
+    // 탈퇴
+    @DeleteMapping("/users/me")
+    public ResponseEntity<Void> deleteMyAccount() {
+        memberService.deleteMyAccount();
+        return ResponseEntity.noContent().build();
+    }
 
     @GetMapping("/users/me/preferences/genres")
     public ResponseEntity<List<GenreStatDto>> getGenreStats() {

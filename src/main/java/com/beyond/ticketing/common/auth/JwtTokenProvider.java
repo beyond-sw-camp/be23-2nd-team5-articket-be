@@ -103,7 +103,8 @@ public class JwtTokenProvider {
             throw new IllegalArgumentException("잘못된 토큰입니다.");
         }
         String email = claims.getSubject();
-        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("엔티티가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(()->new EntityNotFoundException("엔티티가 없습니다."));
 //        redis rt와 비교 검증(삭제하려고)
         String redisRt = redisTemplate.opsForValue().get(email);
         if(!redisRt.equals(refreshToken)){

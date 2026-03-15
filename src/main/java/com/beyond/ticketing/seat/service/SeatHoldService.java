@@ -53,7 +53,7 @@ public class SeatHoldService {
 
     public void holdSeat(Long seatId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("등록되지 않은 이메일입니다."));
         Seat seat = seatRepository.findById(seatId)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 좌석입니다."));
@@ -151,7 +151,7 @@ public class SeatHoldService {
     // 좌석 선점 해제 (프론트에서 명시적으로 해제 시 호출)
     public void releaseSeat(Long seatId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("등록되지 않은 이메일입니다."));
         Seat seat = seatRepository.findById(seatId)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 좌석입니다."));

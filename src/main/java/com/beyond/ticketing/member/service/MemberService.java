@@ -30,6 +30,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -50,8 +51,9 @@ public class MemberService {
     private final UserConcertRepository userConcertRepository;
     private final com.beyond.ticketing.concert.repository.ConcertRepository concertRepository;
     private final SseAlarmService sseAlarmService;
+    private final RedisTemplate<String, String> redisTemplate;
 
-    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService, UserConcertRepository userConcertRepository, com.beyond.ticketing.concert.repository.ConcertRepository concertRepository, SseAlarmService sseAlarmService) {
+    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder, OrderRepository orderRepository, PaymentService paymentService, UserConcertRepository userConcertRepository, com.beyond.ticketing.concert.repository.ConcertRepository concertRepository, SseAlarmService sseAlarmService, RedisTemplate<String, String> redisTemplate) {
         this.memberRepository = memberRepository;
         this.passwordEncoder = passwordEncoder;
         this.orderRepository = orderRepository;
@@ -59,9 +61,11 @@ public class MemberService {
         this.userConcertRepository = userConcertRepository;
         this.concertRepository = concertRepository;
         this.sseAlarmService = sseAlarmService;
+        this.redisTemplate = redisTemplate;
     }
     public Long save(@Valid MemberCreateDto dto) {
-        Optional<Member> optMember = memberRepository.findByEmail(dto.getEmail());
+        // 재가입 허용하기 위함
+        Optional<Member> optMember = memberRepository.findByEmailAndDelYn(dto.getEmail(), Member.DEL_YN_NO);
         if(optMember.isPresent()){
             throw new IllegalArgumentException("email중복입니다.");
         }
@@ -70,7 +74,7 @@ public class MemberService {
         return member.getId();
     }
     public Member login(MemberLoginDto dto) {
-        Optional<Member> member = memberRepository.findByEmail(dto.getEmail());
+        Optional<Member> member = memberRepository.findByEmailAndDelYn(dto.getEmail(), Member.DEL_YN_NO);
         boolean login = true;
         if (member.isPresent()) {
             if (!passwordEncoder.matches(dto.getPassword(), member.get().getPassword())) {
@@ -86,13 +90,13 @@ public class MemberService {
     }
     @Transactional(readOnly=true)
     public Member getMemberBySocialId(String socialId) {
-        Member member = memberRepository.findBySocialId(socialId).orElse(null);
+        Member member = memberRepository.findBySocialIdAndDelYn(socialId, Member.DEL_YN_NO).orElse(null);
         return member;
     }
 
     public Member createOauth(String socialId, String email, SocialType socialType) {
         //구글, 카카오로그인시 이메일이 중복될 수 있으므로 에러처리
-        Optional<Member> member = memberRepository.findByEmail(email);
+        Optional<Member> member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO);
         if(member.isPresent()&& member.get().getSocialType()!=null){
             if(member.get().getSocialType().equals(SocialType.GOOGLEKAKAO)) {
                 return member.get();// 이미 통합된 계정 → 로그인 허용
@@ -159,20 +163,33 @@ public class MemberService {
     @Transactional(readOnly=true)
     public void isVerified() {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
         if(member.getAgeVerifiedAt()==null){
             throw new NullPointerException("본인인증되지 않은 사용자입니다.");
         }
     }
-
+    // 본인인증(이니시스 인증) 완료 후 호출되는 메서드
+    // 외부 본인인증 결과를 현재 로그인 회원 정보에 반영하는 서비스 메서드
     public void updateProfile(ProfileDto profileDto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
-        member.updateAgeVerifiedAt(profileDto.getVerifiedCustomer().getBirthDate());
+        Member member =  memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(()-> new EntityNotFoundException("사용자가 없습니다."));
+
+        ProfileDto.VerifiedCustomer verifiedCustomer = profileDto.getVerifiedCustomer();
+        if (verifiedCustomer == null) {
+            throw new IllegalArgumentException("본인인증 정보가 없습니다.");
+        }
+
+        member.updateVerifiedProfile(
+                verifiedCustomer.getName(),
+                verifiedCustomer.getBirthDate(),
+                verifiedCustomer.getPhoneNumber()
+        );
     }
 
     public MemberDetailDto findByEmail(String email) {
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         MemberDetailDto dto = MemberDetailDto.fromEntity(member);
         dto.setViewingCount(orderRepository.countByMember(member));
         return dto;
@@ -216,7 +233,7 @@ public class MemberService {
 
     public void requestOrganizer() {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         member.setPendingOrganizer();
 
@@ -253,14 +270,16 @@ public class MemberService {
 
     public void updateMyInfo(MemberUpdateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        Member member =  memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         member.updateInfo(dto.getName(), dto.getPhoneNumber());
     }
 
     @Transactional(readOnly = true)
     public List<GenreStatDto> getGenreStats() {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         List<Object[]> results = orderRepository.countOrdersByCategory(member);
 
         long totalOrders = results.stream().mapToLong(r -> (Long) r[1]).sum();
@@ -281,7 +300,8 @@ public class MemberService {
     @Transactional(readOnly = true)
     public Page<ActivityDto> getRecentActivities(Pageable pageable) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
 
         List<ActivityDto> activities = new ArrayList<>();
 
@@ -343,9 +363,20 @@ public class MemberService {
                 .map(ConcertOrganizerListDto::from);
     }
     public Member mergeSocial(String email) {
-        Member member = memberRepository.findByEmail(email).orElseThrow(()->new EntityNotFoundException("회원이 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(()->new EntityNotFoundException("회원이 없습니다."));
         member.updateSocialType(SocialType.GOOGLEKAKAO);
         memberRepository.save(member);
         return member;
+    }
+    // 탈퇴
+    @Transactional
+    public void deleteMyAccount() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        // refresh token 무효화
+        redisTemplate.delete(email);
+        member.softDelete();
     }
 }

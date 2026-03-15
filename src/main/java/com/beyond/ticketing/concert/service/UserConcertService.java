@@ -41,7 +41,7 @@ public class UserConcertService {
     }
 
     public boolean toggleLike(String email, Long concertId) {
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("회원을 찾을 수 없습니다."));
         Concert concert = concertRepository.findById(concertId)
                 .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
@@ -59,7 +59,7 @@ public class UserConcertService {
     }
 
     public Map<String, Object> updateReview(String email, Long concertId, ReviewCreateDto dto) {
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("회원을 찾을 수 없습니다."));
         Concert concert = concertRepository.findById(concertId)
                 .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
@@ -86,7 +86,7 @@ public class UserConcertService {
 
     @Transactional(readOnly = true)
     public Page<OrderDto> getReviewableOrders(String email, Pageable pageable) {
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("회원을 찾을 수 없습니다."));
 
         // 전체 주문에서 필터링하거나 전용 쿼리 사용 가능. 여기서는 간단히 전체 불러온 후 필터링 (데이터가 많지 않다고 가정)
@@ -113,7 +113,7 @@ public class UserConcertService {
 
     @Transactional(readOnly = true)
     public Page<LikedConcertResDto> getLikedConcerts(String email, Pageable pageable) {
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("회원을 찾을 수 없습니다."));
 
         return userConcertRepository.findByMemberAndIsLikedTrue(member, pageable)
@@ -122,7 +122,7 @@ public class UserConcertService {
 
     @Transactional(readOnly = true)
     public UserInteractionResDto getUserInteraction(String email, Long concertId) {
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("회원을 찾을 수 없습니다."));
         Concert concert = concertRepository.findById(concertId)
                 .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
