@@ -18,6 +18,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.security.Key;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -54,7 +55,7 @@ public class JwtTokenProvider {
 //        주된 키값을 제외한 나머지 정보는 put을 사용하여 key:value세팅
         String roleName = "ROLE_" + member.getRole().toString();
         claims.put("role", roleName);
-        claims.put("roles", java.util.List.of(roleName));
+        claims.put("roles", List.of(roleName));
 //        ex)claims.put("age", member.getAge()); 형태가능
 
         Date now = new Date();
@@ -74,7 +75,7 @@ public class JwtTokenProvider {
         Claims claims = Jwts.claims().setSubject(member.getEmail());
         String roleName = "ROLE_" + member.getRole().toString();
         claims.put("role", roleName);
-        claims.put("roles", java.util.List.of(roleName));
+        claims.put("roles", List.of(roleName));
         Date now = new Date();
         String token = Jwts.builder()
                 .setClaims(claims)
