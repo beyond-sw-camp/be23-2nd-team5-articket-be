@@ -372,6 +372,9 @@ public class ConcertService {
                 .scheduleEndDate(endDate)
                 .durationMinutes(0) // TODO: 엔티티에 필드 추가 필요 시 반영
                 .ageLimit(concert.getAgeLimit())
+                .bookingCount(concert.getBookingCount())
+                .likeCount(concert.getLikeCount())
+                .reviewCount(concert.getReviewCount())
                 .performanceTimeInfo("") // TODO: 엔티티에 필드 추가 필요 시 반영
                 .videoUrl("") // TODO: 엔티티에 필드 추가 필요 시 반영
                 .build();

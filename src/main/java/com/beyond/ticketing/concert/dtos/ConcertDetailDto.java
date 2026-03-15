@@ -27,6 +27,9 @@ public class ConcertDetailDto {
     private LocalDateTime scheduleStartDate;
     private LocalDateTime scheduleEndDate;
     private Integer durationMinutes;
+    private Long bookingCount;
+    private Long likeCount;
+    private Long reviewCount;
     private int ageLimit;
     private String performanceTimeInfo;
     private String videoUrl;
