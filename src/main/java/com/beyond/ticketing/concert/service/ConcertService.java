@@ -364,6 +364,7 @@ public class ConcertService {
                 .status(concert.getStatus() != null ? concert.getStatus().name() : "DRAFT")
                 .seatMapId(concert.getSeatMap() != null ? concert.getSeatMap().getId() : null)
                 .thumImgUrl(concert.getThumImgUrl())
+                .detailImgUrls(new ArrayList<>(concert.getDetailImgUrls()))
                 .venue(venueDto)
                 .priceRange(priceRange)
                 .ticketingOpenAt(concert.getTicketingOpenAt())
@@ -391,8 +392,11 @@ public class ConcertService {
         Concert concert = concertRepository.save(dto.toEntity(member, seatMap));
         if (dto.getThumImg() != null && !dto.getThumImg().isEmpty()) {
             concert.updateThumImgUrl(uploadS3ImageForConcert(concert.getId(), dto.getThumImg(), "thumb"));
-            concertRepository.save(concert);
         }
+        if (dto.getDetailImgs() != null && !dto.getDetailImgs().isEmpty()) {
+            concert.updateDetailImgUrls(uploadS3ImagesForConcert(concert.getId(), dto.getDetailImgs(), "detail"));
+        }
+        concertRepository.save(concert);
     }
 
     // 공연 수정
@@ -401,6 +405,9 @@ public class ConcertService {
         SeatMap seatMap = seatMapRepository.findById(dto.getSeatMapId()).orElseThrow(() -> new EntityNotFoundException("배치도 없음"));
         if (dto.getNewThumImg() != null && !dto.getNewThumImg().isEmpty()) {
             dto.setThumImgUrl(uploadS3ImageForConcert(id, dto.getNewThumImg(), "thumb"));
+        }
+        if (dto.getNewDetailImgs() != null && !dto.getNewDetailImgs().isEmpty()) {
+            dto.setDetailImgUrls(uploadS3ImagesForConcert(id, dto.getNewDetailImgs(), "detail"));
         }
         concertRepository.save(dto.toEntity(concert, seatMap));
 
@@ -1026,14 +1033,6 @@ public class ConcertService {
 
         createSeats(s, seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId()), pm);
 
-        if (dto.getConcertDetailImgs() != null) {
-            for (MultipartFile img : dto.getConcertDetailImgs()) {
-                if (!img.isEmpty()) {
-                    s.addDetailImageUrl(uploadS3Image(s.getId(), img, "detail"));
-                }
-            }
-        }
-
         return toResponseDto(s);
     }
 
@@ -1127,14 +1126,6 @@ public class ConcertService {
         validateScheduleOverlap(venueId, dto.getPlayTime(), id);
 
         s.updateSchedule(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd(), dto.getStatus());
-
-        if (dto.getNewDetailImgs() != null) {
-            List<String> urls = new ArrayList<>();
-            for (MultipartFile img : dto.getNewDetailImgs()) {
-                if (!img.isEmpty()) urls.add(uploadS3Image(id, img, "detail"));
-            }
-            s.replaceDetailImages(urls);
-        }
 
         // 예매자들에게 회차 정보 변경 알림 발송
         try {
@@ -1410,6 +1401,14 @@ public class ConcertService {
         return s3Client.utilities().getUrl(b -> b.bucket(bucket).key(fn)).toExternalForm();
     }
 
+    private List<String> uploadS3ImagesForConcert(Long id, List<MultipartFile> imgs, String type) {
+        if (imgs == null || imgs.isEmpty()) return new ArrayList<>();
+        return imgs.stream()
+                .filter(img -> img != null && !img.isEmpty())
+                .map(img -> uploadS3ImageForConcert(id, img, type))
+                .collect(Collectors.toList());
+    }
+
     // 스케줄 응답 DTO 변환
     private ConcertScheduleResponseDto toResponseDto(ConcertSchedule s) {
         List<Object[]> counts = seatRepository.countAvailableSeatsByGrade(s.getId());
@@ -1427,8 +1426,6 @@ public class ConcertService {
                 .bookingStart(s.getBookingStart())
                 .bookingEnd(s.getBookingEnd())
                 .status(s.getStatus())
-                .concertThumbImgUrl(s.getConcertThumbImgUrl())
-                .concertDetailImgUrls(new ArrayList<>(s.getConcertDetailImgUrls()))
                 .availabilityByGrade(availabilityByGrade)
                 .totalSeats(total)
                 .soldSeats(sold)
