@@ -15,6 +15,12 @@ public class ConcertOrganizerListDto {
     private Integer ageLimit;
     private Long seatMapId;
     private String seatMapName;
+    private String category;
+    private java.time.LocalDateTime scheduleStartDate;
+    private java.time.LocalDateTime scheduleEndDate;
+    private Long bookingCount;
+    private Long likeCount;
+    private Long reviewCount;
 
     public static ConcertOrganizerListDto from(Concert concert) {
         return ConcertOrganizerListDto.builder()
@@ -22,8 +28,14 @@ public class ConcertOrganizerListDto {
                 .title(concert.getTitle())
                 .status(concert.getStatus())
                 .ageLimit(concert.getAgeLimit())
-                .seatMapId(concert.getSeatMap().getId())
-                .seatMapName(concert.getSeatMap().getName())
+                .seatMapId(concert.getSeatMap() != null ? concert.getSeatMap().getId() : null)
+                .seatMapName(concert.getSeatMap() != null ? concert.getSeatMap().getName() : null)
+                .category(concert.getCategory() != null ? concert.getCategory().name() : null)
+                .scheduleStartDate(concert.getScheduleStartDate())
+                .scheduleEndDate(concert.getScheduleEndDate())
+                .bookingCount(concert.getBookingCount())
+                .likeCount(concert.getLikeCount())
+                .reviewCount(concert.getReviewCount())
                 .build();
     }
 }
