@@ -470,9 +470,31 @@ public class ConcertService {
     // 공연 판매 요약
     @Transactional(readOnly = true)
     public ConcertStatsDto getStats(String p, Long id) {
-        Concert c = concertRepository.findById(id).orElseThrow();
-        long total = c.getSeatMap().getSectionList().stream().mapToLong(SeatSection::getTotalSeats).sum();
-        return ConcertStatsDto.builder().concertId(id).title(c.getTitle()).totalSeats(total).availableSeats(total).build();
+        Concert c = concertRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("공연 없음"));
+        if (!c.getMember().getEmail().equals(p)) throw new AccessDeniedException("권한 없음");
+
+        Long totalSeats = seatRepository.countAllSeatsByConcertIdAndOrganizer(p, id);
+        Long soldSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(p, id, SeatStatus.SOLD);
+        Long reservedSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(p, id, SeatStatus.HELD);
+        Long availableSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(p, id, SeatStatus.AVAILABLE);
+
+        long total = totalSeats != null ? totalSeats : 0L;
+        long sold = soldSeats != null ? soldSeats : 0L;
+        long reserved = reservedSeats != null ? reservedSeats : 0L;
+        long available = availableSeats != null ? availableSeats : 0L;
+
+        double occupancyRate = total > 0 ? (sold * 100.0 / total) : 0.0;
+
+        return ConcertStatsDto.builder()
+                .concertId(id)
+                .title(c.getTitle())
+                .totalSeats(total)
+                .soldSeats(sold)
+                .reservedSeats(reserved)
+                .availableSeats(available)
+                .occupancyRate(occupancyRate)
+                .seatsGenerated(total > 0)
+                .build();
     }
 
     // 주최자 대시보드 요약: KPI 카드 + TOP3 + 최근 7일 매출 그래프 데이터
