@@ -132,10 +132,11 @@ public class ConcertController {
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Page<ConcertOrganizerListDto>> getMyConcerts(
             @AuthenticationPrincipal String principal,
+            @RequestParam(required = false) String keyword,
             @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.DESC)
             Pageable pageable
     ) {
-        Page<ConcertOrganizerListDto> concerts = concertService.getMyConcerts(principal, pageable);
+        Page<ConcertOrganizerListDto> concerts = concertService.getMyConcerts(principal, keyword, pageable);
 
         return ResponseEntity.ok(concerts);
     }

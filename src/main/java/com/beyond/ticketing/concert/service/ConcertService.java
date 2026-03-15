@@ -454,10 +454,11 @@ public class ConcertService {
 
     // 내 공연 목록 조회
     @Transactional(readOnly = true)
-    public Page<ConcertOrganizerListDto> getMyConcerts(String p, Pageable pageable) {
+    public Page<ConcertOrganizerListDto> getMyConcerts(String p, String keyword, Pageable pageable) {
         Member member = memberRepository.findByEmailAndDelYn(p, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("회원 없음"));
-        return concertRepository.findByMember(member, pageable).map(ConcertOrganizerListDto::from);
+        return concertRepository.findByMemberAndTitleContaining(member, keyword, pageable)
+                .map(ConcertOrganizerListDto::from);
     }
 
     // 공연 게시
