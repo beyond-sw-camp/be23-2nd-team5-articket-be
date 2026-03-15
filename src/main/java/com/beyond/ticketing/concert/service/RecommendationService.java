@@ -49,7 +49,7 @@ public class RecommendationService {
         List<RecommendationSectionResDto.SectionItem> sections = new ArrayList<>();
 
         if (email != null && !email.equals("anonymousUser")) {
-            Member member = memberRepository.findByEmail(email).orElse(null);
+            Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO).orElse(null);
             if (member != null) {
                 sections.add(getUserGenreSection(member));
                 sections.add(getUserArtistSection(member));
@@ -199,7 +199,7 @@ public class RecommendationService {
         List<RecommendationKeywordResDto.KeywordItem> keywords = new ArrayList<>();
 
         if (email != null && !email.equals("anonymousUser")) {
-            Member member = memberRepository.findByEmail(email).orElse(null);
+            Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO).orElse(null);
             if (member != null) {
                 // 팔로우한 아티스트 기반 키워드 (최대 3개)
                 memberPerformerRepository.findByMember(member).stream().limit(3).forEach(pm ->
@@ -281,7 +281,7 @@ public class RecommendationService {
             return Page.empty(pageable);
         }
 
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new IllegalArgumentException("회원을 찾을 수 없습니다."));
 
         // 1. 좋아요한 공연 ID

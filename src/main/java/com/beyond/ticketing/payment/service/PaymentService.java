@@ -71,7 +71,8 @@ public class PaymentService {
 
     public Long create(OrderCreateDto dto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
 
         if (dto.getSeats() == null || dto.getSeats().isEmpty()) {
             throw new IllegalArgumentException("주문할 좌석이 없습니다.");
@@ -354,7 +355,8 @@ public class PaymentService {
 
         //결제정보 저장
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("회원이 없습니다"));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("회원이 없습니다"));
 
         Payment payment = paymentRepository.save(Payment.builder().order(order)
                 .paymentId(paymentId).member(member).amount(totalPaidAmount).bookingFeeAmount(bookingFeeAmount).build());

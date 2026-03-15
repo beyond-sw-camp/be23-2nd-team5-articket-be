@@ -130,7 +130,7 @@ public class ConcertScheduleService {
             if (email == null) {
                 throw new AuthorizationDeniedException("연령 제한이 있는 공연입니다. 로그인 후 이용해 주세요.", () -> false);
             }
-            Member member = memberRepository.findByEmail(email)
+            Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                     .orElseThrow(() -> new IllegalArgumentException("사용자 정보를 찾을 수 없습니다."));
 
             if (member.getAgeVerifiedAt() == null) {

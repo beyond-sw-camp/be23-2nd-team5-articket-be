@@ -385,7 +385,8 @@ public class ConcertService {
     /* ******************* ORGANIZER ******************* */
     // 공연 등록
     public void save(String email, ConcertOrganizerCreateDto dto) {
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("회원 없음"));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("회원 없음"));
         SeatMap seatMap = seatMapRepository.findById(dto.getSeatMapId()).orElseThrow(() -> new EntityNotFoundException("배치도 없음"));
         Concert concert = concertRepository.save(dto.toEntity(member, seatMap));
         if (dto.getThumImg() != null && !dto.getThumImg().isEmpty()) {
@@ -427,7 +428,8 @@ public class ConcertService {
     // 내 공연 목록 조회
     @Transactional(readOnly = true)
     public Page<ConcertOrganizerListDto> getMyConcerts(String p, Pageable pageable) {
-        Member member = memberRepository.findByEmail(p).orElseThrow();
+        Member member = memberRepository.findByEmailAndDelYn(p, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("회원 없음"));
         return concertRepository.findByMember(member, pageable).map(ConcertOrganizerListDto::from);
     }
 

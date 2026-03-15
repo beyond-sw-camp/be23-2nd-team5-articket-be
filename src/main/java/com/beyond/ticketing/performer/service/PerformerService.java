@@ -258,8 +258,10 @@ public class PerformerService {
     // 공연자 좋아요
     public void like(Long id) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
-        Performer performer = performerRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("공연자가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        Performer performer = performerRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("공연자가 없습니다."));
         Optional<PerformerMember> performerMember = memberPerformerRepository.findByPerformerAndMember(performer, member);
         if (!performerMember.isPresent()) {
             memberPerformerRepository.save(PerformerMember.builder()
@@ -270,8 +272,10 @@ public class PerformerService {
     // 좋아요 취소
     public void deleteLike(Long id) {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
-        Performer performer = performerRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("공연자가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        Performer performer = performerRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("공연자가 없습니다."));
         Optional<PerformerMember> performerMember = memberPerformerRepository.findByPerformerAndMember(performer, member);
         if (performerMember.isPresent()) memberPerformerRepository.delete(performerMember.get());
     }
@@ -279,7 +283,8 @@ public class PerformerService {
     // 나의 좋아요 공연자 목록 조회
     public List<PerformerMemberListDto> likeList() {
         String email = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
-        Member member = memberRepository.findByEmail(email).orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
+                .orElseThrow(() -> new EntityNotFoundException("사용자가 없습니다."));
         List<PerformerMember> perfomerMemberList = memberPerformerRepository.findByMember(member);
         return perfomerMemberList.stream()
                 .map(PerformerMemberListDto::fromEntity)
@@ -294,7 +299,7 @@ public class PerformerService {
         if ("anonymousUser".equals(principal)) {
             return null;
         }
-        return memberRepository.findByEmail(principal).orElse(null);
+        return memberRepository.findByEmailAndDelYn(principal, Member.DEL_YN_NO).orElse(null);
     }
 
     private String uploadS3Image(MultipartFile image) {

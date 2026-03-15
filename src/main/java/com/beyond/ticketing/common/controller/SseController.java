@@ -34,7 +34,7 @@ public class SseController {
     @GetMapping(value = "/connect", produces = "text/event-stream")
     public SseEmitter connect(@AuthenticationPrincipal String email) throws IOException {
         log.info("SSE connect request: {}", email);
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("Member not found"));
 
         Long id = member.getId();
@@ -57,7 +57,7 @@ public class SseController {
     // 테스트용 알림 발송 API (프론트 연동 테스트용)
     @GetMapping("/test-send")
     public String testSend(@AuthenticationPrincipal String email) {
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("Member not found"));
         
         // 현재 로그인한 나에게 'payment' 타입으로 테스트 알림 전송
@@ -69,7 +69,7 @@ public class SseController {
     @GetMapping("/disconnect")
     public void disconnect(@AuthenticationPrincipal String email) {
         log.info("SSE disconnect request: {}", email);
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmailAndDelYn(email, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("Member not found"));
         sseEmitterRegistry.removeSseEmitter(member.getId());
     }

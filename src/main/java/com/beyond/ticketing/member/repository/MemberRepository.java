@@ -15,7 +15,9 @@ import java.util.Optional;
 @Repository
 public interface MemberRepository extends JpaRepository<Member,Long> {
     Optional<Member> findByEmail(String email);
-    Optional<Member> findBySocialId(String socialId);
+
+    Optional<Member> findByEmailAndDelYn(String email, String delYn);
+    Optional<Member> findBySocialIdAndDelYn(String socialId, String delYn);
 
     Page<Member> findAll(Specification<Member> specification, Pageable pageable);
 
