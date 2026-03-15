@@ -5,6 +5,8 @@ import com.beyond.ticketing.concert.domain.ConcertStatus;
 import com.beyond.ticketing.seat.domain.SeatMap;
 import lombok.*;
 
+import java.util.List;
+
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
@@ -17,6 +19,8 @@ public class ConcertOrganizerDetailDto {
     private Long seatMapId;
     private String seatMapName;
     private String organizerEmail;
+    private String thumImgUrl;
+    private List<String> detailImgUrls;
 
     public static ConcertOrganizerDetailDto from(Concert concert, SeatMap seatMap) {
         return ConcertOrganizerDetailDto.builder()
@@ -27,6 +31,8 @@ public class ConcertOrganizerDetailDto {
                 .seatMapId(seatMap.getId())
                 .seatMapName(seatMap.getName())
                 .organizerEmail(concert.getMember().getEmail())
+                .thumImgUrl(concert.getThumImgUrl())
+                .detailImgUrls(new java.util.ArrayList<>(concert.getDetailImgUrls()))
                 .build();
     }
 }

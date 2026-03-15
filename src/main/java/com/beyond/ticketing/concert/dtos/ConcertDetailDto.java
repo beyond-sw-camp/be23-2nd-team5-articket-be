@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -19,6 +20,7 @@ public class ConcertDetailDto {
     private String status;
     private Long seatMapId;
     private String thumImgUrl;
+    private List<String> detailImgUrls;
     private VenueDto venue;
     private String priceRange;
     private LocalDateTime ticketingOpenAt;

@@ -9,6 +9,8 @@ import jakarta.validation.constraints.*;
 import lombok.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
@@ -32,8 +34,13 @@ public class ConcertOrganizerCreateDto {
 
     private MultipartFile thumImg;
     
+    private List<MultipartFile> detailImgs;
+    
     @Setter
     private String thumImgUrl;
+
+    @Setter
+    private List<String> detailImgUrls;
 
     public Concert toEntity(Member member, SeatMap seatMap){
         return Concert.builder()
@@ -44,6 +51,7 @@ public class ConcertOrganizerCreateDto {
                 .seatMap(seatMap)
                 .ageLimit(ageLimit)
                 .thumImgUrl(thumImgUrl)
+                .detailImgUrls(detailImgUrls)
                 .build();
     }
 }
