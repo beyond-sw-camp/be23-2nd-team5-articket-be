@@ -23,6 +23,10 @@ public interface ConcertRepository extends JpaRepository<Concert, Long> {
     // 내 공연 목록
     Page<Concert> findByMember(Member member, Pageable pageable);
 
+    // 내 공연 목록 + 키워드 검색
+    @Query("SELECT c FROM Concert c WHERE c.member = :member AND (:keyword IS NULL OR c.title LIKE %:keyword%)")
+    Page<Concert> findByMemberAndTitleContaining(@Param("member") Member member, @Param("keyword") String keyword, Pageable pageable);
+
     @EntityGraph(attributePaths = {"seatMap", "seatMap.venue"})
     List<Concert> findByMember(Member member);
 

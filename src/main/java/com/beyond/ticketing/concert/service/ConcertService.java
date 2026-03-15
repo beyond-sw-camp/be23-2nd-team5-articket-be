@@ -372,6 +372,9 @@ public class ConcertService {
                 .scheduleEndDate(endDate)
                 .durationMinutes(0) // TODO: 엔티티에 필드 추가 필요 시 반영
                 .ageLimit(concert.getAgeLimit())
+                .bookingCount(concert.getBookingCount())
+                .likeCount(concert.getLikeCount())
+                .reviewCount(concert.getReviewCount())
                 .performanceTimeInfo("") // TODO: 엔티티에 필드 추가 필요 시 반영
                 .videoUrl("") // TODO: 엔티티에 필드 추가 필요 시 반영
                 .build();
@@ -403,12 +406,29 @@ public class ConcertService {
     public void update(String principal, Long id, ConcertOrganizerUpdateDto dto) {
         Concert concert = concertRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("공연 없음"));
         SeatMap seatMap = seatMapRepository.findById(dto.getSeatMapId()).orElseThrow(() -> new EntityNotFoundException("배치도 없음"));
+
+        // 썸네일 업데이트
         if (dto.getNewThumImg() != null && !dto.getNewThumImg().isEmpty()) {
             dto.setThumImgUrl(uploadS3ImageForConcert(id, dto.getNewThumImg(), "thumb"));
+        } else {
+            dto.setThumImgUrl(concert.getThumImgUrl());
+        }
+
+        // 상세 이미지 업데이트 (기존 유지할 URL 리스트 + 신규 업로드 파일)
+        List<String> finalDetailUrls = new ArrayList<>();
+        if (dto.getDetailImgUrls() != null) {
+            finalDetailUrls.addAll(dto.getDetailImgUrls());
         }
         if (dto.getNewDetailImgs() != null && !dto.getNewDetailImgs().isEmpty()) {
-            dto.setDetailImgUrls(uploadS3ImagesForConcert(id, dto.getNewDetailImgs(), "detail"));
+            finalDetailUrls.addAll(uploadS3ImagesForConcert(id, dto.getNewDetailImgs(), "detail"));
         }
+
+        // 이미지 개수 제한 (최대 10장)
+        if (finalDetailUrls.size() > 10) {
+            throw new IllegalArgumentException("상세 이미지는 최대 10장까지 등록 가능합니다.");
+        }
+        dto.setDetailImgUrls(finalDetailUrls);
+
         concertRepository.save(dto.toEntity(concert, seatMap));
 
         // 예매자들에게 공연 정보 변경 알림 발송
@@ -434,10 +454,11 @@ public class ConcertService {
 
     // 내 공연 목록 조회
     @Transactional(readOnly = true)
-    public Page<ConcertOrganizerListDto> getMyConcerts(String p, Pageable pageable) {
+    public Page<ConcertOrganizerListDto> getMyConcerts(String p, String keyword, Pageable pageable) {
         Member member = memberRepository.findByEmailAndDelYn(p, Member.DEL_YN_NO)
                 .orElseThrow(() -> new EntityNotFoundException("회원 없음"));
-        return concertRepository.findByMember(member, pageable).map(ConcertOrganizerListDto::from);
+        return concertRepository.findByMemberAndTitleContaining(member, keyword, pageable)
+                .map(ConcertOrganizerListDto::from);
     }
 
     // 공연 게시
@@ -450,9 +471,31 @@ public class ConcertService {
     // 공연 판매 요약
     @Transactional(readOnly = true)
     public ConcertStatsDto getStats(String p, Long id) {
-        Concert c = concertRepository.findById(id).orElseThrow();
-        long total = c.getSeatMap().getSectionList().stream().mapToLong(SeatSection::getTotalSeats).sum();
-        return ConcertStatsDto.builder().concertId(id).title(c.getTitle()).totalSeats(total).availableSeats(total).build();
+        Concert c = concertRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("공연 없음"));
+        if (!c.getMember().getEmail().equals(p)) throw new AccessDeniedException("권한 없음");
+
+        Long totalSeats = seatRepository.countAllSeatsByConcertIdAndOrganizer(p, id);
+        Long soldSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(p, id, SeatStatus.SOLD);
+        Long reservedSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(p, id, SeatStatus.HELD);
+        Long availableSeats = seatRepository.countSeatsByConcertIdAndOrganizerAndStatus(p, id, SeatStatus.AVAILABLE);
+
+        long total = totalSeats != null ? totalSeats : 0L;
+        long sold = soldSeats != null ? soldSeats : 0L;
+        long reserved = reservedSeats != null ? reservedSeats : 0L;
+        long available = availableSeats != null ? availableSeats : 0L;
+
+        double occupancyRate = total > 0 ? (sold * 100.0 / total) : 0.0;
+
+        return ConcertStatsDto.builder()
+                .concertId(id)
+                .title(c.getTitle())
+                .totalSeats(total)
+                .soldSeats(sold)
+                .reservedSeats(reserved)
+                .availableSeats(available)
+                .occupancyRate(occupancyRate)
+                .seatsGenerated(total > 0)
+                .build();
     }
 
     // 주최자 대시보드 요약: KPI 카드 + TOP3 + 최근 7일 매출 그래프 데이터

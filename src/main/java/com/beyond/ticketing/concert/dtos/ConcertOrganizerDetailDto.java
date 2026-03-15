@@ -20,7 +20,14 @@ public class ConcertOrganizerDetailDto {
     private String seatMapName;
     private String organizerEmail;
     private String thumImgUrl;
-    private List<String> detailImgUrls;
+    private java.util.List<String> detailImgUrls;
+    private String category;
+    private java.time.LocalDateTime scheduleStartDate;
+    private java.time.LocalDateTime scheduleEndDate;
+    private java.time.LocalDateTime ticketingOpenAt;
+    private Long bookingCount;
+    private Long likeCount;
+    private Long reviewCount;
 
     public static ConcertOrganizerDetailDto from(Concert concert, SeatMap seatMap) {
         return ConcertOrganizerDetailDto.builder()
@@ -33,6 +40,13 @@ public class ConcertOrganizerDetailDto {
                 .organizerEmail(concert.getMember().getEmail())
                 .thumImgUrl(concert.getThumImgUrl())
                 .detailImgUrls(new java.util.ArrayList<>(concert.getDetailImgUrls()))
+                .category(concert.getCategory() != null ? concert.getCategory().name() : null)
+                .scheduleStartDate(concert.getScheduleStartDate())
+                .scheduleEndDate(concert.getScheduleEndDate())
+                .ticketingOpenAt(concert.getTicketingOpenAt())
+                .bookingCount(concert.getBookingCount())
+                .likeCount(concert.getLikeCount())
+                .reviewCount(concert.getReviewCount())
                 .build();
     }
 }
