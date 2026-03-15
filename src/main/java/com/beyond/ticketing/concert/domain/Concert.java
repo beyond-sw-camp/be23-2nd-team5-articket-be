@@ -7,6 +7,8 @@ import lombok.*;
 import org.hibernate.annotations.Formula;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @AllArgsConstructor
@@ -36,6 +38,12 @@ public class Concert {
     private SeatMap seatMap;
     
     private String thumImgUrl;
+    
+    @ElementCollection
+    @CollectionTable(name = "concert_detail_images", joinColumns = @JoinColumn(name = "concert_id"))
+    @Column(name = "detail_img_url")
+    @Builder.Default
+    private List<String> detailImgUrls = new ArrayList<>();
     
     private int ageLimit;
 
@@ -70,5 +78,9 @@ public class Concert {
 
     public void updateThumImgUrl(String thumImgUrl) {
         this.thumImgUrl = thumImgUrl;
+    }
+
+    public void updateDetailImgUrls(List<String> detailImgUrls) {
+        this.detailImgUrls = detailImgUrls;
     }
 }

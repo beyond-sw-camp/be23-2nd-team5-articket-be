@@ -102,9 +102,11 @@ public class ConcertController {
     public ResponseEntity<Void> create(
             @AuthenticationPrincipal String principal,
             @RequestPart("dto") @Valid ConcertOrganizerCreateDto dto,
-            @RequestPart(value = "thumImg", required = false) MultipartFile thumImg
+            @RequestPart(value = "thumImg", required = false) MultipartFile thumImg,
+            @RequestPart(value = "detailImgs", required = false) List<MultipartFile> detailImgs
     ) {
         dto.setThumImg(thumImg);
+        dto.setDetailImgs(detailImgs);
         concertService.save(principal, dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(null);
     }
@@ -116,9 +118,11 @@ public class ConcertController {
             @AuthenticationPrincipal String principal,
             @PathVariable Long concertId,
             @RequestPart("dto") @Valid ConcertOrganizerUpdateDto dto,
-            @RequestPart(value = "newThumImg", required = false) MultipartFile newThumImg
+            @RequestPart(value = "newThumImg", required = false) MultipartFile newThumImg,
+            @RequestPart(value = "newDetailImgs", required = false) List<MultipartFile> newDetailImgs
     ) {
         dto.setNewThumImg(newThumImg);
+        dto.setNewDetailImgs(newDetailImgs);
         concertService.update(principal, concertId, dto);
         return ResponseEntity.status(HttpStatus.OK).body(null);
     }
@@ -172,15 +176,7 @@ public class ConcertController {
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<ConcertScheduleResponseDto> createSchedule(
             @PathVariable Long concertId,
-            @RequestPart("schedule") ConcertScheduleRequestDto requestDto,
-            @RequestPart(value = "thumbImg", required = false) MultipartFile thumbImg,
-            @RequestPart(value = "detailImgs[]", required = false) MultipartFile[] detailImgsArray) {
-
-        requestDto.setConcertThumbImg(thumbImg);
-
-        List<MultipartFile> detailImgs = detailImgsArray != null ?
-                Arrays.asList(detailImgsArray) : new ArrayList<>();
-        requestDto.setConcertDetailImgs(detailImgs);
+            @RequestBody ConcertScheduleRequestDto requestDto) {
 
         ConcertScheduleResponseDto response = concertService.createSchedule(concertId, requestDto);
         return ResponseEntity.ok(response);
@@ -200,14 +196,7 @@ public class ConcertController {
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<ConcertScheduleResponseDto> updateSchedule(
             @PathVariable Long scheduleId,
-            @RequestPart("schedule") ConcertScheduleUpdateRequestDto requestDto,
-            @RequestPart(value = "newThumbImg", required = false) MultipartFile newThumbImg,
-            @RequestPart(value = "newDetailImgs[]", required = false) MultipartFile[] newDetailImgsArray) {
-
-        requestDto.setNewThumbImg(newThumbImg);
-        List<MultipartFile> newDetailImgs = newDetailImgsArray != null ?
-                Arrays.asList(newDetailImgsArray) : new ArrayList<>();
-        requestDto.setNewDetailImgs(newDetailImgs);
+            @RequestBody ConcertScheduleUpdateRequestDto requestDto) {
 
         return ResponseEntity.ok(concertService.updateSchedule(scheduleId, requestDto));
     }
