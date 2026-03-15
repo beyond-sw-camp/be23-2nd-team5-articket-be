@@ -403,12 +403,29 @@ public class ConcertService {
     public void update(String principal, Long id, ConcertOrganizerUpdateDto dto) {
         Concert concert = concertRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("공연 없음"));
         SeatMap seatMap = seatMapRepository.findById(dto.getSeatMapId()).orElseThrow(() -> new EntityNotFoundException("배치도 없음"));
+
+        // 썸네일 업데이트
         if (dto.getNewThumImg() != null && !dto.getNewThumImg().isEmpty()) {
             dto.setThumImgUrl(uploadS3ImageForConcert(id, dto.getNewThumImg(), "thumb"));
+        } else {
+            dto.setThumImgUrl(concert.getThumImgUrl());
+        }
+
+        // 상세 이미지 업데이트 (기존 유지할 URL 리스트 + 신규 업로드 파일)
+        List<String> finalDetailUrls = new ArrayList<>();
+        if (dto.getDetailImgUrls() != null) {
+            finalDetailUrls.addAll(dto.getDetailImgUrls());
         }
         if (dto.getNewDetailImgs() != null && !dto.getNewDetailImgs().isEmpty()) {
-            dto.setDetailImgUrls(uploadS3ImagesForConcert(id, dto.getNewDetailImgs(), "detail"));
+            finalDetailUrls.addAll(uploadS3ImagesForConcert(id, dto.getNewDetailImgs(), "detail"));
         }
+
+        // 이미지 개수 제한 (최대 10장)
+        if (finalDetailUrls.size() > 10) {
+            throw new IllegalArgumentException("상세 이미지는 최대 10장까지 등록 가능합니다.");
+        }
+        dto.setDetailImgUrls(finalDetailUrls);
+
         concertRepository.save(dto.toEntity(concert, seatMap));
 
         // 예매자들에게 공연 정보 변경 알림 발송
