@@ -33,14 +33,6 @@ public class ConcertSchedule {
     @Column(nullable = false)
     private ConcertScheduleStatus status;
 
-    private String concertThumbImgUrl;
-
-    @ElementCollection
-    @CollectionTable(name = "concert_detail_images", joinColumns = @JoinColumn(name = "schedule_id"))
-    @Column(name = "detail_img_url")
-    @Builder.Default
-    private List<String> concertDetailImgUrls = new ArrayList<>();
-
     @CreationTimestamp
     private LocalDateTime createdAt;
 
@@ -51,19 +43,6 @@ public class ConcertSchedule {
     @JoinColumn(name = "concert_id", nullable = false)
     private Concert concert;
 
-    // 썸네일 업데이트
-    public void updateThumbImageUrl(String thumbUrl) {
-        this.concertThumbImgUrl = thumbUrl;
-    }
-
-    // 디테일 이미지 추가 (List에 추가)
-    public void addDetailImageUrl(String detailUrl) {
-        if (this.concertDetailImgUrls == null) {
-            this.concertDetailImgUrls = new ArrayList<>();
-        }
-        this.concertDetailImgUrls.add(detailUrl);
-    }
-
     // 회차 기본 정보 수정
     public void updateSchedule(LocalDateTime playTime, LocalDateTime bookingStart,
                                LocalDateTime bookingEnd, ConcertScheduleStatus status) {
@@ -72,29 +51,4 @@ public class ConcertSchedule {
         if (bookingEnd != null) this.bookingEnd = bookingEnd;
         if (status != null) this.status = status;
     }
-
-    // 이미지 경로에서 파일명 추출
-    public String extractFileNameFromUrl(String imageUrl) {
-        if (imageUrl == null) return null;
-        return imageUrl.substring(imageUrl.lastIndexOf("/") + 1);
-    }
-
-    // 썸네일 URL 변경 (기존 삭제 후 신규 설정)
-    public void changeThumbImageUrl(String newThumbUrl) {
-        // 기존 S3 파일 삭제는 Service에서 처리
-        this.concertThumbImgUrl = newThumbUrl;
-    }
-
-    // 디테일 이미지 전체 교체 (기존 삭제 후 신규 설정)
-    public void replaceDetailImages(List<String> newDetailUrls) {
-        // 기존 S3 파일 삭제는 Service에서 처리
-        if (this.concertDetailImgUrls == null) {
-            this.concertDetailImgUrls = new ArrayList<>();
-        }
-        this.concertDetailImgUrls.clear();
-        if (newDetailUrls != null) {
-            this.concertDetailImgUrls.addAll(newDetailUrls);
-        }
-    }
-
 }

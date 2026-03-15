@@ -19,7 +19,7 @@ public class ConcertScheduleDetailDto {
     private LocalDateTime bookingStart;
     private LocalDateTime bookingEnd;
     private ConcertScheduleStatus status;
-    private String concertThumbImgUrl;
+    private String concertThumImgUrl;
     private List<String> concertDetailImgUrls;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
