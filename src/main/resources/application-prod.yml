@@ -39,10 +39,10 @@ oauth:
   google:
     client-id: ${OAUTH_GOOGLE_ID}
     client-secret: ${OAUTH_GOOGLE_SECRET}
-    redirect-uri: ${OAUTH_GOOGLE_URI}
+    redirect-uri: https://${OAUTH_GOOGLE_URI}/oauth/google/redirect
   kakao:
     client-id: ${OAUTH_KAKAO_ID}
-    redirect-uri: http://${OAUTH_KAKAO_URI}:3000/oauth/kakao/redirect
+    redirect-uri: https://${OAUTH_KAKAO_URI}/oauth/kakao/redirect
 
 portone:
   secret: ${PORTONE_SECRET}

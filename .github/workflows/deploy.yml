@@ -45,5 +45,5 @@ jobs:
 
       - name: eks kubectl apply
         run: |
-          kubectl apply -f ./k8s/articket_depl_svc.yml
           kubectl rollout restart deployment articket-deployment -n articket-ns
+#          kubectl apply -f ./k8s/articket_depl_svc.yml
