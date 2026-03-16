@@ -22,7 +22,11 @@ spring:
     database-platform: org.hibernate.dialect.MariaDBDialect
     generate-ddl: true
     hibernate:
-      ddl-auto : update
+      ddl-auto : create
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Seoul
     show_sql: true
 
   redis:
