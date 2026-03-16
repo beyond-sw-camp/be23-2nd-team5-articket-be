@@ -1,0 +1,61 @@
+spring:
+  config:
+    active:
+      on-profile: prod
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+  datasource:
+    driver-class-name: org.mariadb.jdbc.Driver
+    url: jdbc:mariadb://${DB_HOST}:3306/ticketing?useSSL=true
+    username: admin
+    password: ${DB_PW}
+    hikari:
+      maximum-pool-size: 50
+      minimum-idle: 10
+      connection-timeout: 20000
+
+  jpa:
+    open-in-view: false
+    database: mysql
+    database-platform: org.hibernate.dialect.MariaDBDialect
+    generate-ddl: true
+    hibernate:
+      ddl-auto : update
+    show_sql: true
+
+  redis:
+    host: articket-redis
+    port: 6379
+
+jwt:
+  expiration: 60
+  secretKey: ${JWT_AT}
+  expirationRt: 3000
+  secretKeyRt: ${JWT_RT}
+
+oauth:
+  google:
+    client-id: ${OAUTH_GOOGLE_ID}
+    client-secret: ${OAUTH_GOOGLE_SECRET}
+    redirect-uri: ${OAUTH_GOOGLE_URI}
+  kakao:
+    client-id: ${OAUTH_KAKAO_ID}
+    redirect-uri: http://${OAUTH_KAKAO_URI}:3000/oauth/kakao/redirect
+
+portone:
+  secret: ${PORTONE_SECRET}
+
+queue:
+  admit:
+    batch-size: 100
+
+aws:
+  credentials:
+    access-key: ${AWS_ACCESS}
+    secret-key: ${AWS_SECRET}
+  region: ap-northeast-2
+  s3:
+    bucket: be23-team5-ticketing-image
+

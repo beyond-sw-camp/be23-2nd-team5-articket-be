@@ -1,0 +1,31 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: articket-issuer
+  namespace: articket-ns
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: articket@test.com
+    privateKeySecretRef:
+      name: articket-issuer
+    solvers:
+      - http01:
+          ingress:
+            class: nginx
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: server-articket-cloud-tls
+  namespace: articket-ns
+spec:
+  secretName: server-articket-cloud-tls
+  duration: 2160h
+  renewBefore: 360h
+  issuerRef:
+    name: articket-issuer
+    kind: ClusterIssuer
+  commonName: server.articket.cloud
+  dnsNames:
+    - server.articket.cloud
