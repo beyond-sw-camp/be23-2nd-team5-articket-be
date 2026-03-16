@@ -54,6 +54,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/",
+                                "/health",
                                 "/member/create",
                                 "/member/doLogin",
                                 "/member/refresh-at",
