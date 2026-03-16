@@ -84,7 +84,7 @@ public class SecurityConfig {
         // 프론트 도메인에 맞게 수정
         config.setAllowedOrigins(Arrays.asList(
                 "http://localhost:3000",
-                "http://localhost:5173"
+                "https://www.articket.cloud"
         ));
 
         config.setAllowedMethods(Arrays.asList("*"));
