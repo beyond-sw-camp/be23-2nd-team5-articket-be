@@ -1,9 +1,9 @@
-name: deploy order order-backend
+name: deploy articket articket-backend
 
 on:
   push:
     branches:
-      - dev
+      - main
 
 jobs:
   build-and-deploy:
