@@ -25,7 +25,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -148,20 +152,6 @@ public class SeatMapService {
     // 레이아웃 저장 API
     @Transactional
     public void updateLayout(Long seatMapId, VenueLayoutUpdateDto layoutDto) {
-        System.out.println("[DEBUG] updateLayout 수신 데이터: " + layoutDto);
-        if (layoutDto.getSections() != null) {
-            for (int i = 0; i < layoutDto.getSections().size(); i++) {
-                SectionLayoutDto sec = layoutDto.getSections().get(i);
-                System.out.println("[DEBUG] Section[" + i + "]: id=" + sec.getId() +
-                        ", name=" + sec.getName() +
-                        ", xPos=" + sec.getXPos() +
-                        ", yPos=" + sec.getYPos() +
-                        ", rotation=" + sec.getRotation() +
-                        ", totalRow=" + sec.getTotalRow() +
-                        ", seatsPerRow=" + sec.getSeatsPerRow() +
-                        ", initialGrade=" + sec.getInitialGrade());
-            }
-        }
 
         SeatMap seatMap = seatMapRepository.findById(seatMapId)
                 .orElseThrow(() -> new EntityNotFoundException("배치도를 찾을 수 없습니다."));
@@ -170,7 +160,30 @@ public class SeatMapService {
             throw new IllegalStateException("이미 게시된 배치도는 수정할 수 없습니다.");
         }
 
-        // 0. 여러 stage 저장 (stages 배열이 있으면 stageListJson으로 저장)
+        // 화면에서 넘어온 section 목록 안전하게 받기
+        // 프론트에서 sections가 없을 수도 있으니 null 대신 빈 리스트로 바꿈 (NullPointerException 방지)
+        List<SectionLayoutDto> sectionDtos = layoutDto.getSections() == null
+                ? Collections.emptyList()
+                : layoutDto.getSections();
+
+        // 현재 화면(payload)에 포함된 기존 section id 목록
+        // 프론트가 보낸 section들 중 기존 DB에 있던 section들만 골라냄
+        // 신규 section은 아직 DB id가 없으므로 id == null
+        Set<Long> incomingSectionIds = sectionDtos.stream()
+                .map(SectionLayoutDto::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        // DB에 있는 기존 section 중 payload에 없는 것은 삭제
+        // 프론트 payload에 없는 section은 “화면에서 삭제한 것”으로 간주 (= 현재 화면 상태를 DB와 동기화하기 위한 삭제 처리)
+        List<SeatSection> existingSections = seatSectionRepository.findBySeatMapId(seatMapId);
+        for (SeatSection existingSection : existingSections) {
+            if (!incomingSectionIds.contains(existingSection.getId())) {
+                seatSectionService.deleteSection(existingSection.getId());
+            }
+        }
+
+        // 여러 stage 저장 (stages 배열이 있으면 stageListJson으로 저장)
         if (layoutDto.getStages() != null && !layoutDto.getStages().isEmpty()) {
             try {
                 String json = new ObjectMapper().writeValueAsString(layoutDto.getStages());
@@ -192,20 +205,22 @@ public class SeatMapService {
             );
         }
 
-        // 0-1. 썸네일 업데이트
+        // 썸네일 업데이트
         if (layoutDto.getThumbnailUrl() != null) {
             seatMap.updateThumbnail(layoutDto.getThumbnailUrl());
         }
 
-        for (SectionLayoutDto secDto : layoutDto.getSections()) {
+        // 현재 화면에 있는 section들을 하나씩 순회
+        for (SectionLayoutDto secDto : sectionDtos) {
             // sectionId가 null이면 신규 구역 생성 후 다음으로 이동
             if (secDto.getId() == null) {
-                System.out.println("[DEBUG] 신규 구역 생성 - name=" + secDto.getName() +
-                        ", xPos=" + secDto.getXPos() + ", yPos=" + secDto.getYPos() +
-                        ", rotation=" + secDto.getRotation() +
-                        ", rules=" + (secDto.getRules() != null ? secDto.getRules().size() : 0));
-
-                // rules를 SeatSectionCreateDto.SeatRule로 변환
+                /**
+                 *  rules를 SeatSectionCreateDto.SeatRule로 변환
+                 *  프론트의 좌석 규칙(rules)을
+                 * SeatSectionCreateDto가 쓰는 내부 규칙 형태로 바꿈
+                 * 이 규칙은:
+                 * 몇 행/몇 열인지, 좌석 등급이 뭔지, 표시/비표시인지 담고 있음
+                  */
                 List<SeatSectionCreateDto.SeatRule> seatRules = null;
                 if (secDto.getRules() != null && !secDto.getRules().isEmpty()) {
                     seatRules = secDto.getRules().stream()
@@ -216,9 +231,9 @@ public class SeatMapService {
                                     rule.getVisible()
                             ))
                             .collect(java.util.stream.Collectors.toList());
-                    System.out.println("[DEBUG] Rules 변환됨: " + seatRules.size() + "개");
                 }
 
+                // 신규 section 생성용 DTO 만들기
                 SeatSectionCreateDto createDto = SeatSectionCreateDto.builder()
                         .name(secDto.getName())
                         .totalRow(secDto.getTotalRow() != null ? secDto.getTotalRow() : 5)
@@ -230,35 +245,32 @@ public class SeatMapService {
                         .rowLabelType(secDto.getRowLabelType() != null ? secDto.getRowLabelType() : "left")
                         .rules(seatRules)
                         .build();
+                // 신규 section 생성
                 seatSectionService.createSection(seatMapId, createDto);
                 continue;
             }
 
-            // sectionId가 있으면 기존 구역 위치/이름 수정
-            // ※ seatSectionService.findById()는 @Transactional(readOnly=true) 메서드라
-            //    Hibernate FlushMode가 MANUAL로 설정돼 dirty checking이 동작하지 않을 수 있음.
-            //    Repository를 직접 사용하여 현재 writable 트랜잭션 안에서 엔티티를 로드.
+            // 기존 section이면 DB에서 로드
+            //  seatSectionService.findById()는 @Transactional(readOnly=true) 메서드라
+            //   Hibernate FlushMode가 MANUAL로 설정돼 dirty checking이 동작하지 않을 수 있음.
+            //   Repository를 직접 사용하여 현재 writable 트랜잭션 안에서 엔티티를 로드.
             SeatSection section = seatSectionRepository.findById(secDto.getId())
                     .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 구역입니다. ID: " + secDto.getId()));
 
-            System.out.println("[DEBUG] Section " + secDto.getId() + " BEFORE: xPos=" + section.getXPos() +
-                    ", yPos=" + section.getYPos() + ", rotation=" + section.getRotation());
-
+            // 기존 section 위치/회전 업데이트
             section.updatePosition(secDto.getXPos(), secDto.getYPos(), secDto.getRotation());
 
-            System.out.println("[DEBUG] Section " + secDto.getId() + " AFTER: xPos=" + section.getXPos() +
-                    ", yPos=" + section.getYPos() + ", rotation=" + section.getRotation());
-
+            // section 이름 수정
             if (secDto.getName() != null && !secDto.getName().isBlank()) {
                 section.updateName(secDto.getName());
             }
+            // row label 방향 수정
             if (secDto.getRowLabelType() != null) {
                 section.updateRowLabelType(secDto.getRowLabelType());
             }
 
             // dirty checking에만 의존하지 않고 명시적으로 save 호출하여 DB 반영 보장
             seatSectionRepository.save(section);
-            System.out.println("[DEBUG] Section " + secDto.getId() + " SAVED");
 
             // 좌석 목록이 있을 때만 개별 좌석 업데이트
             if (secDto.getSeats() != null && !secDto.getSeats().isEmpty()) {
@@ -266,11 +278,18 @@ public class SeatMapService {
                     if (seatDto.getId() == null) continue; // ID 없는 좌석(미저장)은 건너뜀
                     SeatDefinition def = seatDefinitionRepository.findById(seatDto.getId())
                             .orElseThrow(() -> new EntityNotFoundException("좌석을 찾을 수 없습니다."));
+                    // 좌석 속성 수정
                     def.updateLayout(seatDto.getGrade(), seatDto.getIsVisible());
                     // dirty checking에만 의존하지 않고 명시적으로 save 호출하여 DB 반영 보장
                     seatDefinitionRepository.save(def);
                 }
             }
         }
+        // seatMap 즉시 flush
+        seatMapRepository.saveAndFlush(seatMap);
+        // 다시 조회했을 때 최신 좌표가 보이게
+        seatSectionRepository.flush();
+        // 좌석 등급/visible 수정 사항을 즉시 반영
+        seatDefinitionRepository.flush();
     }
 }
