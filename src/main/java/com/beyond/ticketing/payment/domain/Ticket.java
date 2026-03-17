@@ -21,6 +21,7 @@ public class Ticket {
     private String ticketNumber;
     private String qrCodeImgUrl;
     private String barcode;
+    @Enumerated(EnumType.STRING)
     @Builder.Default
     private TicketStatus status = TicketStatus.ISSUED;
     private Long finalPrice;
