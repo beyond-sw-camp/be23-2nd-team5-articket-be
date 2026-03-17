@@ -141,14 +141,19 @@ public class ConcertController {
         return ResponseEntity.ok(concerts);
     }
 
-    // 공연 게시
-    @PostMapping("/organizer/{concertId}/publish")
+    // 공연 숨기기
+    @PostMapping("/organizer/{concertId}/hide")
     @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<Void> publish(
-            @AuthenticationPrincipal String principal,
-            @PathVariable Long concertId
-    ) {
-        concertService.publish(principal, concertId);
+    public ResponseEntity<Void> hide(@AuthenticationPrincipal String principal, @PathVariable Long concertId) {
+        concertService.hideConcert(principal, concertId);
+        return ResponseEntity.ok().build();
+    }
+
+    // 공연 숨김 해제 (보이기)
+    @PostMapping("/organizer/{concertId}/show")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Void> show(@AuthenticationPrincipal String principal, @PathVariable Long concertId) {
+        concertService.showConcert(principal, concertId);
         return ResponseEntity.ok().build();
     }
 
@@ -200,6 +205,14 @@ public class ConcertController {
             @RequestBody ConcertScheduleUpdateRequestDto requestDto) {
 
         return ResponseEntity.ok(concertService.updateSchedule(scheduleId, requestDto));
+    }
+
+    // 회차 삭제
+    @DeleteMapping("/organizer/schedules/{scheduleId}")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    public ResponseEntity<Void> deleteSchedule(@PathVariable Long scheduleId) {
+        concertService.deleteSchedule(scheduleId);
+        return ResponseEntity.ok().build();
     }
 
     // concertId에 따른 공연 정책 생성
