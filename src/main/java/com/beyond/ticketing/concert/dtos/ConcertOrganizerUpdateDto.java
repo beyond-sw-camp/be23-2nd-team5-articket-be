@@ -7,7 +7,11 @@ import com.beyond.ticketing.seat.domain.SeatMap;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -23,7 +27,7 @@ public class ConcertOrganizerUpdateDto {
     @NotNull(message = "공연 카테고리는 필수입니다.")
     private ConcertCategory category;
 
-    @NotNull(message = "공연 상태는 필수입니다.")
+    // 공연 상태는 회차 상태에서 자동 동기화하므로 수정 화면에서 받지 않음
     private ConcertStatus status;
 
     @NotNull(message = "연령 제한은 필수입니다.")
@@ -34,9 +38,9 @@ public class ConcertOrganizerUpdateDto {
     private Long seatMapId;
 
     private MultipartFile newThumImg;
-    
+
     private List<MultipartFile> newDetailImgs;
-    
+
     @Setter
     private String thumImgUrl;
 
@@ -48,7 +52,8 @@ public class ConcertOrganizerUpdateDto {
                 .id(existingConcert.getId())
                 .title(title)
                 .category(category)
-                .status(status)
+                // 상태값을 보내지 않으면 기존 공연 상태를 그대로 유지한다.
+                .status(status != null ? status : existingConcert.getStatus())
                 .member(existingConcert.getMember())
                 .seatMap(seatMap)
                 .ageLimit(ageLimit)

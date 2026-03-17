@@ -17,22 +17,6 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
 
     boolean existsByConcertId(Long concertId);
 
-    @Query("SELECT DISTINCT cs FROM ConcertSchedule cs " +
-            "JOIN FETCH cs.concert c " +
-            "WHERE c.id IN :concertIds " +
-            "OR cs.id IN (SELECT pcs.concertScheduleId FROM PerformerConcertSchedule pcs WHERE pcs.performer.id IN :performerIds) " +
-            "ORDER BY cs.playTime ASC")
-    Page<ConcertSchedule> findByConcertIdsOrPerformerIds(
-            @Param("concertIds") List<Long> concertIds,
-            @Param("performerIds") List<Long> performerIds,
-            Pageable pageable
-    );
-
-    @Query("SELECT cs FROM ConcertSchedule cs " +
-            "JOIN FETCH cs.concert c " +
-            "WHERE cs.id IN (SELECT pcs.concertScheduleId FROM PerformerConcertSchedule pcs WHERE pcs.performer.id IN :performerIds)")
-    Page<ConcertSchedule> findByPerformerIds(@Param("performerIds") List<Long> performerIds, Pageable pageable);
-
     @Query("SELECT cs FROM ConcertSchedule cs " +
             "LEFT JOIN FETCH cs.concert c " +
             "WHERE c.id = :concertId " +
@@ -71,15 +55,22 @@ public interface ConcertScheduleRepository extends JpaRepository<ConcertSchedule
     int updateStatusToClosed(@Param("now") LocalDateTime now);
 
     @Modifying
-    @Query("UPDATE Concert c SET c.status = 'AVAILABLE' WHERE EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status = 'OPEN')")
+    @Query("UPDATE Concert c SET c.status = 'AVAILABLE' " +
+            "WHERE c.status <> 'HIDDEN' " +
+            "AND EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status = 'OPEN')")
     int updateConcertStatusToAvailable();
 
     @Modifying
-    @Query("UPDATE Concert c SET c.status = 'UPCOMING' WHERE c.status != 'AVAILABLE' AND EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status = 'READY')")
+    @Query("UPDATE Concert c SET c.status = 'UPCOMING' " +
+            "WHERE c.status NOT IN ('AVAILABLE', 'HIDDEN') " +
+            "AND EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status = 'READY')")
     int updateConcertStatusToUpcoming();
 
     @Modifying
-    @Query("UPDATE Concert c SET c.status = 'CLOSED' WHERE NOT EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status != 'CLOSED') AND EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c)")
+    @Query("UPDATE Concert c SET c.status = 'CLOSED' " +
+            "WHERE c.status <> 'HIDDEN' " +
+            "AND NOT EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c AND cs.status != 'CLOSED') " +
+            "AND EXISTS (SELECT 1 FROM ConcertSchedule cs WHERE cs.concert = c)")
     int updateConcertStatusToClosed();
 
     @Query("SELECT cs FROM ConcertSchedule cs " +

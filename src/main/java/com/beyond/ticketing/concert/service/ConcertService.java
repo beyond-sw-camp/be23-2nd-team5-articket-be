@@ -238,8 +238,9 @@ public class ConcertService {
         Specification<Concert> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // 기본적으로 DRAFT가 아닌 공연만 노출 (사용자용)
+            // 기본적으로 DRAFT와 HIDDEN이 아닌 공연만 노출 (사용자용)
             predicates.add(cb.notEqual(root.get("status"), ConcertStatus.DRAFT));
+            predicates.add(cb.notEqual(root.get("status"), ConcertStatus.HIDDEN));
 
             if (dto != null) {
                 // 키워드 검색 (제목)
@@ -316,7 +317,8 @@ public class ConcertService {
     @Transactional(readOnly = true)
     public ConcertDetailDto getDetail(String principal, Long concertId) {
         Concert concert = concertRepository.findById(concertId).orElseThrow(() -> new EntityNotFoundException("공연 없음"));
-        if (principal == null && concert.getStatus() == ConcertStatus.DRAFT)
+        if (principal == null && (concert.getStatus() == ConcertStatus.DRAFT ||
+                        concert.getStatus() == ConcertStatus.HIDDEN))
             throw new EntityNotFoundException("조회 권한 없음");
 
         List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concertId);
@@ -461,11 +463,59 @@ public class ConcertService {
                 .map(ConcertOrganizerListDto::from);
     }
 
-    // 공연 게시
-    public void publish(String p, Long id) {
-        Concert c = concertRepository.findById(id).orElseThrow();
-        if (!c.getMember().getEmail().equals(p)) throw new RuntimeException("권한 없음");
-        c.publish();
+    // 공연 숨기기
+    public void hideConcert(String principal, Long concertId) {
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new EntityNotFoundException("공연을 찾을 수 없습니다."));
+
+        if (!concert.getMember().getEmail().equals(principal)) {
+            throw new RuntimeException("권한이 없습니다.");
+        }
+
+        // HIDDEN은 스케줄러가 덮어쓰지 않도록 별도 상태로 관리
+        concert.hide();
+    }
+
+    // 공연 숨김 해제 (보이기)
+    public void showConcert(String principal, Long concertId) {
+        Concert concert = concertRepository.findById(concertId)
+                .orElseThrow(() -> new EntityNotFoundException("공연이 없습니다."));
+
+        if (!concert.getMember().getEmail().equals(principal)) {
+            throw new RuntimeException("권한이 없습니다.");
+        }
+
+        List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concertId);
+
+        // 회차가 하나도 없으면 다시 작성중 공연으로 복원
+        if (schedules.isEmpty()) {
+            concert.unhide(ConcertStatus.DRAFT);
+            return;
+        }
+
+        // 숨김 해제 시 회차 상태를 기준으로 복원
+        boolean hasOpenSchedule = schedules.stream()
+                .anyMatch(schedule -> schedule.getStatus() == ConcertScheduleStatus.OPEN);
+
+        boolean hasReadySchedule = schedules.stream()
+                .anyMatch(schedule -> schedule.getStatus() == ConcertScheduleStatus.READY);
+
+        boolean allClosed = schedules.stream()
+                .allMatch(schedule -> schedule.getStatus() == ConcertScheduleStatus.CLOSED);
+
+        if (hasOpenSchedule) {
+            // 하나라도 예매 중 회차가 있으면 공연도 예매 가능
+            concert.unhide(ConcertStatus.AVAILABLE);
+        } else if (hasReadySchedule) {
+            // 예매 중은 없고 오픈 예정 회차가 있으면 공연은 오픈 예정
+            concert.unhide(ConcertStatus.UPCOMING);
+        } else if (allClosed) {
+            // 모든 회차가 마감된 경우에만 공연 마감 처리
+            concert.unhide(ConcertStatus.CLOSED);
+        } else {
+            // 회차가 있어도 아직 전부 DRAFT인 경우는 다시 초안 상태
+            concert.unhide(ConcertStatus.DRAFT);
+        }
     }
 
     // 공연 판매 요약
@@ -1039,7 +1089,7 @@ public class ConcertService {
 
     // concertId에 따른 회차 생성
     public ConcertScheduleResponseDto createSchedule(Long id, ConcertScheduleRequestDto dto) {
-        Concert c = concertRepository.findById(id)
+        Concert concert = concertRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
 
         // BASE_PRICE, PURCHASE_LIMIT 두 정책이 모두 있어야 진행 가능
@@ -1050,17 +1100,18 @@ public class ConcertService {
          * 잘못된 회차는 save, 좌석 생성, 이미지 업로드까지 가지 않게 미리 차단
          */
         validateScheduleWindow(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd());
+        ConcertScheduleStatus initialStatus = validateCreatableScheduleStatus(dto.getStatus(), dto.getBookingStart());
 
-        Long venueId = c.getSeatMap().getVenue().getId();
+        Long venueId = concert.getSeatMap().getVenue().getId();
         validateScheduleOverlap(venueId, dto.getPlayTime(), null);
 
         ConcertSchedule s = scheduleRepository.save(
                 ConcertSchedule.builder()
-                        .concert(c)
+                        .concert(concert)
                         .playTime(dto.getPlayTime())
                         .bookingStart(dto.getBookingStart())
                         .bookingEnd(dto.getBookingEnd())
-                        .status(dto.getStatus() != null ? dto.getStatus() : ConcertScheduleStatus.DRAFT)
+                        .status(initialStatus)
                         .build()
         );
 
@@ -1074,17 +1125,20 @@ public class ConcertService {
             throw new RuntimeException("가격 정책 데이터 파싱 실패: " + e.getMessage());
         }
 
-        createSeats(s, seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId()), pm);
+        createSeats(s, seatDefinitionRepository.findBySeatMapId(concert.getSeatMap().getId()), pm);
+
+        // 회차 생성 후 공연 상태를 최신 회차 기준으로 동기화
+        syncConcertStatusFromSchedules(concert);
 
         return toResponseDto(s);
     }
 
     // 여러 날짜 일괄 회차 생성
     public List<ConcertScheduleResponseDto> createBulkSchedules(Long id, BulkScheduleCreateDto dto) {
-        Concert c = concertRepository.findById(id)
+        Concert concert = concertRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("존재하지 않는 공연입니다."));
 
-        Long venueId = c.getSeatMap().getVenue().getId();
+        Long venueId = concert.getSeatMap().getVenue().getId();
 
         // BASE_PRICE, PURCHASE_LIMIT 두 정책이 모두 있어야 진행 가능
         validateRequiredPolicies(id);
@@ -1093,6 +1147,7 @@ public class ConcertService {
         for (LocalDateTime pt : dto.getPlayTimes()) {
             validateScheduleWindow(pt, dto.getBookingStart(), dto.getBookingEnd());
         }
+        ConcertScheduleStatus initialStatus = validateCreatableScheduleStatus(dto.getStatus(), dto.getBookingStart());
 
         // 일괄 회차 생성시 같은 날짜 중복 검사
         validateDuplicateDatesInRequest(dto.getPlayTimes());
@@ -1102,11 +1157,11 @@ public class ConcertService {
                     validateScheduleOverlap(venueId, pt, null);
 
                     return ConcertSchedule.builder()
-                            .concert(c)
+                            .concert(concert)
                             .playTime(pt)
                             .bookingStart(dto.getBookingStart())
                             .bookingEnd(dto.getBookingEnd())
-                            .status(dto.getStatus() != null ? dto.getStatus() : ConcertScheduleStatus.DRAFT)
+                            .status(initialStatus)
                             .build();
                 })
                 .collect(Collectors.toList());
@@ -1126,10 +1181,13 @@ public class ConcertService {
         /**
          * seatDefinition은 회차마다 다시 조회하지 않고 한 번만 조회해서 재사용
          */
-        List<SeatDefinition> defs = seatDefinitionRepository.findBySeatMapId(c.getSeatMap().getId());
+        List<SeatDefinition> defs = seatDefinitionRepository.findBySeatMapId(concert.getSeatMap().getId());
         for (ConcertSchedule s : saved) {
             createSeats(s, defs, pm);
         }
+
+        // 여러 회차 생성 후 한 번만 동기화
+        syncConcertStatusFromSchedules(concert);
 
         return saved.stream().map(this::toResponseDto).collect(Collectors.toList());
     }
@@ -1159,16 +1217,53 @@ public class ConcertService {
         }
     }
 
+    // 회차 생성시 상태(DRAFT, READY) 체크
+    private ConcertScheduleStatus validateCreatableScheduleStatus(ConcertScheduleStatus requestedStatus, LocalDateTime bookingStart) {
+        ConcertScheduleStatus status = requestedStatus != null ? requestedStatus : ConcertScheduleStatus.DRAFT;
+
+        if (status != ConcertScheduleStatus.DRAFT && status != ConcertScheduleStatus.READY) {
+            throw new IllegalArgumentException("회차 생성 시에는 노출 대기 또는 오픈 예정만 선택할 수 있습니다.");
+        }
+        LocalDateTime boundary = LocalDateTime.now().plusDays(30);
+
+        if (bookingStart.isAfter(boundary) && status != ConcertScheduleStatus.DRAFT) {
+            throw new IllegalArgumentException("예매 오픈이 30일보다 많이 남은 회차는 노출 대기로만 생성할 수 있습니다.");
+        }
+
+        if (!bookingStart.isAfter(boundary) && status != ConcertScheduleStatus.READY) {
+            throw new IllegalArgumentException("예매 오픈이 30일 이내인 회차는 오픈 예정으로만 생성할 수 있습니다.");
+        }
+
+        return status;
+    }
+
+
+
     // 회차 수정 - 중복 검증 추가 및 완성
     public ConcertScheduleResponseDto updateSchedule(Long id, ConcertScheduleUpdateRequestDto dto) {
         ConcertSchedule s = scheduleRepository.findById(id).orElseThrow();
 
         validateScheduleWindow(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd());
 
+        // 같은 공연의 회차가 2개 이상이면 예매 오픈/마감 시간은 개별 수정 불가
+        List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(s.getConcert().getId());
+        if (schedules.size() > 1) {
+            boolean bookingWindowChanged =
+                    !s.getBookingStart().equals(dto.getBookingStart()) ||
+                            !s.getBookingEnd().equals(dto.getBookingEnd());
+
+            if (bookingWindowChanged) {
+                throw new IllegalArgumentException("회차가 2개 이상인 공연은 예매 오픈/마감 시간을 개별 수정할 수 없습니다.");
+            }
+        }
+
         Long venueId = s.getConcert().getSeatMap().getVenue().getId();
         validateScheduleOverlap(venueId, dto.getPlayTime(), id);
 
         s.updateSchedule(dto.getPlayTime(), dto.getBookingStart(), dto.getBookingEnd(), dto.getStatus());
+
+        // 회차 수정 후 공연 상태 재계산
+        syncConcertStatusFromSchedules(s.getConcert());
 
         // 예매자들에게 회차 정보 변경 알림 발송
         try {
@@ -1201,6 +1296,14 @@ public class ConcertService {
         ConcertSchedule s = scheduleRepository.findById(id).orElse(null);
         if (s == null) return;
 
+        // 회차 삭제는 노출 대기(DRAFT), 오픈 예정(READY) 상태만 허용
+        if (s.getStatus() != ConcertScheduleStatus.DRAFT &&
+                s.getStatus() != ConcertScheduleStatus.READY) {
+            throw new IllegalArgumentException("회차 삭제는 노출 대기 또는 오픈 예정 상태에서만 가능합니다.");
+        }
+
+        Concert concert = s.getConcert();
+
         // 삭제 전 예매자 정보 수집
         List<Long> memberIds = new ArrayList<>();
         try {
@@ -1215,7 +1318,18 @@ public class ConcertService {
         }
 
         String concertTitle = s.getConcert().getTitle();
+
+        // FK 걸린 좌석을 먼저 삭제
+        List<Seat> seats = seatRepository.findByScheduleId(id);
+        if (!seats.isEmpty()) {
+            seatRepository.deleteAll(seats);
+        }
+
+        // 회차 삭제
         scheduleRepository.deleteById(id);
+
+        // 삭제 후 남은 회차 기준으로 공연 상태 동기화
+         syncConcertStatusFromSchedules(concert);
 
         // 예매자들에게 회차 취소 알림 발송
         for (Long memberId : memberIds) {
@@ -1780,4 +1894,60 @@ public class ConcertService {
             );
         }
     }
+    /**
+     * 현재 회차 상태를 기준으로 공연 상태를 동기화
+     * 우선순위:
+     * 1. OPEN 회차가 하나라도 있으면 공연은 AVAILABLE
+     * 2. OPEN은 없고 READY 회차가 하나라도 있으면 공연은 UPCOMING
+     * 3. 회차가 하나 이상 있고 전부 CLOSED이면 공연은 CLOSED
+     * 4. 그 외(회차 없음, 전부 DRAFT, DRAFT/CLOSED 혼합 등)는 DRAFT
+     *
+     * 단, 공연이 HIDDEN 상태면 주최자가 사용자 화면에서 숨긴 상태이므로
+     * 자동 상태 동기화를 수행하지 않음
+     */
+    private void syncConcertStatusFromSchedules(Concert concert) {
+        // 사용자가 숨긴 공연은 스케줄러나 회차 변경으로 자동 복원되면 안 됨
+        if (concert.getStatus() == ConcertStatus.HIDDEN) {
+            return;
+        }
+
+        List<ConcertSchedule> schedules = scheduleRepository.findByConcertId(concert.getId());
+
+        // 회차가 없으면 아직 공개할 근거가 없으므로 초안 상태 유지
+//        if (schedules.isEmpty()) {
+//            concert.updateStatus(ConcertStatus.DRAFT);
+//            return;
+//        }
+
+        // 하나라도 예매 중 회차가 있으면 공연 전체를 예매 가능
+        boolean hasOpen = schedules.stream()
+                .anyMatch(schedule -> schedule.getStatus() == ConcertScheduleStatus.OPEN);
+
+        if (hasOpen) {
+            concert.updateStatus(ConcertStatus.AVAILABLE);
+            return;
+        }
+
+        // 예매 중은 아니지만 오픈 예정 회차가 있으면 공연은 오픈 예정 상태
+        boolean hasReady = schedules.stream()
+                .anyMatch(schedule -> schedule.getStatus() == ConcertScheduleStatus.READY);
+
+        if (hasReady) {
+            concert.updateStatus(ConcertStatus.UPCOMING);
+            return;
+        }
+
+        // 회차가 하나 이상 있고, 그 회차가 모두 마감된 경우만 공연도 마감 처리
+        boolean allClosed = schedules.stream()
+                .allMatch(schedule -> schedule.getStatus() == ConcertScheduleStatus.CLOSED);
+
+        if (allClosed) {
+            concert.updateStatus(ConcertStatus.CLOSED);
+            return;
+        }
+
+        // 나머지는 아직 공개 전 회차만 있는 상태로 간주
+        concert.updateStatus(ConcertStatus.DRAFT);
+    }
+    
 }

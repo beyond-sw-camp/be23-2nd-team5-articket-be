@@ -22,7 +22,6 @@ public class ConcertOrganizerCreateDto {
     @NotNull
     private ConcertCategory category;
 
-    @NotNull
     private ConcertStatus status;
 
     @NotNull
@@ -46,7 +45,7 @@ public class ConcertOrganizerCreateDto {
         return Concert.builder()
                 .title(title)
                 .category(category)
-                .status(status)
+                .status(status != null ? status : ConcertStatus.DRAFT)
                 .member(member)
                 .seatMap(seatMap)
                 .ageLimit(ageLimit)
