@@ -1,57 +1,64 @@
 <p align="center", width=50%>
-<img width="1520" height="740" alt="히어로" src="https://github.com/user-attachments/assets/308e71a1-be1b-4f3d-9ac6-abfac12d9179" />
+<img width="1520" height="740" alt="히어로" src="./asset/main.png"/>
 </p>
 
 > Articket은 관객이 공연을 둘러보고 **좌석 선점 현황을 실시간**으로 확인한 뒤, <b>좌석 임시 확보(선점)</b>와 결제를 거쳐 예매를 확정할 수 있도록 설계된 공연 예매 플랫폼입니다.
 > 관리자 드래그앤드롭 에디터로 좌석맵을 즉시 생성해, 개발자 하드코딩 없이 사용자와 완벽 동일한 경험을 제공합니다.
 
-***
+---
 
 ## 팀 소개
 
 <div align='center'>
 
-| 김정훈 | 김진경 | 이지연 |
-| --- | --- | --- |
+
+| 김정훈                                                       | 김진경                                                       | 이지연                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | <img src="./asset/profile_1.png" alt="김정훈" width="120" /> | <img src="./asset/profile_2.png" alt="김진경" width="120" /> | <img src="./asset/profile_3.png" alt="이지연" width="120" /> |
-| <a href="https://github.com/jeonghuny">🔗 [jeonghuny]</a> | <a href="https://github.com/realview45">🔗 [realview45]</a> | <a href="https://github.com/jiyean99">🔗 [jiyean99]</a> |
+| <a href="https://github.com/jeonghuny">🔗 [jeonghuny]</a>    | <a href="https://github.com/realview45">🔗 [realview45]</a>  | <a href="https://github.com/jiyean99">🔗 [jiyean99]</a>      |
 
 </div>
 
-***
+---
+
 ## 프로젝트 개요
 
 ### 🔹 배경
+
 인기 공연/이벤트 예매는 오픈 직후 짧은 시간에 트래픽이 집중되며, 좌석 선택과 결제 과정에서 사용자가 혼선을 겪는 경우가 많습니다. 특히 좌석 상태가 빠르게 변하는 상황에서 **"지금 보이는 좌석이 실제로 가능한지"**를 확신하기 어렵고, 결제 지연/실패가 발생하면 확보한 좌석을 잃을 수 있다는 불안이 커집니다.
 
 또한 새로고침 기반 갱신은 실시간성이 떨어질 뿐 아니라 불필요한 요청을 늘려 서버 부하를 키울 수 있습니다. **기존 플랫폼**은 **이미지 좌석맵 업로드 → 개발자가 영역별 좌석 좌표 하드코딩**해야 했고, 새로운 공연장 추가 시 **수일 배포 지연** + **프론트/백 재개발**이 불가피했습니다.
 
 ### 🔹 솔루션 개요
+
 **Articket**은 **"실시간 좌석 반영 → 좌석 임시 확보(선점) → 주문/결제 → 확정"**을 하나의 일관된 흐름으로 연결한 공연 예매 플랫폼입니다.
 
-- 👀 **둘러보기 우선**: 비회원도 공연/회차/좌석 정보를 충분히 확인한 뒤 예매 단계에서 인증을 진행합니다.  
-- 💺 **임시 확보(선점)**: 좌석 선택 경쟁을 **Redis TTL 기반 임시 확보**로 먼저 정리해 동시성 혼선을 줄입니다.  
-- 🧾 **안정적인 확정 처리**: 결제 요청을 큐에 적재하고 워커가 순차적으로 확정 처리해 결과 일관성을 확보합니다.  
-- 🔔 **실시간 반영**: **WebSocket 구독**으로 좌석 상태 변화를 즉시 전달해 새로고침 없이 **"현재 상태"를 신뢰**할 수 있게 합니다.  
+- 👀 **둘러보기 우선**: 비회원도 공연/회차/좌석 정보를 충분히 확인한 뒤 예매 단계에서 인증을 진행합니다.
+- 💺 **임시 확보(선점)**: 좌석 선택 경쟁을 **Redis TTL 기반 임시 확보**로 먼저 정리해 동시성 혼선을 줄입니다.
+- 🧾 **안정적인 확정 처리**: 선점 검증 후 Portone 결제 게이트웨이와 연동하여 결제 확정을 처리하고 티켓을 발급합니다.
+- 🔔 **실시간 반영**: **WebSocket 구독**으로 좌석 상태 변화를 즉시 전달해 새로고침 없이 **"현재 상태"를 신뢰**할 수 있게 합니다.
 - 🎨 **동적 좌석맵 에디터**: **관리자가 드래그앤드롭으로 5분만에 좌석맵 설계 → 개발자 개입 없이 실시간 좌석 생성 → 사용자 동일 뷰 확인**. A/B/C석, 단층/2층, 스탠딩존 자유 배치.
 
 > **🚀 차별화**: **이미지 업로드 → 개발자 좌표 하드코딩** → **배포 대기** 대신, **관리자 에디터 저장 → 즉시 동적 생성 → 완벽 동일 경험**.
 
-***
+---
 
 ## 주요 기능
+
 <a href="https://www.figma.com/design/zUP4s1rnn62eMA5T0WlaEG/be23-2nd-team5?node-id=0-1&p=f">🔗 [디자인 프로토타입(Figma)]</a>
 
 ### 비인증 사용자(GUEST)
-> 로그인 없이 **"둘러보기"**만 가능한 사용자  
+
+> 로그인 없이 "둘러보기"만 가능한 사용자
 > 결제/선점/내정보는 불가 (입구에서 컷)
 
 - 탐색(공연/회차/좌석 조회)
 - 인증(회원가입/로그인)
 
 ### 인증 사용자(USER)
-> 좌석을 **"선점 → 결제 → 확정"**하는 실제 구매자  
-> 선점은 Redis TTL, 확정은 Kafka 워커 처리 기반
+
+> 좌석을 "선점 → 결제 → 확정"하는 실제 구매자
+> 선점은 Redis TTL, 결제는 Portone 게이트웨이 연동 기반
 
 - 내 정보
 - **좌석 선점(핵심)**
@@ -59,7 +66,8 @@
 - **WebSocket 실시간 좌석(구독)**
 
 ### ORGANIZER 역할
-> 공연을 **"기획하고 판매하는 사람"**  
+
+> 공연을 **"기획하고 판매하는 사람"**
 > 플랫폼 자산(공연장, 좌석맵)은 **읽기 전용** (관리자쪽)
 
 - 대시보드
@@ -72,66 +80,84 @@
 - 로그 & 감사 조회(옵션)
 
 ### ADMIN 역할(플랫폼 운영자)
+
 > **플랫폼 자산 + 보안/차단** 등 **"시스템 운영"** 담당
 
 - **플랫폼 자산 관리(공연장/좌석맵)**
 - **동적 좌석맵 에디터** (드래그앤드롭 → 실시간 생성)
 - 보안/차단/운영
 
-***
+---
 
 ### **핵심 기술**
-| 사용 기술 | 설명 |
-|----------|----------------------------------------------|
-| **Redis TTL 임시 좌석 선점** | 좌석 선택 시 Redis에 TTL(예: 10분)로 임시 확보, 동시성 충돌 방지 및 자동 해제 |
-| **RabbitMQ 결제 큐 워커** | 결제 요청을 RabbitMQ 큐에 적재 → 워커 순차 처리로 **결제-좌석 확정 동시성 보장** |
-| **WebSocket + STOMP** | 좌석 상태 실시간 푸시 (새로고침 불필요), 구독/해제 자동 관리로 서버 부하 최소화 |
-| **Spring Security + JWT** | Access/Refresh Token 이중 보안, Redis 저장으로 무효화 즉시 처리 |
-| **비회원 우선 탐색** | 로그인 강요 없이 공연/좌석 미리보기 → UX 개선 + 전환율 ↑ |
-| **Soft Delete 패턴** | 주문/공연 데이터 논리 삭제 (delYn), 관리자 복구 및 감사 로그 지원 |
-| **@Async + Redis 역인덱스** | 대량 알림(취소/변경) 시 비동기 처리 + Redis Set으로 팔로워 즉시 추출 |
-| **SSE 실시간 알림** | 주문 상태 변화(선점→확정/취소) 실시간 푸시, 폴링 제거로 트래픽 90%↓ |
-| **Naver Geocoding 연동** | 공연장 주소 → 위경도 자동 변환, 위치 기반 검색/필터 정확도 향상 |
-| **원스톱 어드민 워크플로** | 신고→검토→제재→알림 자동화, 관리자 운영 효율 5배 개선 |
-| **Cleanup 서비스** | 회원 탈퇴 시 Redis(선점), RDB(주문), S3(이미지) 연쇄 정리 |
-| **트래픽 폭증 대응** | Rate Limiting + Circuit Breaker + Bulkhead 패턴으로 초당 10K 요청 안정 처리 |
 
-> **핵심 차별점**: "선점 → **RabbitMQ 큐 확정**" 아키텍처로 **좌석 경쟁 전쟁**을 **예약처럼** 바꿈. 
+
+| 사용 기술                               | 설명                                                                                                           |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Redis TTL 임시 좌석 선점**            | 좌석 선택 시 Redis에 TTL(5분/300초)로 임시 확보, Lua 스크립트 원자 실행으로 동시성 충돌 완전 방지 및 자동 해제 |
+| **Portone 결제 게이트웨이**             | 선점 검증 → 주문 생성 → Portone API 결제 확인 → 티켓 발급의 안전한 단계별 확정 흐름                         |
+| **WebSocket + STOMP**                   | 좌석 상태 실시간 푸시 (새로고침 불필요),`/topic/seat` 단일 채널 브로드캐스트로 서버 부하 최소화                |
+| **Spring Security + JWT**               | Access(60분) / Refresh(50시간) Token 이중 보안, Redis 저장으로 로그아웃·강제 만료 즉시 처리                   |
+| **비회원 우선 탐색**                    | 로그인 강요 없이 공연/좌석 미리보기 → UX 개선 + 전환율 ↑                                                     |
+| **Soft Delete 패턴**                    | 회원/주문 데이터 논리 삭제 (`delYn`), 관리자 복구 및 감사 로그 지원, 재가입 허용을 위한 이메일 nullify         |
+| **SSE + Redis Pub/Sub 실시간 알림**     | 결제·공연·관리자 이벤트 실시간 푸시, Redis Pub/Sub으로 다중 서버 환경 브릿지, 폴링 제거                      |
+| **Kakao Map API + Haversine 공간 쿼리** | 공연장 주소 위경도 저장, JPQL Haversine 공식으로 반경 내 공연장 검색 (`/venues/nearby`)                        |
+| **동적 좌석맵 에디터**                  | 관리자 드래그앤드롭으로 섹션·좌석 배치,`SeatDefinition` 좌표 저장, 개발자 하드코딩 불필요                     |
+| **공연관리자 승인 워크플로**            | USER → 주최자 신청 → ADMIN 승인/거부 → SSE 알림, 역할별 권한 분리(RBAC)                                     |
+| **출연진 이중 캐스팅**                  | 공연 대표 출연진(ConcertPerformer) + 회차별 캐스팅(PerformerCasting) 독립 관리                                 |
+| **공연 랭킹 & 추천**                    | 기간별(일/주/월) 예매 수 기반 랭킹, 사용자 장르 선호·좋아요 출연진 기반 개인화 추천                           |
+| **AWS S3 이미지 업로드**                | 공연 썸네일·상세 이미지 S3 업로드, 회원 탈퇴 시 연쇄 삭제                                                     |
+| **본인인증(이니시스)**                  | 이니시스 연동 연령 인증, 성인 공연 연령 제한 처리                                                              |
+
+> **핵심 차별점**: **Redis Lua 원자 선점 → Portone 결제 확정** 흐름으로 좌석 경쟁을 안전하게 해결.
 > 실시간 WebSocket으로 "지금 보이는 게 실제" 신뢰 확보!
 
-***
+---
 
 ## 프로젝트 설계
 
-***
+### 요구사항 명세서
 
-## 요구사항 명세서
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=782621183#gid=782621183">🔗 [요구사항 명세서 URL]</a>
 
-## WBS
+### WBS
+
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=1947580387#gid=1947580387">🔗 [WBS URL]</a>
 
-## Entity Relationship Diagram (ERD)
+### Entity Relationship Diagram (ERD)
+
 <p align="center"> 
 	<img width="2213" height="1067" alt="er-diagram" src="./asset/erd.png"/>
 </p>
 
-***
+### API 설계 문서
 
-## API 설계 문서
 <a href="https://documenter.getpostman.com/view/52251055/2sBXcHgy9C">🔗 [POSTMAN URL]</a>
 
-***
 
-## 테스트 계획 및 결과 보고서
+### 인프라 구성도 & 배포 아키텍처 및 CI/CD 파이프라인
+
+<p align="center", width=50%>
+<img width="1520" height="740" alt="인프라 구성도 & 배포 아키텍처 및 CI/CD 파이프라인" src="./asset/cicd_pipe.png"/>
+</p>
+
+### 테스트 계획 및 결과 보고서
+
+<a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=888589992#gid=888589992">🔗 [QA 테스트 케이스 URL]</a>
+
+---
+
+## 시연 결과 보고서
+
 <details>
 <summary>홈화면</summary>
 <div markdown="1">
-	
+
 <img width="1330" height="1547" alt="Frame 4" src="https://github.com/user-attachments/assets/443f17d2-9d5d-4dea-8774-2dd32f3334d7" />
 
 </div>
 </details>
+
 
 <details>
 <summary>회원가입 - 일반사용자, 공연관리자</summary>
@@ -151,13 +177,6 @@
 <summary>[어드민관리자] 공연장 생성</summary>
 <div markdown="1">
 <img width="1330" height="780" alt="Frame 8" src="https://github.com/user-attachments/assets/518f3454-e067-4e89-9c42-c689159441ab" />
-</div>
-</details>
-
-<details>
-<summary>[어드민관리자] 공연장별 좌석배치도 생성</summary>
-<div markdown="1">
-<img width="1330" height="780" alt="Frame 10" src="https://github.com/user-attachments/assets/28036d48-3a96-42b4-9c5d-22143ed67bd7" />
 </div>
 </details>
 
@@ -218,13 +237,14 @@
 </div>
 </details>
 
-***
+---
 
 ## 서비스 별 주요 기능 소개
+
 <details>
 <summary>Redis + WebSocket 기반 실시간 좌석 선점 시스템 구현</summary>
 <div markdown="1">
-	
+
 ## 1. 개요 (Background)
 
 콘서트 티켓 예매 서비스에서 가장 중요한 과제 중 하나는 **"여러 사용자가 동시에 같은 좌석을 선택했을 때 어떻게 처리할 것인가?"** 입니다.
@@ -233,13 +253,14 @@
 
 ### 시스템이 해결해야 할 핵심 요구사항
 
-| 요구사항 | 설명 |
-|---------|------|
-| **중복 선점 방지** | 동시에 여러 사용자가 같은 좌석을 선점할 수 없어야 함 |
-| **실시간 현황 공유** | A가 선점한 순간 B의 화면에도 즉시 반영되어야 함 |
-| **자동 만료** | 선점 후 일정 시간(5분) 내 결제하지 않으면 자동으로 선점 해제 |
-| **사용자 제한** | 1인당 최대 2좌석까지만 선점 가능 |
-| **결제 연계** | 선점되지 않은 좌석은 결제로 이어질 수 없어야 함 |
+
+| 요구사항               | 설명                                                         |
+| ---------------------- | ------------------------------------------------------------ |
+| **중복 선점 방지**     | 동시에 여러 사용자가 같은 좌석을 선점할 수 없어야 함         |
+| **실시간 현황 공유** | A가 선점한 순간 B의 화면에도 즉시 반영되어야 함              |
+| **자동 만료**          | 선점 후 일정 시간(5분) 내 결제하지 않으면 자동으로 선점 해제 |
+| **사용자 제한**        | 1인당 최대 2좌석까지만 선점 가능                             |
+| **결제 연계**          | 선점되지 않은 좌석은 결제로 이어질 수 없어야 함              |
 
 ---
 
@@ -264,12 +285,13 @@ Thread-2:         UPDATE seatStatus = HELD ┘ → 중복 선점 발생!
 
 좌석 선점 현황을 보여주는 방법은 여러 가지가 있습니다.
 
-| 방식 | 설명 | 문제점 |
-|------|------|--------|
-| **Polling** | 주기적으로 서버에 상태 조회 | 불필요한 네트워크 트래픽, 수십~수백 ms 지연 |
-| **Long Polling** | 변경이 생길 때까지 응답 보류 | 연결 수 증가로 서버 부하 |
-| **SSE** | 서버 → 클라이언트 단방향 스트림 | 양방향 통신 불가 |
-| **WebSocket** | 서버 ↔ 클라이언트 양방향 실시간 | **채택** |
+
+| 방식             | 설명                             | 문제점                                      |
+| ---------------- | -------------------------------- | ------------------------------------------- |
+| **Polling**      | 주기적으로 서버에 상태 조회      | 불필요한 네트워크 트래픽, 수십~수백 ms 지연 |
+| **Long Polling** | 변경이 생길 때까지 응답 보류     | 연결 수 증가로 서버 부하                    |
+| **SSE**          | 서버 → 클라이언트 단방향 스트림 | 양방향 통신 불가                            |
+| **WebSocket**    | 서버 ↔ 클라이언트 양방향 실시간 | **채택**                                    |
 
 WebSocket 위에 **STOMP 프로토콜**을 얹어 `/topic/seat`라는 단일 채널로 모든 접속자에게 좌석 상태 변경을 즉시 **브로드캐스트**할 수 있도록 구현했습니다.
 
@@ -735,42 +757,48 @@ container.addMessageListener(seatHoldExpireListener,
 
 이번 좌석 선점 시스템 구현을 통해 다음을 달성했습니다.
 
-| 달성 목표 | 구현 방법 |
-|---------|---------|
-| **중복 선점 완전 차단** | Redis Lua 스크립트로 원자적 Check-Then-Set |
-| **실시간 현황 공유** | WebSocket STOMP `/topic/seat` 브로드캐스트 |
-| **자동 만료 처리** | Redis Keyspace Notification → TTL 만료 즉시 감지 |
-| **1인 2좌석 제한** | `member:{id}:holds` Set의 SCARD 검사 |
-| **결제 안전성 보장** | 결제 진입 시 Redis 선점 여부 재검증 |
-| **이벤트 오염 방지** | Redis Database 분리 (DB 0 / DB 1) |
 
-향후에는 결제 완료 시 Redis 선점 키를 명시적으로 삭제하고 `BOOKED` 상태를 브로드캐스트하는 연계 로직, 그리고 선점 시간 연장(Refresh) 기능을 추가할 계획입니다.
+| 달성 목표               | 구현 방법                                         |
+| ----------------------- | ------------------------------------------------- |
+| **중복 선점 완전 차단** | Redis Lua 스크립트로 원자적 Check-Then-Set        |
+| **실시간 현황 공유**  | WebSocket STOMP`/topic/seat` 브로드캐스트         |
+| **자동 만료 처리**      | Redis Keyspace Notification → TTL 만료 즉시 감지 |
+| **1인 2좌석 제한**      | `member:{id}:holds` Set의 SCARD 검사              |
+| **결제 안전성 보장**    | 결제 진입 시 Redis 선점 여부 재검증               |
+| **이벤트 오염 방지**    | Redis Database 분리 (DB 0 / DB 1)                 |
+
+결제 완료 시 Redis 선점 키를 명시적으로 삭제하고 `BOOKED` 상태를 브로드캐스트하는 연계 로직이 PaymentService에 구현되어 있습니다. 향후에는 선점 시간 연장(Refresh) 기능을 추가할 계획입니다.
 
 </div>
 </details>
+
 
 <details>
 <summary>SNS 간편 로그인 및 보안 토큰 시스템 구축</summary>
 <div markdown="1">
 
 ## 1. 개요 (Background)
-사용자 경험(UX) 극대화를 위해 구글 및 카카오를 통한 **OAuth 2.0 간편 로그인** 기능을 도입했습니다. 
+
+사용자 경험(UX) 극대화를 위해 구글 및 카카오를 통한 **OAuth 2.0 간편 로그인** 기능을 도입했습니다.
 단순히 로그인을 연동하는 것을 넘어, 서비스 자체의 **JWT 기반 인증 체계(Access/Refresh Token)**와 연동하여 보안성과 확장성을 동시에 확보하는 것을 목표로 했습니다.
 
 ### 사전 준비: OAuth 앱 등록 및 환경 설정
 
 #### 1) Google OAuth 설정
+
 1. [Google Cloud Console](https://console.cloud.google.com) → 새 프로젝트 생성
 2. **OAuth 동의 화면** 설정 → **사용자 인증 정보** 생성
 3. **승인된 리디렉션 URI** 등록: `http://localhost:5173/auth/google/callback`
 4. **클라이언트 ID/시크릿** 복사
 
-#### 2) Kakao OAuth 설정  
+#### 2) Kakao OAuth 설정
+
 1. [Kakao Developers](https://developers.kakao.com) → **내 애플리케이션** → 새 앱 생성
 2. **보안** → **Redirect URI** 등록: `http://localhost:5173/auth/kakao/callback`
 3. **앱 키** → **REST API 키** 복사
 
 #### 3) Vite 환경 변수 설정 (`.env`)
+
 ```env
 # Google
 VITE_GOOGLE_CLIENT_ID=your_google_client_id
@@ -785,6 +813,7 @@ VITE_API_BASE_URL=http://localhost:8082
 ```
 
 #### 4) Backend `application.yml` 설정(예시)
+
 ```yaml
 spring:
   redis:
@@ -807,11 +836,15 @@ oauth2:
 ## 2. 기술적 의사결정 (Technical Decisions)
 
 ### 2.1 인가 코드 승인 방식 (Authorization Code Grant) 채택
+
 프론트엔드에서 직접 액세스 토큰을 받는 방식(Implicit Grant) 대신, **인가 코드(Code)**를 백엔드로 넘겨 서버 간 통신으로 토큰을 교환하는 방식을 채택했습니다.
+
 - **이유**: 클라이언트 환경(브라우저)에서 소셜 서비스의 `Access Token`이 노출되는 것을 방지하고, 백엔드에서 사용자 정보를 검증한 뒤 우리 서비스만의 전용 JWT를 발급하기 위함입니다.
 
 ### 2.2 JWT + Redis 기반의 세션 관리
+
 로그인 성공 시 `Access Token`과 `Refresh Token`을 동시에 발급합니다.
+
 - **Access Token**: 무상태(Stateless) 인증을 위해 사용하며 유효기간을 짧게 설정.
 - **Refresh Token**: 보안 강화를 위해 **Redis**에 저장하여 관리하며, 토큰 탈취 시 즉시 무효화(Blacklist)가 가능하도록 설계했습니다.
 
@@ -820,6 +853,7 @@ oauth2:
 ## 3. 핵심 구현 상세
 
 ### 3.1 [Frontend] 인가 코드 획득 및 전달
+
 사용자가 로그인 버튼을 누르면 각 소셜 서비스의 인증 페이지로 이동하며, 성공 시 프론트엔드의 `Redirect` 컴포넌트가 인가 코드를 가로채 백엔드로 전달합니다.
 
 ```javascript
@@ -828,11 +862,11 @@ async sendCodeToServer(code) {
     try {
         // 1. 백엔드에 인가 코드 전달
         const response = await axios.post("http://localhost:8082/member/google/doLogin", { code });
-        
+  
         // 2. 백엔드로부터 발급된 우리 서비스 전용 토큰 저장
         localStorage.setItem("accessToken", response.data.access_token);
         localStorage.setItem("refreshToken", response.data.refresh_token);
-        
+  
         window.location.href = "/"; // 메인으로 이동
     } catch (e) {
         console.error("SNS 로그인 실패", e);
@@ -841,6 +875,7 @@ async sendCodeToServer(code) {
 ```
 
 ### 3.2 [Backend] 소셜 정보 검증 및 회원 관리
+
 백엔드 컨트롤러는 인가 코드를 받아 소셜 프로필을 조회하고, 기존 회원이 아니면 자동으로 회원가입을 진행합니다.
 
 ```java
@@ -848,16 +883,16 @@ async sendCodeToServer(code) {
 public MemberLoginResDto googleLogin(@RequestBody RedirectDto redirectDto) {
     // 1. 구글로부터 AccessToken 교환
     AccessTokenDto accessTokenDto = googleService.getAccessToken(redirectDto.getCode());
-    
+  
     // 2. 구글 사용자 프로필 획득
     GoogleProfileDto googleProfileDto = googleService.getGoogleProfile(accessTokenDto.getAccess_token());
-    
+  
     // 3. 기존 회원 여부 확인 및 자동 가입 (JIT Provisioning)
     Member member = memberService.getMemberBySocialId(googleProfileDto.getSub());
     if (member == null) {
         member = memberService.createOauth(googleProfileDto.getSub(), googleProfileDto.getEmail(), SocialType.GOOGLE);
     }
-    
+  
     // 4. 서비스 전용 토큰(AT/RT) 발급
     return MemberLoginResDto.builder()
             .access_token(jwtTokenProvider.createToken(member))
@@ -867,13 +902,14 @@ public MemberLoginResDto googleLogin(@RequestBody RedirectDto redirectDto) {
 ```
 
 ### 3.3 [Backend] 보안 토큰 생성 로직 (JWT + Redis)
+
 `JwtTokenProvider`를 통해 토큰의 페이로드에 사용자 권한을 담고, `Refresh Token`은 Redis에 저장하여 서버 측에서 제어권을 갖도록 했습니다.
 
 ```java
 public String createTokenRt(Member member) {
     Claims claims = Jwts.claims().setSubject(member.getEmail());
     claims.put("role", member.getRole().toString());
-    
+  
     Date now = new Date();
     String token = Jwts.builder()
             .setClaims(claims)
@@ -893,24 +929,32 @@ public String createTokenRt(Member member) {
 ## 4. 트러블슈팅 및 회고
 
 ### 4.1 소셜 아이디 타입 차이 (String vs Long)
+
 구글은 `sub` 값을 String으로 제공하지만, 카카오는 `id` 값을 숫자로 제공하는 차이가 있었습니다.
+
 - **해결**: `Member` 엔티티의 `socialId` 필드를 `String`으로 설계하여 모든 소셜 서비스의 고유 식별자를 유연하게 수용하도록 구현했습니다.
 
 ### 4.2 @PostConstruct를 이용한 빈 주입 시점 해결
+
 `@Value`를 통해 환경 변수를 읽어올 때, 객체 생성 시점과 값이 주입되는 시점이 달라 `Key` 생성 시 `NullPointerException`이 발생할 위험이 있었습니다.
+
 - **해결**: `@PostConstruct`를 사용하여 모든 의존성 주입이 완료된 후 안전하게 암호화 키를 초기화하도록 구성했습니다.
 
 ### 4.3 Redis를 통한 Refresh Token 검증
+
 단순히 토큰의 서명만 확인하는 것이 아니라, Redis에 저장된 값과 비교하는 `validateRt` 로직을 구현하여 사용자가 로그아웃하거나 관리자가 강제로 세션을 종료해야 할 때 능동적으로 대처할 수 있는 구조를 만들었습니다.
 
 ---
 
 ## 5. 최종 결론
+
 이번 SNS 간편 로그인 구현을 통해 **인가 코드 기반의 안전한 인증 흐름**을 완성했습니다. 프론트엔드와 백엔드의 명확한 역할 분담을 통해 보안성을 높였으며, Redis를 활용한 토큰 관리 시스템을 통해 실제 운영 환경에서 발생할 수 있는 보안 이슈에도 대비할 수 있게 되었습니다.
 
-향후에는 여러 소셜 계정을 하나의 서비스 계정으로 통합하는 **계정 연동(Account Linking)** 기능으로 확장할 계획입니다.
+여러 소셜 계정을 하나의 서비스 계정으로 통합하는 **계정 연동(Account Linking)** 기능도 구현 완료되었습니다(`POST /member/merge-social`). 이미 일반 계정 또는 다른 소셜 계정으로 가입된 이메일에 Google/Kakao 소셜 로그인을 연결할 수 있습니다.
+
 </div>
 </details>
+
 
 <details>
 <summary>Redis Pub/Sub과 SSE를 결합한 실시간 알림 시스템</summary>
@@ -988,11 +1032,12 @@ public void sendMessage(Long receiverId, String eventName, String message) {
 
 ### 3.4 지원 이벤트 타입
 
-| eventName | 용도 |
-|-----------|------|
+
+| eventName | 용도                              |
+| --------- | --------------------------------- |
 | `payment` | 결제 완료·실패 등 결제 관련 알림 |
 | `concert` | 공연 승인·변경 등 공연 관련 알림 |
-| `admin` | 관리자(주최자 승인 등) 관련 알림 |
+| `admin`   | 관리자(주최자 승인 등) 관련 알림  |
 
 ---
 
@@ -1004,12 +1049,13 @@ Vue 3 Composition API 기반의 SSE 연결·상태 관리를 담당하는 compos
 
 **주요 기능**
 
-| 기능 | 설명 |
-|------|------|
-| `connect()` | JWT 토큰으로 `EventSource` 연결 |
-| `disconnect()` | 연결 종료 및 정리 |
-| `markAllRead()` | 모든 알림을 읽음 처리 |
-| `state` | `{ connected, notifications }` 반응형 상태 |
+
+| 기능            | 설명                                       |
+| --------------- | ------------------------------------------ |
+| `connect()`     | JWT 토큰으로`EventSource` 연결             |
+| `disconnect()`  | 연결 종료 및 정리                          |
+| `markAllRead()` | 모든 알림을 읽음 처리                      |
+| `state`         | `{ connected, notifications }` 반응형 상태 |
 
 **구현 포인트**
 
@@ -1057,11 +1103,12 @@ SSE_EVENTS.forEach((eventName) => {
 
 **이벤트별 표시**
 
-| eventName | 아이콘 | 제목 |
-|-----------|--------|------|
-| payment | 💳 | 결제 알림 |
-| concert | 🎭 | 공연 알림 |
-| admin | 🔔 | 관리자 알림 |
+
+| eventName | 아이콘 | 제목        |
+| --------- | ------ | ----------- |
+| payment   | 💳     | 결제 알림   |
+| concert   | 🎭     | 공연 알림   |
+| admin     | 🔔     | 관리자 알림 |
 
 ### 4.3 ToastNotification 컴포넌트 (`src/components/common/ToastNotification.vue`)
 
@@ -1074,11 +1121,12 @@ SSE_EVENTS.forEach((eventName) => {
 - 사용자가 × 버튼으로 수동 닫기 가능
 - `eventName`별로 테두리·아이콘 배경·라벨 색상 구분
 
-| eventName | 테두리 | 배경 | 라벨 색상 |
-|-----------|--------|------|-----------|
-| payment | border-green-200 | bg-green-100 | text-green-700 |
-| concert | border-red-200 | bg-red-100 | text-red-700 |
-| admin | border-amber-200 | bg-amber-100 | text-amber-700 |
+
+| eventName | 테두리           | 배경         | 라벨 색상      |
+| --------- | ---------------- | ------------ | -------------- |
+| payment   | border-green-200 | bg-green-100 | text-green-700 |
+| concert   | border-red-200   | bg-red-100   | text-red-700   |
+| admin     | border-amber-200 | bg-amber-100 | text-amber-700 |
 
 ---
 
@@ -1144,33 +1192,38 @@ useSSE.connect() → EventSourcePolyfill(GET /sse/connect, Bearer token)
 </div>
 </details>
 
+
 <details>
 <summary>Kakao Map API & Spatial Query: 위치 기반 공연장 탐색 서비스 구현</summary>
 <div markdown="1">
 
-## 1. 개요  
+## 1. 개요
+
 서비스의 핵심 기능 중 하나인 **‘내 주변 공연장 찾기’**를 위해 Kakao Map API와 MySQL 기반의 공간 쿼리를 결합했습니다. 사용자의 현재 위치를 기반으로 반경 내 공연장을 검색하고, 관리자가 지도를 통해 공연장 위치를 등록할 수 있는 전반적인 위치 기반 서비스(LBS) 구축 과정을 기록합니다.
 
-### 사전 준비: Kakao Developers 앱 생성 및 키 발급  
-1. [Kakao Developers](https://developers.kakao.com) 에 로그인합니다.  
-2. **내 애플리케이션** → **애플리케이션 추가하기**를 클릭해 새 앱을 생성합니다.  
-3. 생성된 앱의 **플랫폼 설정**에서 웹 도메인을 등록합니다 ( `http://localhost:5173` 또는 실제 배포 도메인).  
-4. **앱 키** 탭에서 **JavaScript 키**를 복사합니다.  
+### 사전 준비: Kakao Developers 앱 생성 및 키 발급
 
-### Vite 환경 변수 설정  
-프로젝트 루트에 `.env` 파일 생성:  
+1. [Kakao Developers](https://developers.kakao.com) 에 로그인합니다.
+2. **내 애플리케이션** → **애플리케이션 추가하기**를 클릭해 새 앱을 생성합니다.
+3. 생성된 앱의 **플랫폼 설정**에서 웹 도메인을 등록합니다 ( `http://localhost:5173` 또는 실제 배포 도메인).
+4. **앱 키** 탭에서 **JavaScript 키**를 복사합니다.
+
+### Vite 환경 변수 설정
+
+프로젝트 루트에 `.env` 파일 생성:
+
 ```env
 VITE_KAKAO_MAP_APP_KEY=your_javascript_key_here
 ```
 
 이제 `import.meta.env.VITE_KAKAO_MAP_APP_KEY`로 SDK 로딩이 가능합니다.
 
-
 ---
 
 ## 2. Frontend: 사용자 경험과 리소스 최적화
 
 ### 2.1 동적 SDK 로딩 시스템
+
 지도 API는 용량이 크고 외부 스크립트를 로드해야 하므로, 필요한 시점에만 로드하는 `loadKakaoSdk` 유틸리티를 구현했습니다.
 
 ```javascript
@@ -1193,6 +1246,7 @@ function loadKakaoSdk() {
 ```
 
 ### 2.2 지도의 동적 상태 관리 (Relayout)
+
 Vue의 컴포넌트 생명주기와 지도의 렌더링 시점이 맞지 않아 발생하는 '회색 화면' 이슈를 해결하기 위해 `relayout()`과 `setCenter()`를 전략적으로 활용했습니다. 특히 탭 전환이나 모달 오픈 시 지도의 크기를 재계산하여 사용자에게 끊김 없는 지도를 제공했습니다.
 
 ---
@@ -1202,6 +1256,7 @@ Vue의 컴포넌트 생명주기와 지도의 렌더링 시점이 맞지 않아 
 이번 구현의 핵심은 백엔드에서 수행하는 **지구 곡률을 고려한 거리 계산**입니다. 위도와 경도 데이터를 기반으로 특정 반경 내의 공연장을 필터링하기 위해 **구면 코사인 법칙(Haversine Formula)**을 JPQL 쿼리에 직접 적용했습니다.
 
 ### 3.1 공간 검색 쿼리 (Repository)
+
 단순한 사각형 범위(Bounding Box) 검색보다 정확한 **반경 기반 검색**을 위해 아래와 같은 수학적 공식을 쿼리에 녹여냈습니다.
 
 ```java
@@ -1227,10 +1282,12 @@ Page<Object[]> findNearbyVenues(
         Pageable pageable
 );
 ```
+
 - **수학적 설계**: `acos` 함수의 파라미터가 범위를 벗어나 `NaN`이 발생하는 것을 방지하기 위해 `LEAST`와 `GREATEST`로 범위를 `[-1, 1]`로 제한하는 정밀함을 더했습니다.
 - **성능 고려**: 지구 반경(6371km)을 상수로 사용하여 거리를 계산하고, 결과를 `distance`로 정렬하여 가장 가까운 공연장이 상단에 노출되도록 구현했습니다.
 
 ### 3.2 서비스 레이어의 데이터 매핑
+
 쿼리 결과로 나오는 `Venue` 엔티티와 계산된 거리(`Double`)를 `VenueNearbyResDto`로 매핑하여 클라이언트에 전달함으로써, 프론트엔드에서 추가적인 거리 계산 로직을 수행할 필요가 없도록 설계했습니다.
 
 ---
@@ -1238,34 +1295,37 @@ Page<Object[]> findNearbyVenues(
 ## 4. 트러블슈팅 및 회고
 
 ### 4.1 Geolocation 권한 이슈
+
 사용자의 위치 정보를 가져올 때 브라우저의 보안 정책상 `HTTPS` 환경에서만 동작하는 이슈를 확인했습니다. 로컬 개발 환경에서는 `localhost`로 우회하여 테스트를 진행했으나, 실제 배포 시 SSL 인증서 적용의 중요성을 다시 한번 체감했습니다.
 
 ### 4.2 인포윈도우(InfoWindow) 메모리 관리
+
 수많은 마커가 생성될 때마다 인포윈도우 객체를 생성하는 것은 성능에 부담을 줄 수 있습니다. 이를 해결하기 위해 하나의 공유 인포윈도우 객체를 생성하고, 마커를 클릭할 때마다 내용과 위치만 업데이트하는 방식으로 리소스를 절약했습니다.
 
 ---
 
 ## 5. 결론
+
 Kakao Map API를 통해 시각적인 위치 정보를 제공하고, 백엔드의 정교한 공간 쿼리를 통해 정확한 검색 기능을 구현할 수 있었습니다. 특히 단순 API 호출을 넘어, **데이터베이스 레벨에서의 수학적 연산**과 **프론트엔드의 렌더링 최적화**가 맞물려 돌아가는 위치 기반 서비스의 전반적인 흐름을 깊이 있게 이해할 수 있는 귀중한 경험이었습니다.
 
 </div>
 </details>
 
-***
-
-## QA
-
-🔗 [QA 테스트 계획 및 결과 보고서 PDF](https://github.com/user-attachments/files/25598764/QA.pdf)
-
-***
-
-## 시연영상
-
-***
+---
 
 ## 개선사항
 
-***
+### 기술적 개선 계획
+
+
+| 항목                            | 내용                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------ |
+| **선점 시간 연장(TTL Refresh)** | 결제 직전 남은 선점 시간을 연장하는 API 추가                                               |
+| **알림 영속성**                 | 오프라인 사용자에게 발생한 알림을 DB에 저장하고 로그인 시 미열람 알림 일괄 전송            |
+| **취소 수수료 정책 고도화**     | 현재 미리보기(`/payment/cancel/preview`) 기반의 취소 정책을 취소 기간별 자동 적용으로 강화 |
+| **공연 검색 고도화**            | 현재 제목/카테고리 필터 외에 날짜 범위, 가격대, 출연진 이름 등 복합 검색 조건 추가         |
+| **성능 최적화**                 | N+1 문제 해결을 위한 Fetch Join/Batch Size 전략 전면 적용                                  |
+
+---
 
 ## 회고
-
