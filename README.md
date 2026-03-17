@@ -230,7 +230,7 @@
 <summary>[ADMIN] 관리자페이지 - 공연장 인사이트</summary>
 <div markdown="1">
 
-<img width="1330" height="1547" alt="" src="./asset/demo/어드민관리자_공연장인사이트.gif" />
+<img width="1330" height="1547" alt="" src="./asset/demo/어드민관리자페이지_공연장인사이트.gif" />
 
   - 공연장별 점유율, 매출, 공연수 등 통계카드/차트 제공
   - 필터(기간, 공연장)로 인사이트 탐색
