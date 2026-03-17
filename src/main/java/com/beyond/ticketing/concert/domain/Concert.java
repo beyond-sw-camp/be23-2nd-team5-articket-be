@@ -65,11 +65,14 @@ public class Concert {
     @Formula("(SELECT MIN(cs.booking_start) FROM concert_schedule cs WHERE cs.concert_id = id)")
     private LocalDateTime ticketingOpenAt;
 
-    public void publish() {
-        if (this.status == ConcertStatus.UPCOMING || this.status == ConcertStatus.AVAILABLE) {
-            throw new IllegalStateException("이미 게시된 공연입니다.");
-        }
-        this.status = ConcertStatus.UPCOMING;
+    // 사용자 화면에서만 숨기는 상태
+    public void hide() {
+        this.status = ConcertStatus.HIDDEN;
+    }
+
+    // 숨김 해제 시 현재 회차 상태에 맞는 공연 상태로 복원
+    public void unhide(ConcertStatus status) {
+        this.status = status;
     }
 
     public void updateStatus(ConcertStatus status) {
