@@ -25,13 +25,13 @@
 
 ### 🔹 배경
 
-인기 공연/이벤트 예매는 오픈 직후 짧은 시간에 트래픽이 집중되며, 좌석 선택과 결제 과정에서 사용자가 혼선을 겪는 경우가 많습니다. 특히 좌석 상태가 빠르게 변하는 상황에서 **"지금 보이는 좌석이 실제로 가능한지"**를 확신하기 어렵고, 결제 지연/실패가 발생하면 확보한 좌석을 잃을 수 있다는 불안이 커집니다.
+인기 공연/이벤트 예매는 오픈 직후 짧은 시간에 트래픽이 집중되며, 좌석 선택과 결제 과정에서 사용자가 혼선을 겪는 경우가 많습니다. 특히 좌석 상태가 빠르게 변하는 상황에서 <b>"지금 보이는 좌석이 실제로 가능한지"</b>를 확신하기 어렵고, 결제 지연/실패가 발생하면 확보한 좌석을 잃을 수 있다는 불안이 커집니다.
 
 또한 새로고침 기반 갱신은 실시간성이 떨어질 뿐 아니라 불필요한 요청을 늘려 서버 부하를 키울 수 있습니다. **기존 플랫폼**은 **이미지 좌석맵 업로드 → 개발자가 영역별 좌석 좌표 하드코딩**해야 했고, 새로운 공연장 추가 시 **수일 배포 지연** + **프론트/백 재개발**이 불가피했습니다.
 
 ### 🔹 솔루션 개요
 
-**Articket**은 **"실시간 좌석 반영 → 좌석 임시 확보(선점) → 주문/결제 → 확정"**을 하나의 일관된 흐름으로 연결한 공연 예매 플랫폼입니다.
+**Articket**은 <b>"실시간 좌석 반영 → 좌석 임시 확보(선점) → 주문/결제 → 확정"</b>을 하나의 일관된 흐름으로 연결한 공연 예매 플랫폼입니다.
 
 - 👀 **둘러보기 우선**: 공연/회차/좌석 정보를 충분히 확인한 뒤 예매 단계에서 인증을 진행합니다.
 - 💺 **임시 확보(선점)**: 좌석 선택 경쟁을 **Redis TTL 기반 임시 확보**로 먼저 정리해 동시성 혼선을 줄입니다.
@@ -39,7 +39,8 @@
 - 🔔 **실시간 반영**: **WebSocket 구독**으로 좌석 상태 변화를 즉시 전달해 새로고침 없이 **"현재 상태"를 신뢰**할 수 있게 합니다.
 - 🎨 **동적 좌석맵 에디터**: **관리자가 드래그앤드롭으로 5분만에 좌석맵 설계 → 개발자 개입 없이 실시간 좌석 생성 → 사용자 동일 뷰 확인**. 구역 이름별, 등급별, 자유 배치.
 
-> **🚀 차별화**: **이미지 업로드 → 개발자 좌표 하드코딩** → **배포 대기** 대신, **관리자 에디터 저장 → 즉시 동적 생성 → 완벽 동일 경험**.
+> **이미지 업로드 → 개발자 좌표 하드코딩** → **배포 대기** 대신, <br/>
+**관리자 에디터 저장 → 즉시 동적 생성 → 완벽 동일 경험**.
 
 ---
 
@@ -112,32 +113,50 @@
 
 ---
 
-## 프로젝트 설계
+## 프로젝트 설계 및 주요 산출물
 
 ### 요구사항 명세서
 
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=782621183#gid=782621183">🔗 [요구사항 명세서 URL]</a>
 
+---
 ### WBS
 
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=1947580387#gid=1947580387">🔗 [WBS URL]</a>
 
+---
+
 ### Entity Relationship Diagram (ERD)
 
+<a href="https://www.erdcloud.com/d/XmcHxhqn5Zoc4fuhG">🔗 [ERD URL]</a>
+
+<details>
+
+<summary>다이어그램 펼쳐보기</summary>
 <p align="center"> 
-	<img width="2213" height="1067" alt="er-diagram" src="./asset/erd.png"/>
+	<img width="2213" height="1067" alt="er-diagram" src="./asset/erd.jpg"/>
 </p>
+</details>
+
+---
 
 ### API 설계 문서
 
 <a href="https://documenter.getpostman.com/view/52251055/2sBXcHgy9C">🔗 [POSTMAN URL]</a>
 
+---
 
 ### 인프라 구성도 & 배포 아키텍처 및 CI/CD 파이프라인
 
+<details>
+
+<summary>다이어그램 펼쳐보기</summary>
 <p align="center", width=50%>
 <img width="1520" height="740" alt="인프라 구성도 & 배포 아키텍처 및 CI/CD 파이프라인" src="./asset/cicd_pipe.png"/>
 </p>
+</details>
+
+--- 
 
 ### 테스트 계획 및 결과 보고서
 
@@ -148,90 +167,177 @@
 ## 시연 결과 보고서
 
 <details>
-<summary>홈화면</summary>
+<summary>[GUEST] USER 회원가입 - 일반</summary>
 <div markdown="1">
 
-<img width="1330" height="1547" alt="Frame 4" src="https://github.com/user-attachments/assets/443f17d2-9d5d-4dea-8774-2dd32f3334d7" />
+<img width="1330" height="1547" alt="" src="./asset/demo/회원가입_일반.gif" />
+
+  - 실시간 유효성 검사 (정규식)
+  - 비밀번호 보안 강도 표시
+  - OAuth 2.0 인증 플로우
 
 </div>
 </details>
 
-
 <details>
-<summary>회원가입 - 일반사용자, 공연관리자</summary>
+<summary>[GUEST] USER 회원가입 - SNS</summary>
 <div markdown="1">
-	<img width="1330" height="886" alt="Frame 1" src="https://github.com/user-attachments/assets/f883c482-2352-4599-8e28-b2aba58fb0d8" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/회원가입_소셜.gif" />
+
+  - 카카오/네이버/구글 소셜 로그인
+
 </div>
 </details>
 
 <details>
-<summary>회원가입 - 일반 로그인, SNS 로그인</summary>
+<summary>[GUEST] ORGANIZER 회원가입</summary>
 <div markdown="1">
-<img width="1330" height="760" alt="Frame 2" src="https://github.com/user-attachments/assets/131c94d4-4593-411a-be4b-85cd682159e1" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/회원가입_공연관리자.gif" />
+
+  - 관리자 권한 부여 프로세스
+
 </div>
 </details>
 
 <details>
-<summary>[어드민관리자] 공연장 생성</summary>
+<summary>[GUEST] 공연/아티스트/공연장 통합 검색</summary>
 <div markdown="1">
-<img width="1330" height="780" alt="Frame 8" src="https://github.com/user-attachments/assets/518f3454-e067-4e89-9c42-c689159441ab" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/검색필터.gif" />
+
+  - 공연 장르(카테고리), 판매 상태, 지역, 날짜 범위(시작/종료일) 필터 지원
+
 </div>
 </details>
 
 <details>
-<summary>[어드민관리자] 공연장별 좌석배치도 생성</summary>
+<summary>[ADMIN] 관리자페이지 - 대시보드</summary>
 <div markdown="1">
-<img width="1330" height="780" alt="Frame 10" src="https://github.com/user-attachments/assets/28036d48-3a96-42b4-9c5d-22143ed67bd7" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/어드민관리자페이지_대시보드.gif" />
+
+  - 전체 가입자/신규회원/활성공연 및 공연장/프로모션 배너 수 등 핵심 KPI 카드 제공
+  - 회원가입 추이 차트(전체/USER/ORGANIZER)로 기간별 가입 흐림
+  - 승인 대기 주최자 미리보기 리스트 및 빠른 승인/거절 액션
+  - 주요 화면으로 이동하는 퀵카드
+
 </div>
 </details>
 
 <details>
-<summary>[어드민관리자] 공연장 목록 조회</summary>
+<summary>[ADMIN] 관리자페이지 - 공연장 인사이트</summary>
 <div markdown="1">
-<img width="1330" height="780" alt="Frame 5" src="https://github.com/user-attachments/assets/57321257-f899-44bc-aea2-4a65e0d6ad3a" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/어드민관리자_공연장인사이트.gif" />
+
+  - 공연장별 점유율, 매출, 공연수 등 통계카드/차트 제공
+  - 필터(기간, 공연장)로 인사이트 탐색
+
 </div>
 </details>
 
 <details>
-<summary>[공연관리자] 공연 생성</summary>
+<summary>[ADMIN] 관리자페이지 - 회원관리</summary>
 <div markdown="1">
-<img width="1330" height="780" alt="Frame 6" src="https://github.com/user-attachments/assets/e5e104e4-b7fd-452a-b7de-9ebb62a675dc" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/어드민관리자페이지_회원관리.gif" />
+
+  - 전체 회원 목록(검색, 역할 필터, 정렬) 관리
+  - 각 회원별 상세/주문/공연 조회로 진입할 수 있는 허브
+
 </div>
 </details>
 
 <details>
-<summary>[공연관리자] 공연별 정책 생성 - 좌석별 가격, 할인 등</summary>
+<summary>[ADMIN] 관리자페이지 - 주최자 승인</summary>
 <div markdown="1">
-<img width="1330" height="780" alt="Frame 7" src="https://github.com/user-attachments/assets/6cf6d5ac-4c61-4040-9ac8-78ff7bdacac3" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/어드민관리자페이지_회원관리.gif" />
+
+  - 주최자 신청자 목록과 신청 정보(이메일, 이름, 신청일 등) 표시
+  - 한 화면에서 승인/거절 액션 및 상태 업데이트
+
 </div>
 </details>
 
 <details>
-<summary>[공연관리자] 공연별 회차 생성</summary>
+<summary>[ADMIN] 관리자페이지 - 프로모션 배너</summary>
 <div markdown="1">
-<img width="1330" height="780" alt="Frame 9" src="https://github.com/user-attachments/assets/888d4962-a0e1-4218-9d37-117fcac26cfb" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/어드민관리자페이지_프로모션배너.gif" />
+
+  - 홈 히어로/프로모션용 배너 목록 관리(제목, 기간, 노출 여부)
+  - 생성/수정/삭제 및 정렬, 검색 기능
+
 </div>
 </details>
 
 <details>
-<summary>[비회원] 공연 상세 조회</summary>
+<summary>[ORGANIZER] 관리자페이지 - 대시보드</summary>
 <div markdown="1">
-<img width="1330" height="780" alt="Frame 13" src="https://github.com/user-attachments/assets/8710d989-8cb1-401e-b79a-6fabce2e3315" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/공연주최자페이지_대시보드.gif" />
+
+  - 내 공연/매출/좌석 점유율 등 핵심 지표 카드로 요약
+  - 주요 공연들의 최근 판매 흐름, 좌석 인사이트 링크 제공
+  - 공연 관리/보고서/좌석 인사이트 등 주요 기능 허브
 </div>
 </details>
 
 <details>
-<summary>[일반회원] 공연 회차별 좌석 선점</summary>
+<summary>[ORGANIZER] 관리자페이지 - 정산/리포트</summary>
 <div markdown="1">
-<img width="1330" height="1048" alt="Frame 11" src="https://github.com/user-attachments/assets/c029084b-83ee-4c94-88a5-2fea7baf3cec" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/공연주최자페이지_정산리포트.gif" />
+
+  - 일정 기간 동안의 공연/회차별 매출, 정산, 취소·환불 등 요약 카드 및 리스트
+  - 세부 보고서 뷰에서 공연·회차·주문 단위까지 Drill-down
 </div>
 </details>
 
 <details>
-<summary>[일반회원] 선점좌석 결제 - 간편결제</summary>
+<summary>[ORGANIZER] 관리자페이지 - 좌석 인사이트</summary>
 <div markdown="1">
-<img width="1330" height="780" alt="Frame 15" src="https://github.com/user-attachments/assets/7e40f82b-055c-4e57-8278-48c03949c8e2" />
-<img width="1330" height="780" alt="Frame 14" src="https://github.com/user-attachments/assets/cecc340b-7dc8-40b6-a80e-903bbab7a936" />
+
+<img width="1330" height="1547" alt="" src="./asset/demo/공연주최자페이지_좌석인사이트.gif" />
+
+  - 공연/회차별 좌석 판매 현황, 구역별 예매 패턴 등 시각화
+  - 특정 주문 기반 좌석 하이라이트 등 운영 인사이트 제공
+</div>
+</details>
+
+<details>
+<summary>[ORGANIZER] 관리자페이지 - 공연관리 공연생성</summary>
+<div markdown="1">
+
+<img width="1330" height="1547" alt="" src="./asset/demo/공연주최자페이지_공연관리_공연생성.gif" />
+
+  - 공연 기본정보 입력(제목, 카테고리, 기간, 장소, 썸네일 등)
+  - 다단계 폼 구성 – 공연 생성 후 정책 설정 단계로 이어짐
+</div>
+</details>
+
+<details>
+<summary>[ORGANIZER] 관리자페이지 - 공연관리 공연상세</summary>
+<div markdown="1">
+
+<img width="1330" height="1547" alt="" src="./asset/demo/공연주최자페이지_공연관리_공연상세.gif" />
+
+  - 상단: 공연 기본 정보 + 상태 배지 + 주요 액션(정책 설정, 메인 캐스트, 정보 수정, 게시 등)
+  - 좌측: 회차 관리(스케줄 리스트, 예매 기간, 점유율, 수정/일괄생성 모달)
+  - 우측: 공연 전체 판매 지표(점유율, 판매 좌석 수 등 원형 차트), 소셜 반응(좋아요, 리뷰 수), 좌석맵 미리보기
+</div>
+</details>
+
+<details>
+<summary>[ORGANIZER] 관리자페이지 - 공연관리 공연상세 회차생성</summary>
+<div markdown="1">
+
+<img width="1330" height="1547" alt="" src="./asset/demo/공연주최자페이지_공연관리_공연회차생성.gif" />
+
+  - 예매 오픈일에 따라 게시 상태 UI 동적 변경
 </div>
 </details>
 
