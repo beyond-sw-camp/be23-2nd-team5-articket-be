@@ -123,36 +123,36 @@ public class MemberService {
             @Override//역할, 이메일 기준 검색 어드민 제외
             public Predicate toPredicate(Root<Member> root, CriteriaQuery<?> query, CriteriaBuilder criteriaBuilder) {
                 List<Predicate> predicateList = new ArrayList<>();
-                predicateList.add(criteriaBuilder.notEqual(root.get("role"),"ADMIN"));
+                predicateList.add(criteriaBuilder.notEqual(root.get("role"), Role.ADMIN));
+
                 if (searchDto.getRole() != null) {
-                    predicateList.add(criteriaBuilder.equal(root.get("role"), searchDto.getRole()));
+                    if (searchDto.getRole() == Role.ORGANIZER) {
+                        // 주최자 탭: 권한이 ORGANIZER이거나, 승인 대기/반려 중인(status != NONE) 사용자 모두 포함
+                        Predicate roleOrganizer = criteriaBuilder.equal(root.get("role"), Role.ORGANIZER);
+                        Predicate statusNotNone = criteriaBuilder.notEqual(root.get("organizerStatus"), OrganizerStatus.NONE);
+                        predicateList.add(criteriaBuilder.or(roleOrganizer, statusNotNone));
+                    } else if (searchDto.getRole() == Role.USER) {
+                        // 일반 유저 탭: 권한이 USER이고, 주최자 신청을 하지 않은(status == NONE) 사용자만 포함
+                        predicateList.add(criteriaBuilder.equal(root.get("role"), Role.USER));
+                        predicateList.add(criteriaBuilder.equal(root.get("organizerStatus"), OrganizerStatus.NONE));
+                    }
                 }
-//                if (searchDto.getAgeVerifiedAt() != null) {
-//                    predicateList.add(criteriaBuilder.like(root.get("ageVerifiedAt"), "%"+searchDto.getAgeVerifiedAt()+"%"));
-//                }
-//                if (searchDto.getPhoneNumber() != null) {
-//                    predicateList.add(criteriaBuilder.equal(root.get("phoneNumber"),searchDto.getPhoneNumber()));
-//                }
-//                if (searchDto.getName() != null) {
-//                    predicateList.add(criteriaBuilder.like(root.get("name"), "%" + searchDto.getName() + "%"));
-//                }
+
                 if (searchDto.getEmail() != null) {
                     predicateList.add(criteriaBuilder.like(root.get("email"), "%" + searchDto.getEmail() + "%"));
                 }
                 if (searchDto.getSocialType() != null) {
                     predicateList.add(criteriaBuilder.equal(root.get("socialType"), searchDto.getSocialType()));
                 }
+
                 Predicate[] predicateArr = new Predicate[predicateList.size()];
                 for (int i = 0; i < predicateArr.length; i++) {
                     predicateArr[i] = predicateList.get(i);
                 }
-//                Predicate에는 검색조건들이 담길 것이고, 이 Predicate list를 한줄의 predicate로 조립.
-                Predicate predicate = criteriaBuilder.and(predicateArr);
-                return predicate;
+                return criteriaBuilder.and(predicateArr);
             }
         };
         Page<Member> memberList = memberRepository.findAll(specification, pageable);
-//        Page객체안에 Entity->Dto로 쉽게 변환할수있는 편의제공
         return memberList.map(m -> MemberDetailDto.fromEntity(m));
     }
     @Transactional(readOnly=true)
