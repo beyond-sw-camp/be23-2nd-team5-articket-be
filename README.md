@@ -47,6 +47,7 @@
 ## 주요 기능
 
 <a href="https://www.figma.com/design/zUP4s1rnn62eMA5T0WlaEG/be23-2nd-team5?node-id=0-1&p=f">🔗 [디자인 프로토타입(Figma)]</a>
+<a href="https://www.figma.com/proto/6suak3PIQpHGzS3UBatOF1/%ED%95%9C%ED%99%94-BEYOND-SW-CAMP-23%EA%B8%B0?node-id=541-124&viewport=-3476%2C-6348%2C0.22&t=8V3NGPjRVG87I4GG-0&scaling=min-zoom&content-scaling=fixed&starting-point-node-id=541%3A124">🔗 [프로젝트 소개서(Figma)]</a>
 
 ### 비인증 사용자(GUEST)
 
