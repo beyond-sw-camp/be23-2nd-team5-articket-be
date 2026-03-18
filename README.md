@@ -120,11 +120,10 @@
 
 
 <br/>
----
+
 
 <details open>
 <summary>💡 핵심 기술</summary>
-
 
 
 | 사용 기술                               | 설명                                                                                                           |
@@ -144,15 +143,20 @@
 
 </details>
 
+<br/>
 
-## 프로젝트 설계 및 주요 산출물
+
+## 3. 프로젝트 설계 및 주요 산출물
+
 
 ### 요구사항 명세서
 
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=782621183#gid=782621183">🔗 [요구사항 명세서 URL]</a>
 
 ---
-### WBS
+<details>
+<summary>WBS</summary>
+</details>
 
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=1947580387#gid=1947580387">🔗 [WBS URL]</a>
 
