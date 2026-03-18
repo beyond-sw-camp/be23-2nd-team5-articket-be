@@ -304,7 +304,9 @@
 ---
 
 ## 4. 기술 스택
-
+<details>
+<summary>기술 스택 보기</summary>
+	
 <div align="center">
 
 ### Frontend
@@ -341,12 +343,14 @@
 ![Figma](https://img.shields.io/badge/Figma-F24E1E?style=for-the-badge&logo=figma&logoColor=white)
 ![Postman](https://img.shields.io/badge/Postman-FF6C37?style=for-the-badge&logo=postman&logoColor=white)
 
-
 </div>
 
-
+</details>
 
 ## 5. 프로젝트 시연
+
+<details>
+<summary>프로젝트 시연 보기</summary>
 
 <details>
 <summary>[GUEST] USER 회원가입 - 일반</summary>
@@ -523,6 +527,13 @@
 </div>
 </details>
 
+
+</details>
 ---
 
 ## 6. 회고
+
+<details>
+<summary>회고 보기</summary>
+
+</details>
