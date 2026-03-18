@@ -352,6 +352,8 @@
 <details>
 <summary>프로젝트 시연 보기</summary>
 
+<br/>
+
 <details>
 <summary>[GUEST] USER 회원가입 - 일반</summary>
 <div markdown="1">
@@ -529,7 +531,7 @@
 
 
 </details>
----
+
 
 ## 6. 회고
 
