@@ -33,6 +33,8 @@
 - [🔎 3. 산출물](#산출물)
 - [🧰 4. 기술 스택](#기술-스택)
 - [🎥 5. 프로젝트 시연](#프로젝트-시연)
+- [🚀 6. 개선사항](#6-개선사항)
+- [📝 7. 회고](#7-회고)
 
 <br/>
 
@@ -305,8 +307,6 @@
 ## 4. 기술 스택
 
 <div align="center">
-
-## 4. 기술 스택
 
 ### Frontend
 ![Vue.js](https://img.shields.io/badge/Vue.js-4FC08D?style=for-the-badge&logo=vuedotjs&logoColor=white)
