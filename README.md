@@ -127,8 +127,6 @@
 
 </details>
 
-<br/>
-
 <details open>
 <summary>🎯 주요 기능</summary>
 
@@ -170,8 +168,6 @@
 
 </details>
 
-<br/>
-
 <details open>
 <summary>💡 핵심 기술</summary>
 
@@ -192,8 +188,6 @@
 > 실시간 WebSocket으로 "지금 보이는 게 실제" 신뢰 확보!
 
 </details>
-
-<br/>
 
 <details open>
 <summary>🛠 트러블 슈팅</summary>
