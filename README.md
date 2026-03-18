@@ -154,9 +154,7 @@
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=782621183#gid=782621183">🔗 [요구사항 명세서 URL]</a>
 
 ---
-<details>
-<summary>WBS</summary>
-</details>
+### WBS
 
 <a href="https://docs.google.com/spreadsheets/d/1wvPbU3cpkc5v6pNopNGYWIIp6Pc-fyFyQHueswUGb9c/edit?gid=1947580387#gid=1947580387">🔗 [WBS URL]</a>
 
@@ -167,7 +165,6 @@
 <a href="https://www.erdcloud.com/d/XmcHxhqn5Zoc4fuhG">🔗 [ERD URL]</a>
 
 <details>
-
 <summary>다이어그램 펼쳐보기</summary>
 <p align="center"> 
 	<img width="2213" height="1067" alt="er-diagram" src="./asset/erd.jpg"/>
@@ -185,7 +182,6 @@
 ### 인프라 구성도 & 배포 아키텍처 및 CI/CD 파이프라인
 
 <details>
-
 <summary>다이어그램 펼쳐보기</summary>
 <p align="center", width=50%>
 <img width="1520" height="740" alt="인프라 구성도 & 배포 아키텍처 및 CI/CD 파이프라인" src="./asset/cicd_pipe.png"/>
