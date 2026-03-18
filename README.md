@@ -23,7 +23,8 @@
 
 ## 프로젝트 미리보기
 
--- 움짤 --
+<img width="1330" height="1547" alt="" src="./asset/demo/좌석맵 생성.gif" />
+<img width="1330" height="1547" alt="" src="./asset/demo/좌석 선점 및 예매.gif" />
 
 
 ## 목차
